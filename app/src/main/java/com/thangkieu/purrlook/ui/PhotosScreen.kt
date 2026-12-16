@@ -1,38 +1,40 @@
 package com.thangkieu.purrlook.ui
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Icon
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
-
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -50,10 +52,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.thangkieu.purrlook.core.Album
 import com.thangkieu.purrlook.data.Photos
@@ -63,72 +73,47 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Photos: your albums as a list, each with its first four photos. Tap an album to see all its photos,
+ * add more, or hold a photo to select photos and remove them.
+ */
 @Composable
 fun PhotosScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by Store.data(context).collectAsState(initial = null)
     val s = state ?: return
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val album = s.albums.firstOrNull { it.id == selectedId } ?: s.albums.firstOrNull()
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<Album?>(null) }
-    var removing by remember { mutableStateOf<String?>(null) }
-    var deletingAlbum by remember { mutableStateOf(false) }
-    var importing by remember { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
-        val target = album ?: return@rememberLauncherForActivityResult
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        importing = true
-        scope.launch {
-            val names = Photos.import(context, uris)
-            Store.update(context) { st ->
-                st.copy(albums = st.albums.map { if (it.id == target.id) it.copy(photos = it.photos + names) else it })
-            }
-            importing = false
-        }
-    }
-
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenTitle("Photos", "${s.albums.sumOf { it.photos.size }} photos in ${s.albums.size} albums")
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                s.albums.forEach { a ->
-                    Pill(
-                        selected = a.id == album?.id,
-                        onClick = { selectedId = a.id },
-                        label = { Text("${a.name} · ${a.photos.size}") },
-                    )
-                }
-                AddPill("New album") { naming = Album(UUID.randomUUID().toString(), "") }
-                if (album != null) {
-                    ChipMenu("album", onRename = { naming = album }, onDelete = if (s.albums.size > 1) ({ deletingAlbum = true }) else null)
+    val open = s.albums.firstOrNull { it.id == openId }
+    if (open != null) {
+        AlbumPage(open, canDelete = s.albums.size > 1, onBack = { openId = null }, onRename = { naming = open })
+    } else {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            ScreenTitle("Photos", "${s.albums.sumOf { it.photos.size }} photos in ${s.albums.size} albums")
+            Section("Albums", action = { AddButton("New album") { naming = Album(UUID.randomUUID().toString(), "") } }) {
+                if (s.albums.isEmpty()) Hint("Tap + to make an album.")
+                s.albums.forEachIndexed { i, a ->
+                    if (i > 0) RowDivider()
+                    AlbumRow(a) { openId = a.id }
                 }
             }
-        }
-        if (album != null) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PhotoGrid(album, importing, onAdd = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }, onHold = { removing = it })
-                Hint("Add opens Android's photo picker, so Purrlook only sees the photos you choose. It keeps a smaller copy of each one. Hold a photo to remove it.")
+            Section("Slideshow", Modifier.padding(top = 6.dp)) {
+                Toggle("Slide by itself", "Every 12 seconds while the widget is on screen", s.slideAuto) { v ->
+                    scope.launch { Store.update(context) { it.copy(slideAuto = v) } }
+                }
+                RowDivider()
+                Toggle("Shuffle", "Off shows photos in the order you added them", s.shuffle) { v ->
+                    scope.launch { Store.update(context) { it.copy(shuffle = v) } }
+                }
+                RowDivider()
+                Toggle("Fill the widget", "Off shows the whole photo", s.fill) { v ->
+                    scope.launch { Store.update(context) { it.copy(fill = v) } }
+                }
+                RowDivider()
+                Hint("Each photo widget can show its own album. Hold the widget and choose its settings to switch.")
             }
-        }
-        Section("Slideshow", Modifier.padding(top = 6.dp)) {
-            Toggle("Slide by itself", "Every 12 seconds while the widget is on screen", s.slideAuto) { v ->
-                scope.launch { Store.update(context) { it.copy(slideAuto = v) } }
-            }
-            RowDivider()
-            Toggle("Shuffle", "Off shows photos in the order you added them", s.shuffle) { v ->
-                scope.launch { Store.update(context) { it.copy(shuffle = v) } }
-            }
-            RowDivider()
-            Toggle("Fill the widget", "Off shows the whole photo", s.fill) { v ->
-                scope.launch { Store.update(context) { it.copy(fill = v) } }
-            }
-            RowDivider()
-            Hint("Each photo widget can show its own album. Hold the widget and choose its settings to switch.")
         }
     }
 
@@ -147,37 +132,155 @@ fun PhotosScreen() {
                             else st.copy(albums = st.albums + Album(a.id, clean))
                         }
                     }
-                    selectedId = a.id
+                    openId = a.id
                     naming = null
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { naming = null }) { Text("Cancel") } },
         )
     }
+}
 
-    removing?.let { name ->
+/** One album in the list: its name and count, then its first four photos and "+N" for the rest. */
+@Composable
+private fun AlbumRow(album: Album, onOpen: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(album.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Hint(if (album.photos.size == 1) "1 photo" else "${album.photos.size} photos")
+        }
+        if (album.photos.isEmpty()) {
+            Hint("No photos yet. Tap to add some.")
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                album.photos.take(4).forEach { name ->
+                    Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        Thumb(name)
+                    }
+                }
+                val more = album.photos.size - 4
+                if (more > 0) {
+                    Box(
+                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("+$more", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                // Keep the squares the same size in an album with few photos.
+                repeat(5 - album.photos.size.coerceAtMost(4) - (if (more > 0) 1 else 0)) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** All of an album's photos. Tap Add for more; hold a photo to start selecting, then remove the selected ones. */
+@Composable
+private fun AlbumPage(album: Album, canDelete: Boolean, onBack: () -> Unit, onRename: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selected by remember(album.id) { mutableStateOf(emptySet<String>()) }
+    var selecting by remember(album.id) { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
+    var deletingAlbum by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
+
+    BackHandler {
+        if (selecting) {
+            selecting = false
+            selected = emptySet()
+        } else {
+            onBack()
+        }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        importing = true
+        scope.launch {
+            val names = Photos.import(context, uris)
+            Store.update(context) { st ->
+                st.copy(albums = st.albums.map { if (it.id == album.id) it.copy(photos = it.photos + names) else it })
+            }
+            importing = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = {
+                if (selecting) {
+                    selecting = false
+                    selected = emptySet()
+                } else {
+                    onBack()
+                }
+            }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (selecting) "Stop selecting" else "Back to albums")
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (selecting) "${selected.size} selected" else album.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!selecting) Hint(if (album.photos.size == 1) "1 photo" else "${album.photos.size} photos")
+            }
+            if (selecting) {
+                TextButton(enabled = selected.isNotEmpty(), onClick = { confirmRemove = true }) {
+                    Text("Remove", color = if (selected.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                ChipMenu("album", onRename = onRename, onDelete = if (canDelete) ({ deletingAlbum = true }) else null)
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PhotoGrid(
+                album = album,
+                importing = importing,
+                selecting = selecting,
+                selected = selected,
+                onAdd = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onTap = { name -> if (selecting) selected = if (name in selected) selected - name else selected + name },
+                onHold = { name ->
+                    selecting = true
+                    selected = selected + name
+                },
+            )
+            Hint(
+                if (selecting) "Tap photos to select them, then Remove. The originals stay in your gallery."
+                else "Add opens Android's photo picker, so Purrlook only sees the photos you choose. Hold a photo to select photos to remove.",
+            )
+        }
+    }
+
+    if (confirmRemove) {
+        val count = selected.size
         AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text("Remove this photo?") },
-            text = { Text("It goes from this album and its widgets. The original stays in your gallery.") },
+            onDismissRequest = { confirmRemove = false },
+            title = { Text(if (count == 1) "Remove 1 photo?" else "Remove $count photos?") },
+            text = { Text("They go from this album and its widgets. The originals stay in your gallery.") },
             confirmButton = {
                 TextButton(onClick = {
-                    val target = album
+                    val gone = selected
                     scope.launch {
                         Store.update(context) { st ->
-                            st.copy(albums = st.albums.map { if (it.id == target?.id) it.copy(photos = it.photos - name) else it })
+                            st.copy(albums = st.albums.map { if (it.id == album.id) it.copy(photos = it.photos - gone) else it })
                         }
-                        val stillUsed = Store.get(context).albums.any { name in it.photos }
-                        if (!stillUsed) Photos.delete(context, listOf(name))
+                        val used = Store.get(context).albums.flatMap { it.photos }.toSet()
+                        Photos.delete(context, gone.filter { it !in used })
                     }
-                    removing = null
+                    selected = emptySet()
+                    selecting = false
+                    confirmRemove = false
                 }) { Text("Remove") }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Keep") } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Keep") } },
         )
     }
 
-    if (deletingAlbum && album != null) {
+    if (deletingAlbum) {
         AlertDialog(
             onDismissRequest = { deletingAlbum = false },
             title = { Text("Delete ${album.name}?") },
@@ -194,8 +297,8 @@ fun PhotosScreen() {
                         val used = Store.get(context).albums.flatMap { it.photos }.toSet()
                         Photos.delete(context, album.photos.filter { it !in used })
                     }
-                    selectedId = null
                     deletingAlbum = false
+                    onBack()
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { deletingAlbum = false }) { Text("Keep") } },
@@ -205,12 +308,22 @@ fun PhotosScreen() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PhotoGrid(album: Album, importing: Boolean, onAdd: () -> Unit, onHold: (String) -> Unit) {
-    val cells = album.photos.map { it as String? } + listOf(null)
+private fun PhotoGrid(
+    album: Album,
+    importing: Boolean,
+    selecting: Boolean,
+    selected: Set<String>,
+    onAdd: () -> Unit,
+    onTap: (String) -> Unit,
+    onHold: (String) -> Unit,
+) {
+    // The Add tile comes first, so it's easy to reach in a long album; it hides while selecting.
+    val cells = (if (selecting) emptyList() else listOf<String?>(null)) + album.photos
     cells.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             row.forEach { name ->
                 val edge = MaterialTheme.colorScheme.outline
+                val picked = name != null && name in selected
                 Box(
                     Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp))
                         .then(
@@ -229,8 +342,9 @@ private fun PhotoGrid(album: Album, importing: Boolean, onAdd: () -> Unit, onHol
                                 Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
                             },
                         )
+                        .then(if (picked) Modifier.border(BorderStroke(3.dp, MaterialTheme.colorScheme.primary), RoundedCornerShape(10.dp)) else Modifier)
                         .combinedClickable(
-                            onClick = { if (name == null) onAdd() },
+                            onClick = { if (name == null) onAdd() else onTap(name) },
                             onLongClick = { if (name != null) onHold(name) },
                         ),
                     contentAlignment = Alignment.Center,
@@ -242,6 +356,20 @@ private fun PhotoGrid(album: Album, importing: Boolean, onAdd: () -> Unit, onHol
                         }
                     } else {
                         Thumb(name)
+                        if (selecting) {
+                            Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.TopEnd) {
+                                if (picked) {
+                                    Icon(
+                                        Icons.Filled.CheckCircle,
+                                        contentDescription = "Selected",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp).background(Color.White, CircleShape),
+                                    )
+                                } else {
+                                    Box(Modifier.size(22.dp).border(2.dp, Color.White, CircleShape))
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -38,6 +38,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.CheckCircle
 import com.thangkieu.purrlook.R
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
@@ -180,46 +182,165 @@ fun TransitScreen() {
     }
 }
 
+/** With a working key saved, one line that says so; tap it to change the key. Without one, the setup. */
 @Composable
 private fun KeySection(s: AppState) {
+    var editing by remember { mutableStateOf(false) }
+    Section("LTA DataMall key") {
+        if (s.ltaKey.isBlank()) {
+            Hint("Bus times and train alerts come from LTA DataMall. It needs a free key, which LTA emails you after you sign up at datamall.lta.gov.sg. The key stays on this phone.")
+            KeyEditor(s, onSaved = {})
+        } else {
+            // A key is only saved once LTA accepted it, so a saved key is a working one.
+            Row(
+                Modifier.fillMaxWidth().clickable { editing = true }.heightIn(min = 40.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Connected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Hint("Tap to change")
+            }
+        }
+    }
+    if (editing) {
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("LTA DataMall key") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { KeyEditor(s, onSaved = { editing = false }) } },
+            confirmButton = { TextButton(onClick = { editing = false }) { Text("Close") } },
+        )
+    }
+}
+
+/** The key box and its check-and-save button. */
+@Composable
+private fun KeyEditor(s: AppState, onSaved: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var draft by remember(s.ltaKey) { mutableStateOf(s.ltaKey) }
     var shown by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
-    Section("LTA DataMall key") {
-        Hint("Bus times and train alerts come from LTA DataMall. It needs a free key, which LTA emails you after you sign up at datamall.lta.gov.sg. The key stays on this phone.")
-        OutlinedTextField(colors = fieldColors(), shape = FieldShape,
-            value = draft,
-            onValueChange = { draft = it.trim(); result = null },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Paste your AccountKey") },
-            visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            trailingIcon = { TextButton(onClick = { shown = !shown }) { Text(if (shown) "Hide" else "Show") } },
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = draft.isNotBlank() && !checking && (draft != s.ltaKey || result == null), onClick = {
-                checking = true
-                scope.launch {
-                    val ok = Transit.checkKey(draft)
-                    if (ok) Store.update(context) { it.copy(ltaKey = draft, transitError = null) }
-                    result = if (ok) "Key works" else "LTA didn't accept this key, or there's no connection"
-                    checking = false
-                    if (ok) Transit.refresh(context)
+    OutlinedTextField(colors = fieldColors(), shape = FieldShape,
+        value = draft,
+        onValueChange = { draft = it.trim(); result = null },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        placeholder = { Text("Paste your AccountKey") },
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = { TextButton(onClick = { shown = !shown }) { Text(if (shown) "Hide" else "Show") } },
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = draft.isNotBlank() && !checking && draft != s.ltaKey, onClick = {
+            checking = true
+            scope.launch {
+                val ok = Transit.checkKey(draft)
+                if (ok) Store.update(context) { it.copy(ltaKey = draft, transitError = null) }
+                result = if (ok) null else "LTA didn't accept this key, or there's no connection"
+                checking = false
+                if (ok) {
+                    onSaved()
+                    Transit.refresh(context)
                 }
-            }) { Text(if (checking) "Checking…" else "Check and save") }
-            result?.let { Hint(it) }
-        }
-        if (s.ltaKey.isNotBlank() && result == null) Hint("A key is saved.")
+            }
+        }) { Text(if (checking) "Checking…" else "Check and save") }
+        result?.let { Hint(it) }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The bus numbers a stop shows on the widget, as one line of text. */
+private fun shownBuses(s: AppState, stop: Stop): String {
+    val known = s.arrivals[stop.code].orEmpty().map { it.no }
+    val shown = known.filter { it !in stop.hidden }
+    return when {
+        known.isEmpty() && stop.hidden.isEmpty() -> "All buses"
+        known.isEmpty() -> "All buses except " + stop.hidden.joinToString(", ")
+        shown.isEmpty() -> "No buses picked"
+        shown.size == known.size -> "All buses: " + shown.joinToString(", ")
+        else -> shown.joinToString(", ")
+    }
+}
+
 @Composable
 private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place) -> Unit) {
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<String?>(null) }
+    Section("Bus stops", action = { AddButton("Add a bus stop") { adding = true } }) {
+        if (place.stops.isEmpty()) Hint("Tap + to find a stop near you or search for one.")
+        place.stops.forEachIndexed { i, stop ->
+            if (i > 0) RowDivider()
+            SwipeToDelete(stop.code, onDelete = { onChange { p -> p.copy(stops = p.stops.filter { it.code != stop.code }) } }) {
+                Column(Modifier.fillMaxWidth().clickable { editing = stop.code }.padding(vertical = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(8.dp))
+                        Hint(stop.code)
+                    }
+                    Text(
+                        shownBuses(s, stop),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        if (place.stops.isNotEmpty()) Hint("Tap a stop to pick its buses. Swipe left to remove it.")
+    }
+    editing?.let { code ->
+        place.stops.firstOrNull { it.code == code }?.let { stop ->
+            StopDialog(s, stop, onChange, onClose = { editing = null })
+        }
+    }
+    if (adding) AddStopDialog(s, place, onChange, onClose = { adding = false })
+}
+
+/** Pick which buses a stop shows: tap a number to show or hide it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StopDialog(s: AppState, stop: Stop, onChange: ((Place) -> Place) -> Unit, onClose: () -> Unit) {
+    val services = s.arrivals[stop.code].orEmpty().map { it.no }.union(stop.hidden).toList()
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stop.name) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Hint("Stop ${stop.code} · ${stop.road}")
+                if (services.isEmpty()) {
+                    Hint("The bus numbers show here once bus times have loaded. Until then the widget shows every bus.")
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        services.forEach { no ->
+                            val hidden = no in stop.hidden
+                            Pill(
+                                selected = !hidden,
+                                onClick = {
+                                    onChange { p ->
+                                        p.copy(stops = p.stops.map {
+                                            if (it.code != stop.code) it
+                                            else it.copy(hidden = if (hidden) it.hidden - no else it.hidden + no)
+                                        })
+                                    }
+                                },
+                                label = { Text(no) },
+                                small = true,
+                            )
+                        }
+                    }
+                    Hint("Tap a bus number to show or hide it on the widget.")
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
+    )
+}
+
+/** Find a stop near you or search by name or code, then tap it to add it. */
+@Composable
+private fun AddStopDialog(s: AppState, place: Place, onChange: ((Place) -> Place) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var allStops by remember { mutableStateOf<List<Stop>?>(null) }
@@ -242,110 +363,77 @@ private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place)
         return allStops
     }
 
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) {
-            message = "Location is off for Purrlook, so search by stop name or code instead"
-        } else {
-            scope.launch {
-                val list = stops() ?: return@launch
-                val here = currentLocation(context)
-                if (here == null) message = "Couldn't get your location. Search by stop name or code instead."
-                else nearby = Geo.nearest(list, here.latitude, here.longitude)
-            }
+    fun findNearby() {
+        scope.launch {
+            val list = stops() ?: return@launch
+            val here = currentLocation(context)
+            if (here == null) message = "Couldn't get your location. Search by stop name or code instead."
+            else nearby = Geo.nearest(list, here.latitude, here.longitude)
         }
     }
 
-    Section("Bus stops") {
-        place.stops.forEach { stop ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stop.name, style = MaterialTheme.typography.titleMedium)
-                    Hint("Stop ${stop.code} · ${stop.road}")
-                }
-                IconButton(onClick = { onChange { p -> p.copy(stops = p.stops.filter { it.code != stop.code }) } }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Remove ${stop.name}")
-                }
-            }
-            val services = s.arrivals[stop.code].orEmpty().map { it.no }.union(stop.hidden).toList()
-            if (services.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    services.forEach { no ->
-                        val hidden = no in stop.hidden
-                        Pill(
-                            selected = !hidden,
-                            onClick = {
-                                onChange { p ->
-                                    p.copy(stops = p.stops.map {
-                                        if (it.code != stop.code) it
-                                        else it.copy(hidden = if (hidden) it.hidden - no else it.hidden + no)
-                                    })
-                                }
-                            },
-                            label = { Text(no) },
-                            small = true,
-                        )
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) findNearby() else message = "Location is off for Purrlook, so search by stop name or code instead"
+    }
+
+    LaunchedEffect(query) {
+        if (query.isNotBlank()) {
+            delay(300)
+            stops()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Add a bus stop") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    shape = FieldShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    onClick = {
+                        message = null
+                        query = ""
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                            findNearby()
+                        } else {
+                            permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                    },
+                ) { Text("Find stops near me") }
+                OutlinedTextField(colors = fieldColors(), shape = FieldShape,
+                    value = query,
+                    onValueChange = { query = it; nearby = emptyList() },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Or search a name or 5-digit code") },
+                )
+                if (loading) Hint("Getting the bus stop list from LTA…")
+                message?.let { Hint(it) }
+                val results: List<Pair<Stop, Int?>> =
+                    if (query.isNotBlank()) Geo.search(allStops.orEmpty(), query).map { it to null }
+                    else nearby.map { it.first to it.second }
+                results.forEach { (stop, metres) ->
+                    val added = place.stops.any { it.code == stop.code }
+                    Row(
+                        Modifier.fillMaxWidth().clickable(enabled = !added) {
+                            onChange { p -> p.copy(stops = p.stops + stop) }
+                            onClose()
+                        }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stop.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Hint(listOfNotNull(stop.code, stop.road, metres?.let { "$it m" }).joinToString(" · "))
+                        }
+                        Text(if (added) "Added" else "Add", color = MaterialTheme.colorScheme.primary)
                     }
                 }
-                Hint("Tap a bus number to show or hide it")
             }
-            RowDivider()
-        }
-
-        Button(
-            shape = FieldShape,
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            onClick = {
-            message = null
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                scope.launch {
-                    val list = stops() ?: return@launch
-                    val here = currentLocation(context)
-                    if (here == null) message = "Couldn't get your location. Search by stop name or code instead."
-                    else nearby = Geo.nearest(list, here.latitude, here.longitude)
-                }
-            } else {
-                permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-            }
-        }) { Text("Find stops near me") }
-
-        OutlinedTextField(colors = fieldColors(), shape = FieldShape,
-            value = query,
-            onValueChange = { query = it; nearby = emptyList() },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Or search a stop name or 5-digit code") },
-        )
-        LaunchedEffect(query) {
-            if (query.isNotBlank()) {
-                delay(300)
-                stops()
-            }
-        }
-        if (loading) Hint("Getting the bus stop list from LTA…")
-        message?.let { Hint(it) }
-
-        val results: List<Pair<Stop, Int?>> =
-            if (query.isNotBlank()) Geo.search(allStops.orEmpty(), query).map { it to null }
-            else nearby.map { it.first to it.second }
-        results.forEach { (stop, metres) ->
-            val added = place.stops.any { it.code == stop.code }
-            Row(
-                Modifier.fillMaxWidth().clickable(enabled = !added) {
-                    onChange { p -> p.copy(stops = p.stops + stop) }
-                    query = ""
-                    nearby = emptyList()
-                }.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stop.name)
-                    Hint(listOfNotNull(stop.code, stop.road, metres?.let { "$it m" }).joinToString(" · "))
-                }
-                Text(if (added) "Added" else "Add", color = MaterialTheme.colorScheme.primary)
-            }
-        }
-    }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

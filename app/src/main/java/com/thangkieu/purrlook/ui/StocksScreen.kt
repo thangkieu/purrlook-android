@@ -145,7 +145,7 @@ fun StocksScreen() {
         }
 
         Section("On your home screen") {
-            Hint("The Stocks widget shows one list per card. Swipe the cards up or down to change list. A list with one ticker shows today's chart, and so does a small widget, for the list's first ticker.")
+            Hint("The Stocks widget shows one list at a time. Tap the arrows at its top right to change list. A list with one ticker shows today's chart, and so does a small widget, for the list's first ticker.")
         }
         Hint(
             "Prices come from Yahoo Finance's free feed, delayed about 15 minutes. It isn't an official service, so a ticker can stop updating now and then.",
@@ -217,31 +217,32 @@ private fun ListCard(
     Section(modifier = Modifier.animateContentSize().padding(top = 0.dp)) {
         when (list.symbols.size) {
             0 -> Hint("Nothing in this list yet. Add a ticker below.")
-            1 -> Single(state, list.symbols.first(), onRemove = { onChange { it.copy(symbols = emptyList()) } })
+            1 -> {
+                val symbol = list.symbols.first()
+                SwipeToDelete(symbol, onDelete = { onChange { it.copy(symbols = it.symbols - symbol) } }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Single(state, symbol) }
+                }
+            }
             else -> list.symbols.forEachIndexed { i, symbol ->
                 if (i > 0) RowDivider()
-                TickerRow(
-                    state, symbol,
-                    canUp = i > 0,
-                    canDown = i < list.symbols.size - 1,
-                    onMove = { by -> onChange { it.copy(symbols = it.symbols.move(i, by)) } },
-                    onRemove = { onChange { it.copy(symbols = it.symbols - symbol) } },
-                )
+                SwipeToDelete(symbol, onDelete = { onChange { it.copy(symbols = it.symbols - symbol) } }) {
+                    TickerRow(state, symbol)
+                }
             }
         }
+        if (list.symbols.isNotEmpty()) Hint("Swipe a ticker left to remove it from this list.")
     }
 }
 
 /** One ticker on its own: big price and today's chart, as the widget shows it. */
 @Composable
-private fun Single(state: AppState, symbol: String, onRemove: () -> Unit) {
+private fun Single(state: AppState, symbol: String) {
     val q = state.quotes[symbol]
     Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Text(Format.shortSymbol(symbol), style = MaterialTheme.typography.titleLarge)
             Hint(listOf(Format.market(symbol), state.displayName(symbol)).filter { it.isNotBlank() }.joinToString(" · "))
         }
-        TickerMenu(symbol, canUp = false, canDown = false, onMove = {}, onRemove = onRemove)
     }
     Row(verticalAlignment = Alignment.Bottom) {
         Text(q?.let { Format.price(it.price, it.currency) } ?: "–", style = MaterialTheme.typography.headlineMedium)
@@ -264,16 +265,9 @@ private fun Single(state: AppState, symbol: String, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun TickerRow(
-    state: AppState,
-    symbol: String,
-    canUp: Boolean,
-    canDown: Boolean,
-    onMove: (Int) -> Unit,
-    onRemove: () -> Unit,
-) {
+private fun TickerRow(state: AppState, symbol: String) {
     val q = state.quotes[symbol]
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(Format.shortSymbol(symbol), style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Text(
@@ -288,22 +282,6 @@ private fun TickerRow(
         Column(Modifier.width(96.dp), horizontalAlignment = Alignment.End) {
             Text(q?.let { Format.price(it.price, it.currency) } ?: "–", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
             Text(Format.percent(q?.changePercent), color = changeColor(Format.direction(q?.changePercent)), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-        }
-        TickerMenu(symbol, canUp, canDown, onMove, onRemove)
-    }
-}
-
-@Composable
-private fun TickerMenu(symbol: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Unit, onRemove: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = "Options for ${Format.shortSymbol(symbol)}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (canUp) DropdownMenuItem(text = { Text("Move up") }, onClick = { open = false; onMove(-1) })
-            if (canDown) DropdownMenuItem(text = { Text("Move down") }, onClick = { open = false; onMove(1) })
-            DropdownMenuItem(text = { Text("Remove from list", color = MaterialTheme.colorScheme.error) }, onClick = { open = false; onRemove() })
         }
     }
 }

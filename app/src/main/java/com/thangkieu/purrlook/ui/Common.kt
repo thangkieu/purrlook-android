@@ -38,6 +38,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -83,10 +90,18 @@ fun ScreenTitle(text: String, subtitle: String? = null, trailing: @Composable Ro
 
 /** A heading above a white card with 16dp corners, the design page's grouping. */
 @Composable
-fun Section(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Section(
+    title: String? = null,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                action?.invoke()
+            }
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -94,6 +109,57 @@ fun Section(title: String? = null, modifier: Modifier = Modifier, content: @Comp
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        }
+    }
+}
+
+/** A small round + button for a section's title row. */
+@Composable
+fun AddButton(description: String, onClick: () -> Unit) {
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+        Surface(
+            onClick = onClick,
+            modifier = Modifier.size(32.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Add, contentDescription = description, modifier = Modifier.size(18.dp)) }
+        }
+    }
+}
+
+/**
+ * A row you swipe from right to left to delete, with a red bin showing underneath as it moves.
+ * Give each row its own [key], so a deleted row's swipe doesn't carry over to the next one.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeToDelete(key: Any, onDelete: () -> Unit, content: @Composable () -> Unit) {
+    androidx.compose.runtime.key(key) {
+        val state = rememberSwipeToDismissBoxState(
+            confirmValueChange = { value ->
+                if (value == SwipeToDismissBoxValue.EndToStart) {
+                    onDelete()
+                    true
+                } else {
+                    false
+                }
+            },
+        )
+        SwipeToDismissBox(
+            state = state,
+            enableDismissFromStartToEnd = false,
+            backgroundContent = {
+                Box(
+                    Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.error).padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onError)
+                }
+            },
+        ) {
+            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest)) { content() }
         }
     }
 }
@@ -111,9 +177,9 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(if (small) 10.dp else 20.dp)
-    // Material pads every tappable surface out to 48dp, which left wide gaps between the small chips.
-    // Small chips keep their own 34dp size, so a row of bus numbers or lines sits close together.
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (small) 0.dp else 48.dp) {
+    // Material pads every tappable surface out to 48dp. That left wide gaps between the small chips and
+    // put the chips out of line with the round + and the ⋮ beside them, so chips keep their own size.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
     Surface(
         onClick = onClick,
         modifier = modifier.semantics { this.selected = selected }.heightIn(min = if (small) 34.dp else 40.dp),
