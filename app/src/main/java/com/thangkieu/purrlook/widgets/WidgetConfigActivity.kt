@@ -39,7 +39,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -206,15 +206,16 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                 )
             } else {
                 val carousel = rememberCarouselState(initialItem = items.indexOfFirst { it.id == selected }.coerceAtLeast(0)) { items.size }
-                HorizontalMultiBrowseCarousel(
+                // Every card keeps its full width, so names never get squeezed or cut; swipe for more.
+                HorizontalUncontainedCarousel(
                     state = carousel,
-                    preferredItemWidth = 214.dp,
-                    itemSpacing = 8.dp,
-                    modifier = Modifier.fillMaxWidth().height(156.dp),
+                    itemWidth = 168.dp,
+                    itemSpacing = 10.dp,
+                    modifier = Modifier.fillMaxWidth().height(148.dp),
                 ) { i ->
                     val item = items[i]
                     val on = item.id == selected
-                    val shape = RoundedCornerShape(28.dp)
+                    val shape = RoundedCornerShape(24.dp)
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -222,7 +223,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                             .then(if (on) Modifier.maskBorder(BorderStroke(3.dp, MaterialTheme.colorScheme.primary), shape) else Modifier)
                             .clickable { selected = item.id },
                     ) {
-                        CarouselCard(item)
+                        CarouselCard(item, kind)
                         if (on) {
                             Box(
                                 Modifier.align(Alignment.TopEnd).padding(10.dp).size(24.dp).clip(CircleShape)
@@ -285,54 +286,44 @@ private fun itemsFor(kind: Kind, state: AppState): List<Item> = when (kind) {
     }
 }
 
+/** One choice in the carousel: a photo with its name, or an icon, the name and a count. Long names end in "…". */
 @Composable
-private fun CarouselCard(item: Item) {
+private fun CarouselCard(item: Item, kind: Kind) {
     val c = MaterialTheme.colorScheme
     if (item.photo != null) {
         val bitmap = photoBitmap(item.photo, 600)
         Box(Modifier.fillMaxSize().background(c.surfaceContainerHigh)) {
             bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0x99000000)),
-                ),
-            )
-            Text(
-                item.title,
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
-            )
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xAA000000))))
+            Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+                Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.caption, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         return
     }
-    Column(
-        Modifier.fillMaxSize().background(if (item.pin) c.primaryContainer else c.surfaceContainerHigh).padding(16.dp),
-    ) {
-        if (item.pin) {
-            Icon(Icons.Filled.LocationOn, contentDescription = null, tint = c.onPrimaryContainer, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.height(8.dp))
+    val fg = if (item.pin) c.onPrimaryContainer else c.onSurface
+    Column(Modifier.fillMaxSize().background(if (item.pin) c.primaryContainer else c.surfaceContainerHighest).padding(14.dp)) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(if (item.pin) c.primary else c.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            val tint = if (item.pin) c.onPrimary else c.onSecondaryContainer
+            when {
+                item.pin -> Icon(Icons.Filled.LocationOn, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                kind == Kind.Transit -> Icon(painterResource(R.drawable.ic_bus), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                else -> Icon(painterResource(R.drawable.ic_tab_stocks), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            }
         }
+        Spacer(Modifier.weight(1f))
+        Text(item.title, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            item.title,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (item.pin) c.onPrimaryContainer else c.onSurface,
+            if (item.pin) "Closest stops" else item.caption,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (item.pin) fg else c.onSurfaceVariant,
             maxLines = 1,
-            overflow = TextOverflow.Clip,
+            overflow = TextOverflow.Ellipsis,
         )
-        val sub = if (item.lines.isEmpty()) listOf(item.caption) else item.lines.take(3)
-        sub.forEach {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (item.pin) c.onPrimaryContainer else c.onSurfaceVariant,
-                maxLines = if (item.lines.isEmpty()) 2 else 1,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
     }
 }
 

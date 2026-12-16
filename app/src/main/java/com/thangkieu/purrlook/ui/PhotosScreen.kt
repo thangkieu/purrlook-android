@@ -38,6 +38,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -85,21 +91,45 @@ fun PhotosScreen() {
     val s = state ?: return
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<Album?>(null) }
+    var deleting by remember { mutableStateOf<Album?>(null) }
 
     val open = s.albums.firstOrNull { it.id == openId }
     if (open != null) {
         AlbumPage(open, canDelete = s.albums.size > 1, onBack = { openId = null }, onRename = { naming = open })
     } else {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenTitle("Photos", "${s.albums.sumOf { it.photos.size }} photos in ${s.albums.size} albums")
-            Section("Albums", action = { AddButton("New album") { naming = Album(UUID.randomUUID().toString(), "") } }) {
-                if (s.albums.isEmpty()) Hint("Tap + to make an album.")
-                s.albums.forEachIndexed { i, a ->
-                    if (i > 0) RowDivider()
-                    AlbumRow(a) { openId = a.id }
+        PurrScreen("Photos", "${s.albums.sumOf { it.photos.size }} photos in ${s.albums.size} albums") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Albums", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    AddButton("New album") { naming = Album(UUID.randomUUID().toString(), "") }
+                }
+                ListCard {
+                    if (s.albums.isEmpty()) {
+                        Hint("Tap + to make an album.", Modifier.padding(16.dp))
+                    } else {
+                        ReorderList(
+                            items = s.albums,
+                            key = { it.id },
+                            onReorder = { ids ->
+                                scope.launch {
+                                    Store.update(context) { st -> st.copy(albums = ids.mapNotNull { id -> st.albums.firstOrNull { it.id == id } } + st.albums.filter { it.id !in ids }) }
+                                }
+                            },
+                            // Deleting an album removes its photo copies, so it asks first.
+                            onDelete = if (s.albums.size > 1) ({ a -> deleting = a; false }) else null,
+                            onClick = { openId = it.id },
+                        ) { a -> AlbumRow(a) }
+                    }
+                }
+                if (s.albums.isNotEmpty()) {
+                    Hint(
+                        "Tap an album to see and add photos." +
+                            (if (s.albums.size > 1) " Swipe left to delete it, or hold ⋮⋮ and drag to change the order." else ""),
+                        Modifier.padding(horizontal = 8.dp),
+                    )
                 }
             }
-            Section("New photo widgets", Modifier.padding(top = 6.dp)) {
+            Section("New photo widgets", Modifier.padding(top = 6.dp), contentPadding = 0.dp) {
                 Toggle("Slide by itself", "Every 12 seconds while the widget is on screen", s.slideAuto) { v ->
                     scope.launch { Store.update(context) { it.copy(slideAuto = v) } }
                 }
@@ -111,10 +141,13 @@ fun PhotosScreen() {
                 Toggle("Fill the widget", "Off shows the whole photo", s.fill) { v ->
                     scope.launch { Store.update(context) { it.copy(fill = v) } }
                 }
-                RowDivider()
-                Hint("These are where a new widget starts. Each photo widget keeps its own album, fit, timing and order: hold the widget and choose its settings to change them.")
+                Hint("These are where a new widget starts. Each photo widget keeps its own album, fit, timing and order: hold the widget and choose its settings to change them.", Modifier.padding(16.dp))
             }
         }
+    }
+
+    deleting?.let { a ->
+        DeleteAlbumDialog(a, onDismiss = { deleting = null }, onDeleted = { deleting = null })
     }
 
     naming?.let { a ->
@@ -143,8 +176,8 @@ fun PhotosScreen() {
 
 /** One album in the list: its name and count, then its first four photos and "+N" for the rest. */
 @Composable
-private fun AlbumRow(album: Album, onOpen: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun AlbumRow(album: Album) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(album.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Hint(if (album.photos.size == 1) "1 photo" else "${album.photos.size} photos")
@@ -206,8 +239,11 @@ private fun AlbumPage(album: Album, canDelete: Boolean, onBack: () -> Unit, onRe
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    PurrScreen(
+        title = if (selecting) "${selected.size} selected" else album.name,
+        subtitle = if (selecting) null else if (album.photos.size == 1) "1 photo" else "${album.photos.size} photos",
+        settings = false,
+        navigation = {
             IconButton(onClick = {
                 if (selecting) {
                     selecting = false
@@ -216,25 +252,22 @@ private fun AlbumPage(album: Album, canDelete: Boolean, onBack: () -> Unit, onRe
                     onBack()
                 }
             }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (selecting) "Stop selecting" else "Back to albums")
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (selecting) "${selected.size} selected" else album.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Icon(
+                    if (selecting) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = if (selecting) "Stop selecting" else "Back to albums",
                 )
-                if (!selecting) Hint(if (album.photos.size == 1) "1 photo" else "${album.photos.size} photos")
             }
+        },
+        actions = {
             if (selecting) {
-                TextButton(enabled = selected.isNotEmpty(), onClick = { confirmRemove = true }) {
-                    Text("Remove", color = if (selected.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(enabled = selected.isNotEmpty(), onClick = { confirmRemove = true }) {
+                    Icon(Icons.Filled.Delete, contentDescription = "Remove selected", tint = if (selected.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 ChipMenu("album", onRename = onRename, onDelete = if (canDelete) ({ deletingAlbum = true }) else null)
             }
-        }
+        },
+    ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PhotoGrid(
                 album = album,
@@ -249,7 +282,7 @@ private fun AlbumPage(album: Album, canDelete: Boolean, onBack: () -> Unit, onRe
                 },
             )
             Hint(
-                if (selecting) "Tap photos to select them, then Remove. The originals stay in your gallery."
+                if (selecting) "Tap photos to select them, then tap the bin to remove them. The originals stay in your gallery."
                 else "Add opens Android's photo picker, so Purrlook only sees the photos you choose. Hold a photo to select photos to remove.",
             )
         }
@@ -281,29 +314,37 @@ private fun AlbumPage(album: Album, canDelete: Boolean, onBack: () -> Unit, onRe
     }
 
     if (deletingAlbum) {
-        AlertDialog(
-            onDismissRequest = { deletingAlbum = false },
-            title = { Text("Delete ${album.name}?") },
-            text = { Text("Its ${album.photos.size} copies are removed from Purrlook. The originals stay in your gallery.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        Store.update(context) { st ->
-                            st.copy(
-                                albums = st.albums.filter { it.id != album.id },
-                                widgetAlbum = st.widgetAlbum.filterValues { it != album.id },
-                            )
-                        }
-                        val used = Store.get(context).albums.flatMap { it.photos }.toSet()
-                        Photos.delete(context, album.photos.filter { it !in used })
-                    }
-                    deletingAlbum = false
-                    onBack()
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { deletingAlbum = false }) { Text("Keep") } },
-        )
+        DeleteAlbumDialog(album, onDismiss = { deletingAlbum = false }, onDeleted = { deletingAlbum = false; onBack() })
     }
+}
+
+/** Asks before deleting an album, since its photo copies go with it. */
+@Composable
+private fun DeleteAlbumDialog(album: Album, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+        title = { Text("Delete ${album.name}?") },
+        text = { Text("Its ${album.photos.size} copies are removed from Purrlook. The originals stay in your gallery.") },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    Store.update(context) { st ->
+                        st.copy(
+                            albums = st.albums.filter { it.id != album.id },
+                            widgetAlbum = st.widgetAlbum.filterValues { it != album.id },
+                        )
+                    }
+                    val used = Store.get(context).albums.flatMap { it.photos }.toSet()
+                    Photos.delete(context, album.photos.filter { it !in used })
+                }
+                onDeleted()
+            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Keep") } },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -391,11 +432,11 @@ private fun Thumb(name: String) {
 
 @Composable
 internal fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Hint(subtitle)
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(subtitle) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+    )
 }

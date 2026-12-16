@@ -35,6 +35,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -77,6 +79,7 @@ fun StocksScreen() {
     val list = s.list(selectedId) ?: s.watchlists.first()
     var naming by remember { mutableStateOf<Watchlist?>(null) }
     var deleting by remember { mutableStateOf(false) }
+    var ordering by remember { mutableStateOf(false) }
 
     fun refresh() {
         if (refreshing) return
@@ -100,14 +103,13 @@ fun StocksScreen() {
         else -> "Delayed prices"
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenTitle("Stocks", subtitle) {
-            if (refreshing) {
-                CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-            } else {
-                IconButton(onClick = { refresh() }) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh prices") }
-            }
+    PurrScreen("Stocks", subtitle, actions = {
+        if (refreshing) {
+            CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+        } else {
+            IconButton(onClick = { refresh() }) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh prices") }
         }
+    }) {
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -117,16 +119,17 @@ fun StocksScreen() {
                 Pill(selected = w.id == list.id, onClick = { selectedId = w.id }, label = { Text("${w.name} · ${w.symbols.size}") })
             }
             item(key = "new") {
-                Pill(selected = false, onClick = { naming = Watchlist(UUID.randomUUID().toString(), "") }, label = { Text("+ New list") })
+                AddPill("New list") { naming = Watchlist(UUID.randomUUID().toString(), "") }
             }
         }
         Spacer(Modifier.height(6.dp))
 
-        ListCard(
+        TickersSection(
             state = s,
             list = list,
             onRename = { naming = list },
             onDelete = if (s.watchlists.size > 1) ({ deleting = true }) else null,
+            onReorderLists = if (s.watchlists.size > 1) ({ ordering = true }) else null,
             onChange = { f -> change { it.updateList(list.id, f) } },
         )
 
@@ -174,6 +177,17 @@ fun StocksScreen() {
         )
     }
 
+    if (ordering) {
+        ReorderSheet(
+            title = "Reorder lists",
+            items = s.watchlists,
+            key = { it.id },
+            label = { "${it.name} · ${it.symbols.size}" },
+            onReorder = { ids -> change { st -> st.copy(watchlists = ids.mapNotNull { id -> st.list(id) } + st.watchlists.filter { it.id !in ids }) } },
+            onClose = { ordering = false },
+        )
+    }
+
     if (deleting) {
         AlertDialog(
             onDismissRequest = { deleting = false },
@@ -192,13 +206,17 @@ fun StocksScreen() {
 }
 
 @Composable
-private fun ListCard(
+private fun TickersSection(
     state: AppState,
     list: Watchlist,
     onRename: () -> Unit,
     onDelete: (() -> Unit)?,
+    onReorderLists: (() -> Unit)?,
     onChange: ((Watchlist) -> Watchlist) -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(list.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -208,29 +226,54 @@ private fun ListCard(
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Rename list") }, onClick = { menu = false; onRename() })
+                if (onReorderLists != null) {
+                    DropdownMenuItem(text = { Text("Reorder lists") }, onClick = { menu = false; onReorderLists() })
+                }
                 if (onDelete != null) {
                     DropdownMenuItem(text = { Text("Delete list", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
                 }
             }
         }
     }
-    Section(modifier = Modifier.animateContentSize().padding(top = 0.dp)) {
-        when (list.symbols.size) {
-            0 -> Hint("Nothing in this list yet. Add a ticker below.")
-            1 -> {
-                val symbol = list.symbols.first()
-                SwipeToDelete(symbol, onDelete = { onChange { it.copy(symbols = it.symbols - symbol) } }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Single(state, symbol) }
-                }
-            }
-            else -> list.symbols.forEachIndexed { i, symbol ->
-                if (i > 0) RowDivider()
-                SwipeToDelete(symbol, onDelete = { onChange { it.copy(symbols = it.symbols - symbol) } }) {
-                    TickerRow(state, symbol)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ListCard(Modifier.animateContentSize()) {
+            if (list.symbols.isEmpty()) {
+                Hint("Nothing in this list yet. Add a ticker below.", Modifier.padding(16.dp))
+            } else {
+                ReorderList(
+                    items = list.symbols,
+                    key = { it },
+                    onReorder = { order -> onChange { w -> w.copy(symbols = order.filter { it in w.symbols } + w.symbols.filter { it !in order }) } },
+                    onDelete = { symbol ->
+                        val at = list.symbols.indexOf(symbol)
+                        val id = list.id
+                        onChange { it.copy(symbols = it.symbols - symbol) }
+                        scope.offerUndo(snackbar, "Removed ${Format.shortSymbol(symbol)}") {
+                            Store.update(context) { st ->
+                                st.updateList(id) { w ->
+                                    if (symbol in w.symbols) w
+                                    else w.copy(symbols = w.symbols.toMutableList().apply { add(at.coerceIn(0, size), symbol) })
+                                }
+                            }
+                        }
+                        true
+                    },
+                ) { symbol ->
+                    if (list.symbols.size == 1) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Single(state, symbol) }
+                    } else {
+                        TickerRow(state, symbol)
+                    }
                 }
             }
         }
-        if (list.symbols.isNotEmpty()) Hint("Swipe a ticker left to remove it from this list.")
+        if (list.symbols.isNotEmpty()) {
+            Hint(
+                if (list.symbols.size > 1) "Swipe a ticker left to remove it. Hold ⋮⋮ and drag to change the order, which the widget follows."
+                else "Swipe the ticker left to remove it from this list.",
+                Modifier.padding(horizontal = 8.dp),
+            )
+        }
     }
 }
 
@@ -267,7 +310,7 @@ private fun Single(state: AppState, symbol: String) {
 @Composable
 private fun TickerRow(state: AppState, symbol: String) {
     val q = state.quotes[symbol]
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(Format.shortSymbol(symbol), style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Text(
@@ -323,10 +366,7 @@ private fun AddTicker(list: Watchlist, onAdd: (SearchHit) -> Unit) {
         val typed = query.trim().uppercase()
         val showTyped = query.isNotBlank() && hits.none { it.symbol.equals(typed, ignoreCase = true) }
         if (hits.isNotEmpty() || showTyped) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-            ) {
+            ListCard {
                 hits.forEachIndexed { i, hit ->
                     if (i > 0) RowDivider()
                     val added = hit.symbol in list.symbols
@@ -349,23 +389,22 @@ private fun AddTicker(list: Watchlist, onAdd: (SearchHit) -> Unit) {
     }
 }
 
-/** One search result: the code in bold, the name under it and a teal plus, as on the design page. */
+/** One search result as a Material list item: the code, the name under it and a + to add it. */
 @Composable
 private fun HitRow(title: String, subtitle: String, added: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(enabled = !added, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            if (subtitle.isNotBlank()) Hint(subtitle)
-        }
-        if (added) {
-            Text("Added", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            Icon(Icons.Filled.Add, contentDescription = "Add $title", tint = MaterialTheme.colorScheme.primary)
-        }
-    }
+    ListItem(
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        supportingContent = if (subtitle.isNotBlank()) ({ Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }) else null,
+        trailingContent = {
+            if (added) {
+                Text("Added", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Icon(Icons.Filled.Add, contentDescription = "Add $title", tint = MaterialTheme.colorScheme.primary)
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        modifier = Modifier.clickable(enabled = !added, onClick = onClick),
+    )
 }
 
 internal fun <T> List<T>.move(index: Int, by: Int): List<T> {

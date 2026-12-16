@@ -41,9 +41,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -94,6 +97,7 @@ fun Section(
     title: String? = null,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
+    contentPadding: androidx.compose.ui.unit.Dp = 14.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -105,62 +109,19 @@ fun Section(
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+            Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
         }
     }
 }
 
-/** A small round + button for a section's title row. */
+/** A tonal + button for a section's title row. */
 @Composable
 fun AddButton(description: String, onClick: () -> Unit) {
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.size(32.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Add, contentDescription = description, modifier = Modifier.size(18.dp)) }
-        }
-    }
-}
-
-/**
- * A row you swipe from right to left to delete, with a red bin showing underneath as it moves.
- * Give each row its own [key], so a deleted row's swipe doesn't carry over to the next one.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SwipeToDelete(key: Any, onDelete: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.runtime.key(key) {
-        val state = rememberSwipeToDismissBoxState(
-            confirmValueChange = { value ->
-                if (value == SwipeToDismissBoxValue.EndToStart) {
-                    onDelete()
-                    true
-                } else {
-                    false
-                }
-            },
-        )
-        SwipeToDismissBox(
-            state = state,
-            enableDismissFromStartToEnd = false,
-            backgroundContent = {
-                Box(
-                    Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.error).padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onError)
-                }
-            },
-        ) {
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest)) { content() }
-        }
+    FilledTonalIconButton(onClick = onClick) {
+        Icon(Icons.Filled.Add, contentDescription = description)
     }
 }
 
@@ -170,53 +131,34 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The design page's chip: 40dp tall and fully round, teal with white bold text when picked,
- * white with a grey edge when not. [small] is the squarer 10dp chip used for bus numbers and lines.
+ * Material's filter chip: a tick and a tinted fill when picked. [small] keeps bus numbers and lines compact.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
-    val c = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(if (small) 10.dp else 20.dp)
-    // Material pads every tappable surface out to 48dp. That left wide gaps between the small chips and
-    // put the chips out of line with the round + and the ⋮ beside them, so chips keep their own size.
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-    Surface(
+    FilterChip(
+        selected = selected,
         onClick = onClick,
-        modifier = modifier.semantics { this.selected = selected }.heightIn(min = if (small) 34.dp else 40.dp),
-        shape = shape,
-        color = if (selected) c.primary else c.surfaceContainerLowest,
-        contentColor = if (selected) c.onPrimary else c.onSurface,
-        border = if (selected) null else BorderStroke(1.dp, c.outline),
-    ) {
-        Box(Modifier.padding(horizontal = if (small) 10.dp else 16.dp), contentAlignment = Alignment.Center) {
-            ProvideTextStyle(
-                (if (small) MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp) else MaterialTheme.typography.bodyMedium)
-                    .copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
-            ) { Box(Modifier.heightIn(min = if (small) 34.dp else 40.dp), contentAlignment = Alignment.Center) { label() } }
-        }
-    }
-    }
+        label = label,
+        modifier = modifier,
+        leadingIcon = if (selected) ({ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+        shape = if (small) MaterialTheme.shapes.small else MaterialTheme.shapes.medium,
+    )
 }
 
-/** The round "+" button at the end of a row of chips, as on the design page. */
+/** Material's assist chip with a +, at the end of a row of chips. */
 @Composable
 fun AddPill(description: String, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Surface(
+    AssistChip(
         onClick = onClick,
-        modifier = Modifier.size(40.dp),
-        shape = CircleShape,
-        color = c.surfaceContainerLowest,
-        contentColor = c.onSurface,
-        border = BorderStroke(1.dp, c.outline),
-    ) {
-        Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Add, contentDescription = description, modifier = Modifier.size(18.dp)) }
-    }
+        label = { Text(description) },
+        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+    )
 }
 
 /** A ⋮ button for renaming or deleting the selected album or place, so the chips row stays clean. */
 @Composable
-fun ChipMenu(what: String, onRename: () -> Unit, onDelete: (() -> Unit)?) {
+fun ChipMenu(what: String, onRename: () -> Unit, onDelete: (() -> Unit)?, onReorder: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.size(40.dp)) {
@@ -224,6 +166,9 @@ fun ChipMenu(what: String, onRename: () -> Unit, onDelete: (() -> Unit)?) {
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Rename $what") }, onClick = { open = false; onRename() })
+            if (onReorder != null) {
+                DropdownMenuItem(text = { Text("Reorder ${what}s") }, onClick = { open = false; onReorder() })
+            }
             if (onDelete != null) {
                 DropdownMenuItem(text = { Text("Delete $what", color = MaterialTheme.colorScheme.error) }, onClick = { open = false; onDelete() })
             }

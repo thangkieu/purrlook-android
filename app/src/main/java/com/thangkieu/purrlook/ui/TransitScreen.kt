@@ -25,6 +25,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +93,7 @@ fun TransitScreen() {
     val place = s.places.firstOrNull { it.id == selectedId } ?: s.places.firstOrNull()
     var naming by remember { mutableStateOf<Place?>(null) }
     var deleting by remember { mutableStateOf(false) }
+    var ordering by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
 
     fun refresh() {
@@ -101,14 +114,13 @@ fun TransitScreen() {
         if (s.ltaKey.isNotBlank() && place != null && System.currentTimeMillis() - s.transitUpdatedAt > 60_000) refresh()
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenTitle("Trains and buses") {
-            if (refreshing) {
-                CircularProgressIndicator(Modifier.padding(12.dp), strokeWidth = 2.dp)
-            } else {
-                IconButton(onClick = { refresh() }, enabled = s.ltaKey.isNotBlank()) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh buses") }
-            }
+    PurrScreen("Trains and buses", actions = {
+        if (refreshing) {
+            CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+        } else {
+            IconButton(onClick = { refresh() }, enabled = s.ltaKey.isNotBlank()) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh buses") }
         }
+    }) {
         KeySection(s)
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Places", style = MaterialTheme.typography.titleMedium)
@@ -117,7 +129,14 @@ fun TransitScreen() {
                     Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text(p.name) })
                 }
                 AddPill("New place") { naming = Place(UUID.randomUUID().toString(), "") }
-                if (place != null) ChipMenu("place", onRename = { naming = place }, onDelete = { deleting = true })
+                if (place != null) {
+                    ChipMenu(
+                        "place",
+                        onRename = { naming = place },
+                        onDelete = { deleting = true },
+                        onReorder = if (s.places.size > 1) ({ ordering = true }) else null,
+                    )
+                }
             }
             if (place == null) Hint("Add a place, like Home or Office, then pick its bus stops.")
             if (place != null) {
@@ -151,6 +170,21 @@ fun TransitScreen() {
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { naming = null }) { Text("Cancel") } },
+        )
+    }
+
+    if (ordering) {
+        ReorderSheet(
+            title = "Reorder places",
+            items = s.places,
+            key = { it.id },
+            label = { it.name },
+            onReorder = { ids ->
+                scope.launch {
+                    Store.update(context) { st -> st.copy(places = ids.mapNotNull { id -> st.places.firstOrNull { it.id == id } } + st.places.filter { it.id !in ids }) }
+                }
+            },
+            onClose = { ordering = false },
         )
     }
 
@@ -258,89 +292,139 @@ private fun shownBuses(s: AppState, stop: Stop): String {
 
 @Composable
 private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbar.current
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
-    Section("Bus stops", action = { AddButton("Add a bus stop") { adding = true } }) {
-        if (place.stops.isEmpty()) Hint("Tap + to find a stop near you or search for one.")
-        place.stops.forEachIndexed { i, stop ->
-            if (i > 0) RowDivider()
-            SwipeToDelete(stop.code, onDelete = { onChange { p -> p.copy(stops = p.stops.filter { it.code != stop.code }) } }) {
-                Column(Modifier.fillMaxWidth().clickable { editing = stop.code }.padding(vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Spacer(Modifier.width(8.dp))
-                        Hint(stop.code)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Bus stops", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            AddButton("Add a bus stop") { adding = true }
+        }
+        ListCard {
+            if (place.stops.isEmpty()) {
+                Hint("Tap + to find a stop near you or search for one.", Modifier.padding(16.dp))
+            } else {
+                ReorderList(
+                    items = place.stops,
+                    key = { it.code },
+                    onReorder = { order -> onChange { p -> p.copy(stops = order.mapNotNull { c -> p.stops.firstOrNull { it.code == c } } + p.stops.filter { it.code !in order }) } },
+                    onDelete = { stop ->
+                        val at = place.stops.indexOfFirst { it.code == stop.code }
+                        val id = place.id
+                        onChange { p -> p.copy(stops = p.stops.filter { it.code != stop.code }) }
+                        scope.offerUndo(snackbar, "Removed ${stop.name}") {
+                            Store.update(context) { st ->
+                                st.copy(places = st.places.map { p ->
+                                    if (p.id != id || p.stops.any { it.code == stop.code }) p
+                                    else p.copy(stops = p.stops.toMutableList().apply { add(at.coerceIn(0, size), stop) })
+                                })
+                            }
+                        }
+                        true
+                    },
+                    onClick = { editing = it.code },
+                ) { stop ->
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Spacer(Modifier.width(8.dp))
+                            Hint(stop.code)
+                        }
+                        Text(
+                            shownBuses(s, stop),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Text(
-                        shownBuses(s, stop),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
         }
-        if (place.stops.isNotEmpty()) Hint("Tap a stop to pick its buses. Swipe left to remove it.")
+        if (place.stops.isNotEmpty()) {
+            Hint(
+                "Tap a stop to pick its buses. Swipe left to remove it." + if (place.stops.size > 1) " Hold ⋮⋮ and drag to change the order." else "",
+                Modifier.padding(horizontal = 8.dp),
+            )
+        }
     }
     editing?.let { code ->
         place.stops.firstOrNull { it.code == code }?.let { stop ->
-            StopDialog(s, stop, onChange, onClose = { editing = null })
+            StopSheet(s, stop, onChange, onClose = { editing = null })
         }
     }
-    if (adding) AddStopDialog(s, place, onChange, onClose = { adding = false })
+    if (adding) AddStopSheet(s, place, onChange, onClose = { adding = false })
 }
 
-/** Pick which buses a stop shows: tap a number to show or hide it. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Pick which buses a stop shows: a bottom sheet of bus numbers to tick. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun StopDialog(s: AppState, stop: Stop, onChange: ((Place) -> Place) -> Unit, onClose: () -> Unit) {
+private fun StopSheet(s: AppState, stop: Stop, onChange: ((Place) -> Place) -> Unit, onClose: () -> Unit) {
     val services = s.arrivals[stop.code].orEmpty().map { it.no }.union(stop.hidden).toList()
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stop.name) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Hint("Stop ${stop.code} · ${stop.road}")
-                if (services.isEmpty()) {
-                    Hint("The bus numbers show here once bus times have loaded. Until then the widget shows every bus.")
-                } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        services.forEach { no ->
-                            val hidden = no in stop.hidden
-                            Pill(
-                                selected = !hidden,
-                                onClick = {
-                                    onChange { p ->
-                                        p.copy(stops = p.stops.map {
-                                            if (it.code != stop.code) it
-                                            else it.copy(hidden = if (hidden) it.hidden - no else it.hidden + no)
-                                        })
-                                    }
-                                },
-                                label = { Text(no) },
-                                small = true,
-                            )
-                        }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stop.name, style = MaterialTheme.typography.titleLarge)
+            Hint("Stop ${stop.code} · ${stop.road}")
+            if (services.isEmpty()) {
+                Hint("The bus numbers show here once bus times have loaded. Until then the widget shows every bus.")
+            } else {
+                Text("Buses on the widget", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    services.forEach { no ->
+                        val hidden = no in stop.hidden
+                        Pill(
+                            selected = !hidden,
+                            onClick = {
+                                onChange { p ->
+                                    p.copy(stops = p.stops.map {
+                                        if (it.code != stop.code) it
+                                        else it.copy(hidden = if (hidden) it.hidden - no else it.hidden + no)
+                                    })
+                                }
+                            },
+                            label = { Text(no) },
+                            small = true,
+                        )
                     }
-                    Hint("Tap a bus number to show or hide it on the widget.")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        onChange { p -> p.copy(stops = p.stops.map { if (it.code == stop.code) it.copy(hidden = emptyList()) else it }) }
+                    }) { Text("Show all") }
+                    OutlinedButton(onClick = {
+                        onChange { p -> p.copy(stops = p.stops.map { if (it.code == stop.code) it.copy(hidden = services) else it }) }
+                    }) { Text("Hide all") }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
-    )
+            Button(
+                onClick = { scope.launch { sheet.hide() }.invokeOnCompletion { onClose() } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Done") }
+        }
+    }
 }
 
-/** Find a stop near you or search by name or code, then tap it to add it. */
+/** Find a stop near you or search by name or code, then tap it to add it. A full-height bottom sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddStopDialog(s: AppState, place: Place, onChange: ((Place) -> Place) -> Unit, onClose: () -> Unit) {
+private fun AddStopSheet(s: AppState, place: Place, onChange: ((Place) -> Place) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var allStops by remember { mutableStateOf<List<Stop>?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var locating by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var nearby by remember { mutableStateOf<List<Pair<Stop, Int>>>(emptyList()) }
+
+    fun close() {
+        scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
+    }
 
     suspend fun stops(): List<Stop>? {
         allStops?.let { return it }
@@ -359,7 +443,9 @@ private fun AddStopDialog(s: AppState, place: Place, onChange: ((Place) -> Place
     fun findNearby() {
         scope.launch {
             val list = stops() ?: return@launch
+            locating = true
             val here = Here.now(context)
+            locating = false
             if (here == null) message = "Couldn't get your location. Search by stop name or code instead."
             else nearby = Geo.nearest(list, here.latitude, here.longitude)
         }
@@ -376,57 +462,63 @@ private fun AddStopDialog(s: AppState, place: Place, onChange: ((Place) -> Place
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Add a bus stop") },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    shape = FieldShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    onClick = {
-                        message = null
-                        query = ""
-                        if (Here.allowed(context)) {
-                            findNearby()
-                        } else {
-                            permission.launch(Here.permissions)
-                        }
-                    },
-                ) { Text("Find stops near me") }
-                OutlinedTextField(colors = fieldColors(), shape = FieldShape,
-                    value = query,
-                    onValueChange = { query = it; nearby = emptyList() },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("Or search a name or 5-digit code") },
-                )
-                if (loading) Hint("Getting the bus stop list from LTA…")
-                message?.let { Hint(it) }
-                val results: List<Pair<Stop, Int?>> =
-                    if (query.isNotBlank()) Geo.search(allStops.orEmpty(), query).map { it to null }
-                    else nearby.map { it.first to it.second }
-                results.forEach { (stop, metres) ->
-                    val added = place.stops.any { it.code == stop.code }
-                    Row(
-                        Modifier.fillMaxWidth().clickable(enabled = !added) {
-                            onChange { p -> p.copy(stops = p.stops + stop) }
-                            onClose()
-                        }.padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stop.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Hint(listOfNotNull(stop.code, stop.road, metres?.let { "$it m" }).joinToString(" · "))
-                        }
-                        Text(if (added) "Added" else "Add", color = MaterialTheme.colorScheme.primary)
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Add a bus stop", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
+            OutlinedTextField(
+                colors = fieldColors(),
+                shape = FieldShape,
+                value = query,
+                onValueChange = { query = it; nearby = emptyList() },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                placeholder = { Text("Stop name or 5-digit code") },
+            )
+            FilledTonalButton(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                onClick = {
+                    message = null
+                    query = ""
+                    if (Here.allowed(context)) findNearby() else permission.launch(Here.permissions)
+                },
+            ) {
+                Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Find stops near me")
+            }
+            if (loading || locating) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (loading) Hint("Getting the bus stop list from LTA…", Modifier.padding(horizontal = 8.dp))
+            message?.let { Hint(it, Modifier.padding(horizontal = 8.dp)) }
+            val results: List<Pair<Stop, Int?>> =
+                if (query.isNotBlank()) Geo.search(allStops.orEmpty(), query).map { it to null }
+                else nearby.map { it.first to it.second }
+            if (results.isNotEmpty()) {
+                ListCard {
+                    results.forEachIndexed { i, (stop, metres) ->
+                        if (i > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        val added = place.stops.any { it.code == stop.code }
+                        ListItem(
+                            headlineContent = { Text(stop.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = { Text(listOfNotNull(stop.code, stop.road, metres?.let { "$it m" }).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            trailingContent = {
+                                if (added) Text("Added", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                else Icon(Icons.Filled.Add, contentDescription = "Add ${stop.name}", tint = MaterialTheme.colorScheme.primary)
+                            },
+                            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                            modifier = Modifier.clickable(enabled = !added) {
+                                onChange { p -> p.copy(stops = p.stops + stop) }
+                                close()
+                            },
+                        )
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
-    )
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
