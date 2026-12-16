@@ -159,6 +159,7 @@ private class StockCard(private val context: Context, private val state: AppStat
     /** Shown only if drawing the card fails, so the widget never goes blank. */
     fun problem(): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_stocks)
+        clear(views)
         views.setViewVisibility(R.id.card, View.GONE)
         views.setViewVisibility(R.id.nav, View.GONE)
         views.setViewVisibility(R.id.empty, View.VISIBLE)
@@ -170,6 +171,7 @@ private class StockCard(private val context: Context, private val state: AppStat
 
     fun build(widgetId: Int, index: Int): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_stocks)
+        clear(views)
         val lists = state.watchlists
         val list = lists.getOrNull(index)
 
@@ -206,11 +208,10 @@ private class StockCard(private val context: Context, private val state: AppStat
         val several = lists.size > 1
 
         var extra = 0
-        // A wide widget with three or more tickers: the first big with its chart on the left, the rest listed on the right.
-        val split = !compact && widthDp >= 250 && list.symbols.size > 2
-        // Exactly two tickers: side by side, each with its own chart, when each half has room for a price.
-        val pair = list.symbols.size == 2 && widthDp >= 160
-        val singleCard = !pair && list.symbols.isNotEmpty() && (compact || list.symbols.size == 1)
+        val shape = StockShape.of(list.symbols.size, widthDp)
+        val split = shape == StockShape.Split
+        val pair = shape == StockShape.Pair
+        val singleCard = shape == StockShape.Single
         // The design's small card has no list name; show it only when there are lists to switch between.
         val headerShown = !singleCard || several
         // "Delayed · time" stays in one place for every list on this widget: on top beside the list name
@@ -264,6 +265,21 @@ private class StockCard(private val context: Context, private val state: AppStat
         views.setViewVisibility(R.id.footer, if (foot.isEmpty()) View.GONE else View.VISIBLE)
         tint.text(views, R.id.footer, Role.Muted)
         return views
+    }
+
+    /**
+     * The launcher keeps the widget's views and replays each update onto them when the layout is the
+     * same, so anything an earlier list showed (the two columns, the list on the right, a hidden name,
+     * a smaller price) stays unless this update puts it back. Start every update from the layout's defaults.
+     */
+    private fun clear(views: RemoteViews) {
+        StockShape.HIDDEN_EACH_DRAW.forEach { views.setViewVisibility(it, View.GONE) }
+        StockShape.EMPTIED_EACH_DRAW.forEach { views.removeAllViews(it) }
+        views.setViewVisibility(R.id.card, View.VISIBLE)
+        views.setViewVisibility(R.id.header, View.VISIBLE)
+        views.setViewVisibility(R.id.name, View.VISIBLE)
+        views.setViewVisibility(R.id.chart, View.VISIBLE)
+        views.setTextViewTextSize(R.id.price, TypedValue.COMPLEX_UNIT_SP, 30f)
     }
 
     private fun single(views: RemoteViews, symbol: String, widthDp: Int, heightDp: Int, compact: Boolean, header: Boolean, split: Boolean = false) {
@@ -380,5 +396,31 @@ private class StockCard(private val context: Context, private val state: AppStat
         1 -> Role.Up
         -1 -> Role.Down
         else -> Role.Muted
+    }
+}
+
+/** How a stock widget lays out one watchlist. */
+internal enum class StockShape {
+    Empty, Single, Pair, Split, Rows;
+
+    companion object {
+        fun of(count: Int, widthDp: Int): StockShape {
+            val compact = widthDp < 200
+            return when {
+                count == 0 -> Empty
+                // Exactly two tickers: side by side, each with its own chart, when each half has room for a price.
+                count == 2 && widthDp >= 160 -> Pair
+                compact || count == 1 -> Single
+                // A wide widget with three or more tickers: the first big with its chart on the left, the rest listed on the right.
+                widthDp >= 250 && count > 2 -> Split
+                else -> Rows
+            }
+        }
+
+        /** Views that only some shapes show: hidden at the start of every draw. */
+        val HIDDEN_EACH_DRAW = listOf(R.id.single, R.id.split_gap, R.id.pair, R.id.rows, R.id.chart_side, R.id.empty)
+
+        /** Containers filled per list: emptied at the start of every draw. */
+        val EMPTIED_EACH_DRAW = listOf(R.id.pair, R.id.rows)
     }
 }
