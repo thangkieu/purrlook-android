@@ -28,7 +28,7 @@ enum class Role(val light: Color, val dark: Color, val res: Int) {
 }
 
 /** Glance colours for one theme choice. System follows the phone; Light and Dark stay put. */
-class Palette(mode: ThemeMode) {
+class Palette(private val mode: ThemeMode) {
     private fun of(r: Role): ColorProvider = when (mode) {
         ThemeMode.System -> DayNight(day = r.light, night = r.dark)
         ThemeMode.Light -> ColorProvider(r.light)
