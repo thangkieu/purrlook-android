@@ -42,7 +42,7 @@ object Transit {
         val stops = (state.places.flatMap { p -> p.stops.map { it.code } } + state.nearStops.map { it.code }).distinct()
         if (key.isBlank()) {
             if (state.places.isNotEmpty()) {
-                Store.update(context) { it.copy(transitError = "Add your LTA DataMall key in Trains and buses") }
+                Store.update(context) { it.copy(transitError = "Add your LTA DataMall key in Transport") }
             }
             return
         }
@@ -76,7 +76,7 @@ object Transit {
                 lineStatus = alerts ?: st.lineStatus,
                 transitUpdatedAt = if (fresh.isNotEmpty() || alerts != null) System.currentTimeMillis() else st.transitUpdatedAt,
                 transitError = when {
-                    authProblem -> "LTA didn't accept the key. Check it in Trains and buses."
+                    authProblem -> "LTA didn't accept the key. Check it in Transport."
                     anyFailed && fresh.isEmpty() && alerts == null -> "Couldn't reach LTA. Check your connection."
                     anyFailed -> "Some stops didn't update"
                     else -> null

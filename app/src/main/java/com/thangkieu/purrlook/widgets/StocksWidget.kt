@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.thangkieu.purrlook.MainActivity
@@ -23,7 +24,8 @@ import kotlinx.coroutines.launch
 /**
  * The stock widget: one watchlist at a time on a single card, with previous and next buttons
  * to change list. A list with one ticker, or any list on a small widget, shows its first ticker
- * big with today's chart.
+ * big with today's chart. A wide widget with three or more tickers shows the first big on the left
+ * and the rest as a list on the right.
  *
  * Every change redraws the whole widget from saved data, so nothing on it depends on what the
  * launcher kept from before.
@@ -204,6 +206,8 @@ private class StockCard(private val context: Context, private val state: AppStat
         val several = lists.size > 1
 
         var extra = 0
+        // A wide widget with three or more tickers: the first big with its chart on the left, the rest listed on the right.
+        val split = !compact && widthDp >= 250 && list.symbols.size > 2
         val singleCard = list.symbols.isNotEmpty() && (compact || list.symbols.size == 1)
         // The design's small card has no list name; show it only when there are lists to switch between.
         val headerShown = !singleCard || several
@@ -216,6 +220,16 @@ private class StockCard(private val context: Context, private val state: AppStat
             list.symbols.isEmpty() -> {
                 views.setViewVisibility(R.id.single, View.GONE)
                 views.setViewVisibility(R.id.rows, View.GONE)
+            }
+            split -> {
+                single(views, list.symbols.first(), widthDp, heightDp, compact = true, header = headerShown, split = true)
+                views.setViewVisibility(R.id.split_gap, View.VISIBLE)
+                views.setViewVisibility(R.id.rows, View.VISIBLE)
+                views.removeAllViews(R.id.rows)
+                val fit = ((heightDp - 66) / 24).coerceIn(1, 10)
+                val rest = list.symbols.drop(1)
+                rest.take(fit).forEach { views.addView(R.id.rows, row(it, compact = true)) }
+                extra = rest.size - fit
             }
             singleCard -> {
                 single(views, list.symbols.first(), widthDp, heightDp, compact, several)
@@ -239,7 +253,7 @@ private class StockCard(private val context: Context, private val state: AppStat
         return views
     }
 
-    private fun single(views: RemoteViews, symbol: String, widthDp: Int, heightDp: Int, compact: Boolean, header: Boolean) {
+    private fun single(views: RemoteViews, symbol: String, widthDp: Int, heightDp: Int, compact: Boolean, header: Boolean, split: Boolean = false) {
         views.setViewVisibility(R.id.single, View.VISIBLE)
         views.setViewVisibility(R.id.rows, View.GONE)
         val q = state.quotes[symbol]
@@ -249,6 +263,11 @@ private class StockCard(private val context: Context, private val state: AppStat
         val name = listOf(Format.place(symbol), state.displayName(symbol)).filter { it.isNotBlank() }.distinct().joinToString(" · ")
         views.setTextViewText(R.id.name, name)
         tint.text(views, R.id.name, Role.Muted)
+        if (split) {
+            // Half the width: no name line and a smaller price, so today's chart fits under it.
+            views.setViewVisibility(R.id.name, View.GONE)
+            views.setTextViewTextSize(R.id.price, TypedValue.COMPLEX_UNIT_SP, 24f)
+        }
         views.setTextViewText(R.id.price, q?.let { Format.price(it.price, it.currency) } ?: "–")
         tint.text(views, R.id.price, Role.Text)
         views.setTextViewText(R.id.change, Format.percent(q?.changePercent))
@@ -256,10 +275,14 @@ private class StockCard(private val context: Context, private val state: AppStat
 
         // A wide card puts today's chart beside the price; a small one puts it under, when there's room.
         val density = context.resources.displayMetrics.density
-        val textHdp = 112 + (if (header) 18 else 0)
+        val textHdp = (if (split) 82 else 112) + (if (header) 18 else 0)
         val sideWdp = (widthDp - 36 - 150 - 14).coerceAtLeast(0)
         val side = !compact && sideWdp >= 60
-        val chartWdp = if (side) sideWdp else (widthDp - 36).coerceAtLeast(0)
+        val chartWdp = when {
+            side -> sideWdp
+            split -> ((widthDp - 36 - 14) / 2).coerceAtLeast(0)
+            else -> (widthDp - 36).coerceAtLeast(0)
+        }
         val chartHdp = if (side) 96 else (heightDp - textHdp - 46).coerceAtLeast(0)
         val bmp = q?.points?.let {
             ChartBitmap.draw(
@@ -280,14 +303,16 @@ private class StockCard(private val context: Context, private val state: AppStat
         }
     }
 
-    private fun row(symbol: String): RemoteViews {
-        val r = RemoteViews(context.packageName, R.layout.widget_stock_row)
+    private fun row(symbol: String, compact: Boolean = false): RemoteViews {
+        val r = RemoteViews(context.packageName, if (compact) R.layout.widget_stock_row_compact else R.layout.widget_stock_row)
         val q = state.quotes[symbol]
         r.setTextViewText(R.id.row_symbol, Format.shortSymbol(symbol))
         tint.text(r, R.id.row_symbol, Role.Text)
-        r.setTextViewText(R.id.row_tag, Format.market(symbol))
-        tint.text(r, R.id.row_tag, Role.Muted)
-        tint.tag(r, R.id.row_tag)
+        if (!compact) {
+            r.setTextViewText(R.id.row_tag, Format.market(symbol))
+            tint.text(r, R.id.row_tag, Role.Muted)
+            tint.tag(r, R.id.row_tag)
+        }
         r.setTextViewText(R.id.row_price, q?.let { Format.price(it.price, it.currency) } ?: "–")
         tint.text(r, R.id.row_price, Role.Text)
         r.setTextViewText(R.id.row_change, Format.percent(q?.changePercent))

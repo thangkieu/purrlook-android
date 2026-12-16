@@ -20,7 +20,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,6 +81,7 @@ import com.thangkieu.purrlook.core.Stop
 import com.thangkieu.purrlook.data.Here
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.data.Transit
+import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -93,7 +97,6 @@ fun TransitScreen() {
     val place = s.places.firstOrNull { it.id == selectedId } ?: s.places.firstOrNull()
     var naming by remember { mutableStateOf<Place?>(null) }
     var deleting by remember { mutableStateOf(false) }
-    var ordering by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
 
     fun refresh() {
@@ -114,7 +117,7 @@ fun TransitScreen() {
         if (s.ltaKey.isNotBlank() && place != null && System.currentTimeMillis() - s.transitUpdatedAt > 60_000) refresh()
     }
 
-    PurrScreen("Trains and buses", actions = {
+    PurrScreen("Transport", actions = {
         if (refreshing) {
             CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
         } else {
@@ -122,26 +125,33 @@ fun TransitScreen() {
         }
     }) {
         KeySection(s)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Places", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                s.places.forEach { p ->
-                    Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text(p.name) })
-                }
-                AddPill("New place") { naming = Place(UUID.randomUUID().toString(), "") }
-                if (place != null) {
-                    ChipMenu(
-                        "place",
-                        onRename = { naming = place },
-                        onDelete = { deleting = true },
-                        onReorder = if (s.places.size > 1) ({ ordering = true }) else null,
-                    )
-                }
-            }
-            if (place == null) Hint("Add a place, like Home or Office, then pick its bus stops.")
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Places", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            AddButton("New place") { naming = Place(UUID.randomUUID().toString(), "") }
             if (place != null) {
-                Hint("Each trains and buses widget can show its own place, or Near me for the stops closest to you when you tap ↻. Hold the widget and choose its settings to switch.")
+                ChipMenu("place", onRename = { naming = place }, onDelete = { deleting = true })
             }
+        }
+        if (s.places.isNotEmpty()) {
+            ReorderChips(
+                items = s.places,
+                key = { it.id },
+                onReorder = { ids ->
+                    scope.launch {
+                        Store.update(context) { st -> st.copy(places = ids.mapNotNull { id -> st.places.firstOrNull { it.id == id } } + st.places.filter { it.id !in ids }) }
+                    }
+                },
+                modifier = Modifier.padding(vertical = 4.dp),
+            ) { p ->
+                Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text(p.name) })
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+            if (place == null) Hint("Tap + to add a place, like Home or Office, then pick its bus stops.")
+            else Hint(
+                (if (s.places.size > 1) "Hold a place and drag it to change the order. " else "") +
+                    "Each Transport widget can show its own place, or Near me for the stops closest to you when you tap ↻. Hold the widget and choose its settings to switch.",
+            )
         }
         if (place != null) {
             StopsSection(s, place, onChange = ::updatePlace)
@@ -151,92 +161,70 @@ fun TransitScreen() {
     }
 
     naming?.let { p ->
-        var name by remember(p.id) { mutableStateOf(p.name) }
-        AlertDialog(
-            onDismissRequest = { naming = null },
-            title = { Text(if (p.name.isEmpty()) "New place" else "Rename place") },
-            text = { OutlinedTextField(colors = fieldColors(), shape = FieldShape, value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Jurong East") }) },
-            confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    val clean = name.trim()
-                    scope.launch {
-                        Store.update(context) { st ->
-                            if (st.places.any { it.id == p.id }) st.copy(places = st.places.map { if (it.id == p.id) it.copy(name = clean) else it })
-                            else st.copy(places = st.places + p.copy(name = clean))
-                        }
-                    }
-                    selectedId = p.id
-                    naming = null
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text("Cancel") } },
-        )
-    }
-
-    if (ordering) {
-        ReorderSheet(
-            title = "Reorder places",
-            items = s.places,
-            key = { it.id },
-            label = { it.name },
-            onReorder = { ids ->
+        NameSheet(
+            title = if (p.name.isEmpty()) "New place" else "Rename place",
+            initial = p.name,
+            placeholder = "Jurong East",
+            onSave = { clean ->
                 scope.launch {
-                    Store.update(context) { st -> st.copy(places = ids.mapNotNull { id -> st.places.firstOrNull { it.id == id } } + st.places.filter { it.id !in ids }) }
+                    Store.update(context) { st ->
+                        if (st.places.any { it.id == p.id }) st.copy(places = st.places.map { if (it.id == p.id) it.copy(name = clean) else it })
+                        else st.copy(places = st.places + p.copy(name = clean))
+                    }
                 }
+                selectedId = p.id
             },
-            onClose = { ordering = false },
+            onClose = { naming = null },
         )
     }
 
     if (deleting && place != null) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text("Delete ${place.name}?") },
-            text = { Text("Widgets showing it switch to your first place.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        Store.update(context) { st ->
-                            st.copy(places = st.places.filter { it.id != place.id }, widgetPlace = st.widgetPlace.filterValues { it != place.id })
-                        }
+        ConfirmSheet(
+            title = "Delete ${place.name}?",
+            text = "Its ${place.stops.size} bus stops go with it. Widgets showing it switch to your first place.",
+            confirm = "Delete",
+            onConfirm = {
+                scope.launch {
+                    Store.update(context) { st ->
+                        st.copy(places = st.places.filter { it.id != place.id }, widgetPlace = st.widgetPlace.filterValues { it != place.id })
                     }
-                    selectedId = null
-                    deleting = false
-                }) { Text("Delete") }
+                }
+                selectedId = null
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text("Keep") } },
+            onClose = { deleting = false },
         )
     }
 }
 
-/** With a working key saved, one line that says so; tap it to change the key. Without one, the setup. */
+/** One line that says whether a key is saved; tap it to add or change the key in a bottom sheet. */
 @Composable
 private fun KeySection(s: AppState) {
     var editing by remember { mutableStateOf(false) }
+    // A key is only saved once LTA accepted it, so a saved key is a working one.
+    val connected = s.ltaKey.isNotBlank()
     Section("LTA DataMall key") {
-        if (s.ltaKey.isBlank()) {
-            Hint("Bus times and train alerts come from LTA DataMall. It needs a free key, which LTA emails you after you sign up at datamall.lta.gov.sg. The key stays on this phone.")
-            KeyEditor(s, onSaved = {})
-        } else {
-            // A key is only saved once LTA accepted it, so a saved key is a working one.
-            Row(
-                Modifier.fillMaxWidth().clickable { editing = true }.heightIn(min = 40.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Connected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Hint("Tap to change")
-            }
+        Row(
+            Modifier.fillMaxWidth().clickable { editing = true }.heightIn(min = 40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (connected) Icons.Filled.CheckCircle else Icons.Filled.Info,
+                contentDescription = null,
+                tint = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(if (connected) "Connected" else "Not added yet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(if (connected) "Change" else "Add key", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
+        if (!connected) Hint("Bus times and train alerts need a free key from LTA DataMall.")
     }
     if (editing) {
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            title = { Text("LTA DataMall key") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { KeyEditor(s, onSaved = { editing = false }) } },
-            confirmButton = { TextButton(onClick = { editing = false }) { Text("Close") } },
-        )
+        PurrSheet(
+            "LTA DataMall key",
+            onClose = { editing = false },
+            subtitle = "Bus times and train alerts come from LTA DataMall. It needs a free key, which LTA emails you after you sign up at datamall.lta.gov.sg. The key stays on this phone.",
+        ) { close -> KeyEditor(s, onSaved = close) }
     }
 }
 
@@ -249,18 +237,22 @@ private fun KeyEditor(s: AppState, onSaved: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     OutlinedTextField(colors = fieldColors(), shape = FieldShape,
         value = draft,
         onValueChange = { draft = it.trim(); result = null },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
         singleLine = true,
         placeholder = { Text("Paste your AccountKey") },
         visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = { TextButton(onClick = { shown = !shown }) { Text(if (shown) "Hide" else "Show") } },
     )
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(enabled = draft.isNotBlank() && !checking && draft != s.ltaKey, onClick = {
+    result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    if (checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+    Row {
+        Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = draft.isNotBlank() && !checking && draft != s.ltaKey, onClick = {
             checking = true
             scope.launch {
                 val ok = Transit.checkKey(draft)
@@ -268,12 +260,12 @@ private fun KeyEditor(s: AppState, onSaved: () -> Unit) {
                 result = if (ok) null else "LTA didn't accept this key, or there's no connection"
                 checking = false
                 if (ok) {
+                    // The sheet closes now, so the first bus times load in the background.
+                    Refresh.now(context)
                     onSaved()
-                    Transit.refresh(context)
                 }
             }
         }) { Text(if (checking) "Checking…" else "Check and save") }
-        result?.let { Hint(it) }
     }
 }
 
@@ -552,22 +544,46 @@ private fun LivePreview(s: AppState, place: Place) {
     }
     Section("Next buses") {
         if (place.stops.isEmpty()) Hint("Add a bus stop above.")
-        place.stops.forEach { stop ->
-            Text(stop.name, style = MaterialTheme.typography.titleMedium)
-            val services = s.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }
-            if (services.isEmpty()) Hint(if (s.transitUpdatedAt == 0L) "Not loaded yet" else "No buses right now")
-            services.forEach { bus ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    // The same light green bus as on the widget.
-                    Icon(
-                        painterResource(R.drawable.ic_bus),
-                        contentDescription = null,
-                        tint = Color(if (LocalDark.current) 0xFF81C784 else 0xFF4CAF50),
-                        modifier = Modifier.size(20.dp),
-                    )
+        place.stops.forEachIndexed { i, stop ->
+            if (i > 0) RowDivider()
+            Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(8.dp))
-                    Text(bus.no, fontWeight = FontWeight.Bold, modifier = Modifier.width(48.dp))
-                    Text(bus.arrivals.filter { it > now - 60_000 }.take(3).joinToString(" · ") { Format.minutesUntil(it, now) }.ifEmpty { "–" })
+                    Hint(stop.code)
+                }
+                val services = s.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }
+                if (services.isEmpty()) Hint(if (s.transitUpdatedAt == 0L) "Not loaded yet" else "No buses right now")
+                services.forEach { bus ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // The same light green bus as on the widget.
+                        Icon(
+                            painterResource(R.drawable.ic_bus),
+                            contentDescription = null,
+                            tint = Color(if (LocalDark.current) 0xFF81C784 else 0xFF4CAF50),
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(bus.no, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        // Up to three times, each in its own column, lined up on the right.
+                        val times = bus.arrivals.filter { it > now - 60_000 }.take(3)
+                        repeat(3) { k ->
+                            val t = times.getOrNull(k)
+                            Text(
+                                when {
+                                    t != null -> Format.minutesUntil(t, now)
+                                    k == 0 -> "–"
+                                    else -> ""
+                                },
+                                modifier = Modifier.width(64.dp),
+                                textAlign = TextAlign.End,
+                                fontWeight = if (k == 0) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (k == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                    }
                 }
             }
         }

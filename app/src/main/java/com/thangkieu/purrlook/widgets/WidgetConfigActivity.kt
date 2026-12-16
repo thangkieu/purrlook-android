@@ -80,7 +80,7 @@ import kotlinx.coroutines.withContext
 /** Which kind of widget the setup screen is for. */
 private enum class Kind(val title: String, val pick: String) {
     Photo("Photo widget", "Album"),
-    Transit("Trains and buses", "Place"),
+    Transit("Transport", "Place"),
     Stocks("Stocks", "List"),
 }
 
@@ -95,7 +95,7 @@ private data class Item(
 )
 
 /**
- * The setup screen for the photo, trains and buses, and stock widgets. It opens when you add one,
+ * The setup screen for the photo, transport, and stock widgets. It opens when you add one,
  * and again when you hold the widget and choose its settings. A preview on top, a carousel to pick
  * the album, place or list, and the widget's own style options.
  */
@@ -375,7 +375,7 @@ private fun PreviewPanel(kind: Kind, state: AppState, item: Item?, look: ThemeMo
                 }
             }
             Kind.Transit -> MockCard(card) {
-                MockTitle(item?.title ?: "Trains and buses", dark)
+                MockTitle(item?.title ?: "Transport", dark)
                 val place = if (item?.id == AppState.NEAR_ME) state.nearPlace else state.places.firstOrNull { it.id == item?.id }
                 val buses = place?.stops.orEmpty().flatMap { s -> state.arrivals[s.code].orEmpty().filter { it.no !in s.hidden } }.take(2)
                 if (buses.isEmpty()) {

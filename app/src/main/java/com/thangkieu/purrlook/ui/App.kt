@@ -53,7 +53,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-private val tabs = listOf("Stocks", "Photos", "Trains and buses")
+private val tabs = listOf("Stocks", "Photos", "Transport")
 private val tabIcons = listOf(R.drawable.ic_tab_stocks, R.drawable.ic_tab_photos, R.drawable.ic_tab_transit)
 
 @OptIn(ExperimentalMaterial3Api::class)

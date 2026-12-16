@@ -27,7 +27,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,7 +81,7 @@ fun StocksScreen() {
     val list = s.list(selectedId) ?: s.watchlists.first()
     var naming by remember { mutableStateOf<Watchlist?>(null) }
     var deleting by remember { mutableStateOf(false) }
-    var ordering by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
 
     fun refresh() {
         if (refreshing) return
@@ -111,25 +113,25 @@ fun StocksScreen() {
         }
     }) {
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(s.watchlists, key = { it.id }) { w ->
-                Pill(selected = w.id == list.id, onClick = { selectedId = w.id }, label = { Text("${w.name} · ${w.symbols.size}") })
-            }
-            item(key = "new") {
-                AddPill("New list") { naming = Watchlist(UUID.randomUUID().toString(), "") }
-            }
+        ReorderChips(
+            items = s.watchlists,
+            key = { it.id },
+            onReorder = { ids -> change { st -> st.copy(watchlists = ids.mapNotNull { id -> st.list(id) } + st.watchlists.filter { it.id !in ids }) } },
+            trailing = { AddPill("New list") { naming = Watchlist(UUID.randomUUID().toString(), "") } },
+        ) { w ->
+            Pill(selected = w.id == list.id, onClick = { selectedId = w.id }, label = { Text("${w.name} · ${w.symbols.size}") })
         }
-        Spacer(Modifier.height(6.dp))
+        if (s.watchlists.size > 1) {
+            Hint("Hold a list and drag it to change the order.", Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        }
+        Spacer(Modifier.height(2.dp))
 
         TickersSection(
             state = s,
             list = list,
             onRename = { naming = list },
             onDelete = if (s.watchlists.size > 1) ({ deleting = true }) else null,
-            onReorderLists = if (s.watchlists.size > 1) ({ ordering = true }) else null,
+            onAdd = { adding = true },
             onChange = { f -> change { it.updateList(list.id, f) } },
         )
 
@@ -137,18 +139,8 @@ fun StocksScreen() {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         }
 
-        AddTicker(list) { hit ->
-            scope.launch {
-                Store.update(context) { st ->
-                    st.updateList(list.id) { w -> if (hit.symbol in w.symbols) w else w.copy(symbols = w.symbols + hit.symbol) }
-                        .let { if (hit.name.isNotBlank()) it.copy(names = it.names + (hit.symbol to hit.name)) else it }
-                }
-                refresh()
-            }
-        }
-
         Section("On your home screen") {
-            Hint("The Stocks widget shows one list at a time. Tap the arrows at its top right to change list. A list with one ticker shows today's chart, and so does a small widget, for the list's first ticker.")
+            Hint("The Stocks widget shows one list at a time. Tap the arrows at its top right to change list. A list with one ticker shows today's chart, and so does a small widget, for the list's first ticker. A wide widget with three or more tickers shows the first with its chart on the left and the rest on the right.")
         }
         Hint(
             "Prices come from Yahoo Finance's free feed, delayed about 15 minutes. It isn't an official service, so a ticker can stop updating now and then.",
@@ -157,50 +149,43 @@ fun StocksScreen() {
     }
 
     naming?.let { w ->
-        var name by remember(w.id) { mutableStateOf(w.name) }
-        AlertDialog(
-            onDismissRequest = { naming = null },
-            title = { Text(if (w.name.isEmpty()) "New list" else "Rename list") },
-            text = { OutlinedTextField(colors = fieldColors(), shape = FieldShape, value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Vietnam") }) },
-            confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    val clean = name.trim()
-                    change { st ->
-                        if (st.list(w.id) != null) st.updateList(w.id) { it.copy(name = clean) }
-                        else st.copy(watchlists = st.watchlists + Watchlist(w.id, clean))
-                    }
-                    selectedId = w.id
-                    naming = null
-                }) { Text("Save") }
+        NameSheet(
+            title = if (w.name.isEmpty()) "New list" else "Rename list",
+            initial = w.name,
+            placeholder = "Vietnam",
+            onSave = { clean ->
+                change { st ->
+                    if (st.list(w.id) != null) st.updateList(w.id) { it.copy(name = clean) }
+                    else st.copy(watchlists = st.watchlists + Watchlist(w.id, clean))
+                }
+                selectedId = w.id
             },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text("Cancel") } },
+            onClose = { naming = null },
         )
     }
 
-    if (ordering) {
-        ReorderSheet(
-            title = "Reorder lists",
-            items = s.watchlists,
-            key = { it.id },
-            label = { "${it.name} · ${it.symbols.size}" },
-            onReorder = { ids -> change { st -> st.copy(watchlists = ids.mapNotNull { id -> st.list(id) } + st.watchlists.filter { it.id !in ids }) } },
-            onClose = { ordering = false },
-        )
+    if (adding) {
+        AddTickerSheet(list, onClose = { adding = false }) { hit ->
+            scope.launch {
+                Store.update(context) { st ->
+                    st.updateList(list.id) { w -> if (hit.symbol in w.symbols) w else w.copy(symbols = w.symbols + hit.symbol) }
+                        .let { if (hit.name.isNotBlank()) it.copy(names = it.names + (hit.symbol to hit.name)) else it }
+                }
+                refresh()
+            }
+        }
     }
 
     if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text("Delete ${list.name}?") },
-            text = { Text("Its ${list.symbols.size} tickers go from this list. Other lists keep theirs.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    change { st -> st.copy(watchlists = st.watchlists.filter { it.id != list.id }) }
-                    selectedId = null
-                    deleting = false
-                }) { Text("Delete") }
+        ConfirmSheet(
+            title = "Delete ${list.name}?",
+            text = "Its ${list.symbols.size} tickers go from this list. Other lists keep theirs.",
+            confirm = "Delete",
+            onConfirm = {
+                change { st -> st.copy(watchlists = st.watchlists.filter { it.id != list.id }) }
+                selectedId = null
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text("Keep") } },
+            onClose = { deleting = false },
         )
     }
 }
@@ -211,7 +196,7 @@ private fun TickersSection(
     list: Watchlist,
     onRename: () -> Unit,
     onDelete: (() -> Unit)?,
-    onReorderLists: (() -> Unit)?,
+    onAdd: () -> Unit,
     onChange: ((Watchlist) -> Watchlist) -> Unit,
 ) {
     val context = LocalContext.current
@@ -220,15 +205,13 @@ private fun TickersSection(
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(list.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        AddButton("Add a ticker to ${list.name}", onAdd)
         Box {
             IconButton(onClick = { menu = true }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "List options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Rename list") }, onClick = { menu = false; onRename() })
-                if (onReorderLists != null) {
-                    DropdownMenuItem(text = { Text("Reorder lists") }, onClick = { menu = false; onReorderLists() })
-                }
                 if (onDelete != null) {
                     DropdownMenuItem(text = { Text("Delete list", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
                 }
@@ -238,7 +221,7 @@ private fun TickersSection(
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ListCard(Modifier.animateContentSize()) {
             if (list.symbols.isEmpty()) {
-                Hint("Nothing in this list yet. Add a ticker below.", Modifier.padding(16.dp))
+                Hint("Nothing in this list yet. Tap + to add a ticker.", Modifier.padding(16.dp))
             } else {
                 ReorderList(
                     items = list.symbols,
@@ -329,11 +312,15 @@ private fun TickerRow(state: AppState, symbol: String) {
     }
 }
 
+/** Search Yahoo for a ticker and tap it to add it to [list]: a bottom sheet with the keyboard up. */
 @Composable
-private fun AddTicker(list: Watchlist, onAdd: (SearchHit) -> Unit) {
+private fun AddTickerSheet(list: Watchlist, onClose: () -> Unit, onAdd: (SearchHit) -> Unit) {
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     LaunchedEffect(query) {
         error = null
         if (query.isBlank()) {
@@ -341,27 +328,29 @@ private fun AddTicker(list: Watchlist, onAdd: (SearchHit) -> Unit) {
             return@LaunchedEffect
         }
         delay(400)
+        searching = true
         hits = try {
             Stocks.search(query)
         } catch (e: Exception) {
             error = "Couldn't search right now"
             emptyList()
         }
+        searching = false
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Add a ticker to ${list.name}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    PurrSheet("Add to ${list.name}", onClose) { close ->
         OutlinedTextField(
             colors = fieldColors(),
-            shape = RoundedCornerShape(16.dp),
+            shape = FieldShape,
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).focusRequester(focus),
             singleLine = true,
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             placeholder = { Text("Name or code, like DBS or VOO") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = {}),
         )
+        if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Hint(it) }
         val typed = query.trim().uppercase()
         val showTyped = query.isNotBlank() && hits.none { it.symbol.equals(typed, ignoreCase = true) }
@@ -374,18 +363,18 @@ private fun AddTicker(list: Watchlist, onAdd: (SearchHit) -> Unit) {
                         title = hit.symbol,
                         subtitle = listOf(hit.name, hit.exchange).filter { it.isNotBlank() }.joinToString(" · "),
                         added = added,
-                    ) { onAdd(hit); query = "" }
+                    ) { onAdd(hit); close() }
                 }
                 if (showTyped) {
                     if (hits.isNotEmpty()) RowDivider()
-                    HitRow(title = typed, subtitle = "Add as typed", added = false) {
+                    HitRow(title = typed, subtitle = "Add as typed", added = typed in list.symbols) {
                         onAdd(SearchHit(typed, "", Format.market(typed)))
-                        query = ""
+                        close()
                     }
                 }
             }
         }
-        Hint("Type a name or code. London ends in .L, SGX in .SI and Vietnam (HOSE) in .VN, like FPT.VN. US tickers are as on IBKR, like VOO.")
+        Hint("London ends in .L, SGX in .SI and Vietnam (HOSE) in .VN, like FPT.VN. US tickers are as on IBKR, like VOO.")
     }
 }
 

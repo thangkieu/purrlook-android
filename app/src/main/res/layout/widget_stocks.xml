@@ -60,10 +60,18 @@
                 android:visibility="gone" />
         </LinearLayout>
 
+        <!-- The body: one ticker big, the list of rows, or (on a wide widget with three or more tickers) both side by side. -->
         <LinearLayout
-            android:id="@+id/single"
+            android:id="@+id/body"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/single"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1"
             android:orientation="vertical"
             android:visibility="gone">
@@ -143,14 +151,23 @@
                 android:scaleType="fitXY" />
         </LinearLayout>
 
+        <!-- Space between the big ticker and the list, shown only side by side. -->
+        <ImageView
+            android:id="@+id/split_gap"
+            android:layout_width="14dp"
+            android:layout_height="1dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/rows"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
             android:layout_marginTop="6dp"
             android:layout_weight="1"
             android:orientation="vertical"
             android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/footer"

@@ -151,25 +151,20 @@ fun PhotosScreen() {
     }
 
     naming?.let { a ->
-        var name by remember(a.id) { mutableStateOf(a.name) }
-        AlertDialog(
-            onDismissRequest = { naming = null },
-            title = { Text(if (a.name.isEmpty()) "New album" else "Rename album") },
-            text = { OutlinedTextField(colors = fieldColors(), shape = FieldShape, value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Family") }) },
-            confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    val clean = name.trim()
-                    scope.launch {
-                        Store.update(context) { st ->
-                            if (st.albums.any { it.id == a.id }) st.copy(albums = st.albums.map { if (it.id == a.id) it.copy(name = clean) else it })
-                            else st.copy(albums = st.albums + Album(a.id, clean))
-                        }
+        NameSheet(
+            title = if (a.name.isEmpty()) "New album" else "Rename album",
+            initial = a.name,
+            placeholder = "Family",
+            onSave = { clean ->
+                scope.launch {
+                    Store.update(context) { st ->
+                        if (st.albums.any { it.id == a.id }) st.copy(albums = st.albums.map { if (it.id == a.id) it.copy(name = clean) else it })
+                        else st.copy(albums = st.albums + Album(a.id, clean))
                     }
-                    openId = a.id
-                    naming = null
-                }) { Text("Save") }
+                }
+                openId = a.id
             },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text("Cancel") } },
+            onClose = { naming = null },
         )
     }
 }
@@ -290,26 +285,23 @@ private fun AlbumPage(album: Album, canDelete: Boolean, onBack: () -> Unit, onRe
 
     if (confirmRemove) {
         val count = selected.size
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text(if (count == 1) "Remove 1 photo?" else "Remove $count photos?") },
-            text = { Text("They go from this album and its widgets. The originals stay in your gallery.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val gone = selected
-                    scope.launch {
-                        Store.update(context) { st ->
-                            st.copy(albums = st.albums.map { if (it.id == album.id) it.copy(photos = it.photos - gone) else it })
-                        }
-                        val used = Store.get(context).albums.flatMap { it.photos }.toSet()
-                        Photos.delete(context, gone.filter { it !in used })
+        ConfirmSheet(
+            title = if (count == 1) "Remove 1 photo?" else "Remove $count photos?",
+            text = "They go from this album and its widgets. The originals stay in your gallery.",
+            confirm = "Remove",
+            onConfirm = {
+                val gone = selected
+                scope.launch {
+                    Store.update(context) { st ->
+                        st.copy(albums = st.albums.map { if (it.id == album.id) it.copy(photos = it.photos - gone) else it })
                     }
-                    selected = emptySet()
-                    selecting = false
-                    confirmRemove = false
-                }) { Text("Remove") }
+                    val used = Store.get(context).albums.flatMap { it.photos }.toSet()
+                    Photos.delete(context, gone.filter { it !in used })
+                }
+                selected = emptySet()
+                selecting = false
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Keep") } },
+            onClose = { confirmRemove = false },
         )
     }
 
@@ -323,27 +315,25 @@ private fun AlbumPage(album: Album, canDelete: Boolean, onBack: () -> Unit, onRe
 private fun DeleteAlbumDialog(album: Album, onDismiss: () -> Unit, onDeleted: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-        title = { Text("Delete ${album.name}?") },
-        text = { Text("Its ${album.photos.size} copies are removed from Purrlook. The originals stay in your gallery.") },
-        confirmButton = {
-            TextButton(onClick = {
-                scope.launch {
-                    Store.update(context) { st ->
-                        st.copy(
-                            albums = st.albums.filter { it.id != album.id },
-                            widgetAlbum = st.widgetAlbum.filterValues { it != album.id },
-                        )
-                    }
-                    val used = Store.get(context).albums.flatMap { it.photos }.toSet()
-                    Photos.delete(context, album.photos.filter { it !in used })
+    var done by remember { mutableStateOf(false) }
+    ConfirmSheet(
+        title = "Delete ${album.name}?",
+        text = "Its ${album.photos.size} copies are removed from Purrlook. The originals stay in your gallery.",
+        confirm = "Delete",
+        onConfirm = {
+            done = true
+            scope.launch {
+                Store.update(context) { st ->
+                    st.copy(
+                        albums = st.albums.filter { it.id != album.id },
+                        widgetAlbum = st.widgetAlbum.filterValues { it != album.id },
+                    )
                 }
-                onDeleted()
-            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                val used = Store.get(context).albums.flatMap { it.photos }.toSet()
+                Photos.delete(context, album.photos.filter { it !in used })
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Keep") } },
+        onClose = { if (done) onDeleted() else onDismiss() },
     )
 }
 
