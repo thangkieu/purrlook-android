@@ -8,6 +8,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Lunar
@@ -146,23 +149,33 @@ private fun DaySheet(first: Long, today: Long, dark: Boolean, onClose: () -> Uni
     }
 }
 
-/** One day to keep: its name, its date, and how far it is from today. A tap shows that day. */
+/** One day to keep: "[25/12] name", with the lunar date under the name. A tap shows that day. */
 @Composable
 private fun NextRow(m: LunarMark, today: Long, red: Color, onClick: () -> Unit) {
     val date = LocalDate.ofEpochDay(m.epochDay)
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                color = if (m.major) red else MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = if (m.major) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
+                shape = RoundedCornerShape(6.dp),
+                modifier = Modifier.width(48.dp),
+            ) {
+                Text(
+                    Lunar.dayMonth(date),
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
             Text(m.name, style = MaterialTheme.typography.titleMedium, color = if (m.major) red else MaterialTheme.colorScheme.onSurface)
-            Text(
-                Lunar.weekdayShort(date.dayOfWeek) + ", " + Lunar.dayMonth(date) +
-                    if (m.major) " · " + Lunar.dayName(m.lunar.day) + " " + Lunar.monthName(m.lunar) else "",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
-        Text(Lunar.countdown(m.epochDay - today), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            Lunar.lunarShort(m.lunar),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 58.dp),
+        )
     }
 }

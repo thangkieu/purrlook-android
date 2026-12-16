@@ -378,7 +378,7 @@ private fun Small(t: Today, k: Ink, iw: Float, ih: Float) {
         } else if (feast == null) {
             Spacer(GlanceModifier.height(6.dp))
             val next = rest.firstOrNull()
-            if (next != null) T(next.name + " · " + Lunar.countdown(next.epochDay - t.n), 15, k.accent, FontWeight.Medium, lines = 3)
+            if (next != null) T(next.name + " · " + Lunar.dayMonth(LocalDate.ofEpochDay(next.epochDay)), 15, k.accent, FontWeight.Medium, lines = 3)
             else T(EMPTY, 13, k.soft, lines = 3)
         }
     }
@@ -646,21 +646,13 @@ private fun DayCell(date: LocalDate?, t: Today, k: Ink, cellW: Float, cellH: Flo
     }
 }
 
-/** Row height: 44dp, or a little taller when a name needs two lines. */
+/** Row height: 44dp, or a little taller when a name needs two lines beside its date tag. */
 private fun pitchFor(marks: List<LunarMark>, width: Float, wide: Boolean): Int {
-    val wraps = marks.any { m ->
-        val leaf = leafFits(m, width, wide)
-        val nameW = width - (if (leaf) 58f else 0f) - (if (wide) 90f else 0f)
-        !Lunar.fits(m.name, nameW, if (wide) 15f else 13f)
-    }
-    return if (wraps) 52 else 44
+    val wraps = marks.any { m -> !Lunar.fits(m.name, width - TAG_W - 8f, if (wide) 15f else 13f) }
+    return if (wraps) 60 else 44
 }
 
-/** The date leaf stays when the name's longest word still fits beside it. */
-private fun leafFits(m: LunarMark, width: Float, wide: Boolean): Boolean {
-    val longest = m.name.split(' ').maxByOrNull { it.length }.orEmpty()
-    return Lunar.fits(longest, width - 58f - (if (wide) 90f else 0f), if (wide) 15f else 13f)
-}
+private const val TAG_W = 44f
 
 @Composable
 private fun Rows(marks: List<LunarMark>, t: Today, k: Ink, width: Float, wide: Boolean, pitch: Int, modifier: GlanceModifier) {
@@ -669,38 +661,29 @@ private fun Rows(marks: List<LunarMark>, t: Today, k: Ink, width: Float, wide: B
     }
 }
 
+/** "[25/12] Vía Phật A Di Đà" with the lunar date under the name. A tap shows that day. */
 @Composable
 private fun EventRow(m: LunarMark, t: Today, k: Ink, width: Float, wide: Boolean, pitch: Int) {
     val date = LocalDate.ofEpochDay(m.epochDay)
-    val countdown = Lunar.countdown(m.epochDay - t.n)
-    val leaf = leafFits(m, width, wide)
-    val meta = when {
-        wide && m.major -> Lunar.dayName(m.lunar.day) + " " + Lunar.monthName(m.lunar)
-        wide -> Lunar.weekdayLong(date.dayOfWeek)
-        leaf -> countdown
-        else -> Lunar.dayMonth(date) + " · " + countdown
-    }
-    Row(GlanceModifier.fillMaxWidth().height(pitch.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (leaf) {
+    val nameSp = if (wide) 15 else 13
+    Column(
+        GlanceModifier.fillMaxWidth().height(pitch.dp)
+            .clickable(actionStartActivity<LunarDayActivity>(actionParametersOf(DAY to m.epochDay))),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                GlanceModifier.width(48.dp).height((pitch - 6).dp).cornerRadius(10.dp).background(if (m.major) k.accent else k.tint),
+                GlanceModifier.width(TAG_W.dp).height(20.dp).cornerRadius(6.dp).background(if (m.major) k.accent else k.tint),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val on = if (m.major) k.onAccent else k.onTint
-                    T(Lunar.weekdayShort(date.dayOfWeek), 13, on, align = TextAlign.Center)
-                    T(Lunar.dayMonth(date), 13, on, align = TextAlign.Center)
-                }
+                T(Lunar.dayMonth(date), 12, if (m.major) k.onAccent else k.onTint, FontWeight.Medium, align = TextAlign.Center)
             }
-            Spacer(GlanceModifier.width(10.dp))
-        }
-        Column(GlanceModifier.defaultWeight()) {
-            T(m.name, if (wide) 15 else 13, if (m.major) k.accent else k.ink, FontWeight.Medium, lines = 2)
-            T(meta, 13, k.soft)
-        }
-        if (wide) {
             Spacer(GlanceModifier.width(8.dp))
-            T(countdown, 15, k.ink, FontWeight.Medium)
+            T(m.name, nameSp, if (m.major) k.accent else k.ink, FontWeight.Medium, lines = 2, modifier = GlanceModifier.defaultWeight())
+        }
+        Row(GlanceModifier.fillMaxWidth()) {
+            Spacer(GlanceModifier.width((TAG_W + 8f).dp))
+            T(Lunar.lunarShort(m.lunar), 12, k.soft)
         }
     }
 }

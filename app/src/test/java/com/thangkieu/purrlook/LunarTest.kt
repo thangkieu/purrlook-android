@@ -130,4 +130,9 @@ class LunarTest {
         assertNull(LunarTable.lunarOf(LunarTable.FIRST - 1))
         assertNull(LunarTable.lunarOf(LunarTable.end))
     }
+
+    @Test fun lunarDateUnderAnUpcomingDay() {
+        assertEquals("17/11 âm lịch", Lunar.lunarShort(LunarDate(2026, 11, 17, false)))
+        assertEquals("15/6 nhuận âm lịch", Lunar.lunarShort(LunarDate(2025, 6, 15, true)))
+    }
 }

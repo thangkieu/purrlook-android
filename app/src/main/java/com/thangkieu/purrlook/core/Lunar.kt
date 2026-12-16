@@ -134,6 +134,9 @@ object Lunar {
         DayOfWeek.SATURDAY -> "Thứ bảy"
     }
 
+    /** "17/11 âm lịch", or "17/4 nhuận âm lịch" in a leap month. */
+    fun lunarShort(l: LunarDate): String = "${l.day}/${l.month}" + (if (l.leap) " nhuận" else "") + " âm lịch"
+
     fun dayMonth(date: LocalDate): String = "${date.dayOfMonth}/${date.monthValue}"
     fun dayMonthYear(date: LocalDate): String = "${date.dayOfMonth}/${date.monthValue}/${date.year}"
 
