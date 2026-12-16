@@ -38,6 +38,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,6 +111,9 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(if (small) 10.dp else 20.dp)
+    // Material pads every tappable surface out to 48dp, which left wide gaps between the small chips.
+    // Small chips keep their own 34dp size, so a row of bus numbers or lines sits close together.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (small) 0.dp else 48.dp) {
     Surface(
         onClick = onClick,
         modifier = modifier.semantics { this.selected = selected }.heightIn(min = if (small) 34.dp else 40.dp),
@@ -123,6 +128,7 @@ fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, 
                     .copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
             ) { Box(Modifier.heightIn(min = if (small) 34.dp else 40.dp), contentAlignment = Alignment.Center) { label() } }
         }
+    }
     }
 }
 

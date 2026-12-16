@@ -195,28 +195,27 @@ private class StockCard(private val context: Context, private val state: AppStat
         val several = lists.size > 1
 
         var extra = 0
-        var timeOnTop = false
+        val singleCard = list.symbols.isNotEmpty() && (compact || list.symbols.size == 1)
+        // The design's small card has no list name; show it only when there are lists to switch between.
+        val headerShown = !singleCard || several
+        // "Delayed · time" stays in one place for every list on this widget: on top beside the list name
+        // when the widget is wide enough for both, otherwise in the footer.
+        val timeOnTop = headerShown && !compact && state.quotesUpdatedAt > 0
+        views.setViewVisibility(R.id.header, if (headerShown) View.VISIBLE else View.GONE)
+        views.setTextViewText(R.id.header_time, if (timeOnTop) "Delayed · " + Format.clock(state.quotesUpdatedAt) else "")
         when {
             list.symbols.isEmpty() -> {
-                views.setViewVisibility(R.id.header, View.VISIBLE)
-                views.setTextViewText(R.id.header_time, "")
                 views.setViewVisibility(R.id.single, View.GONE)
                 views.setViewVisibility(R.id.rows, View.GONE)
             }
-            compact || list.symbols.size == 1 -> {
-                // The design's small card has no list name; show it only when there are lists to switch between.
-                views.setViewVisibility(R.id.header, if (several) View.VISIBLE else View.GONE)
-                views.setTextViewText(R.id.header_time, "")
+            singleCard -> {
                 single(views, list.symbols.first(), widthDp, heightDp, compact, several)
                 extra = list.symbols.size - 1
             }
             else -> {
-                views.setViewVisibility(R.id.header, View.VISIBLE)
                 views.setViewVisibility(R.id.single, View.GONE)
                 views.setViewVisibility(R.id.rows, View.VISIBLE)
                 views.removeAllViews(R.id.rows)
-                timeOnTop = state.quotesUpdatedAt > 0
-                views.setTextViewText(R.id.header_time, if (timeOnTop) "Delayed · " + Format.clock(state.quotesUpdatedAt) else "")
                 // The top line and the footer take about 66dp; each row about 24dp.
                 val fit = ((heightDp - 66) / 24).coerceIn(1, 10)
                 list.symbols.take(fit).forEach { views.addView(R.id.rows, row(it)) }

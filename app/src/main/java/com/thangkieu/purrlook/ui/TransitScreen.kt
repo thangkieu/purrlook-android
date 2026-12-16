@@ -38,6 +38,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.thangkieu.purrlook.R
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -379,8 +384,16 @@ private fun LivePreview(s: AppState, place: Place) {
             val services = s.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }
             if (services.isEmpty()) Hint(if (s.transitUpdatedAt == 0L) "Not loaded yet" else "No buses right now")
             services.forEach { bus ->
-                Row(Modifier.fillMaxWidth()) {
-                    Text(bus.no, fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // The same light green bus as on the widget.
+                    Icon(
+                        painterResource(R.drawable.ic_bus),
+                        contentDescription = null,
+                        tint = Color(if (LocalDark.current) 0xFF81C784 else 0xFF4CAF50),
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(bus.no, fontWeight = FontWeight.Bold, modifier = Modifier.width(48.dp))
                     Text(bus.arrivals.filter { it > now - 60_000 }.take(3).joinToString(" · ") { Format.minutesUntil(it, now) }.ifEmpty { "–" })
                 }
             }
