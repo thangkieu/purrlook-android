@@ -116,14 +116,11 @@ fun TransitScreen() {
                 s.places.forEach { p ->
                     Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text(p.name) })
                 }
-                Pill(selected = false, onClick = { naming = Place(UUID.randomUUID().toString(), "") }, label = { Text("+ New place") })
+                AddPill("New place") { naming = Place(UUID.randomUUID().toString(), "") }
+                if (place != null) ChipMenu("place", onRename = { naming = place }, onDelete = { deleting = true })
             }
             if (place == null) Hint("Add a place, like Home or Office, then pick its bus stops.")
             if (place != null) {
-                Row {
-                    TextButton(onClick = { naming = place }) { Text("Rename") }
-                    TextButton(onClick = { deleting = true }) { Text("Delete place") }
-                }
                 Hint("Each trains and buses widget can show its own place. Hold the widget and choose its settings to switch.")
             }
         }

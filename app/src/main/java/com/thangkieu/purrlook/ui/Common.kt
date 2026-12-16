@@ -20,7 +20,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -112,6 +122,39 @@ fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, 
                 (if (small) MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp) else MaterialTheme.typography.bodyMedium)
                     .copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
             ) { Box(Modifier.heightIn(min = if (small) 34.dp else 40.dp), contentAlignment = Alignment.Center) { label() } }
+        }
+    }
+}
+
+/** The round "+" button at the end of a row of chips, as on the design page. */
+@Composable
+fun AddPill(description: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(40.dp),
+        shape = CircleShape,
+        color = c.surfaceContainerLowest,
+        contentColor = c.onSurface,
+        border = BorderStroke(1.dp, c.outline),
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Add, contentDescription = description, modifier = Modifier.size(18.dp)) }
+    }
+}
+
+/** A ⋮ button for renaming or deleting the selected album or place, so the chips row stays clean. */
+@Composable
+fun ChipMenu(what: String, onRename: () -> Unit, onDelete: (() -> Unit)?) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Filled.MoreVert, contentDescription = "$what options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Rename $what") }, onClick = { open = false; onRename() })
+            if (onDelete != null) {
+                DropdownMenuItem(text = { Text("Delete $what", color = MaterialTheme.colorScheme.error) }, onClick = { open = false; onDelete() })
+            }
         }
     }
 }

@@ -101,12 +101,9 @@ fun PhotosScreen() {
                         label = { Text("${a.name} · ${a.photos.size}") },
                     )
                 }
-                Pill(selected = false, onClick = { naming = Album(UUID.randomUUID().toString(), "") }, label = { Text("+ New album") })
-            }
-            if (album != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { naming = album }) { Text("Rename") }
-                    if (s.albums.size > 1) TextButton(onClick = { deletingAlbum = true }) { Text("Delete album") }
+                AddPill("New album") { naming = Album(UUID.randomUUID().toString(), "") }
+                if (album != null) {
+                    ChipMenu("album", onRename = { naming = album }, onDelete = if (s.albums.size > 1) ({ deletingAlbum = true }) else null)
                 }
             }
         }
@@ -122,12 +119,15 @@ fun PhotosScreen() {
             Toggle("Slide by itself", "While the home screen is showing, about every 12 seconds", s.slideAuto) { v ->
                 scope.launch { Store.update(context) { it.copy(slideAuto = v) } }
             }
+            RowDivider()
             Toggle("Shuffle", "Off shows photos in the order you added them", s.shuffle) { v ->
                 scope.launch { Store.update(context) { it.copy(shuffle = v) } }
             }
+            RowDivider()
             Toggle("Fill the widget", "Off shows the whole photo", s.fill) { v ->
                 scope.launch { Store.update(context) { it.copy(fill = v) } }
             }
+            RowDivider()
             Hint("Each photo widget can show its own album. Hold the widget and choose its settings to switch.")
         }
     }

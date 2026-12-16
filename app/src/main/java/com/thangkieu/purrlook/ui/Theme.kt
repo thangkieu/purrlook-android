@@ -1,4 +1,3 @@
-@file:OptIn(ExperimentalTextApi::class)
 
 package com.thangkieu.purrlook.ui
 
@@ -13,12 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.unit.sp
 import com.thangkieu.purrlook.R
 
@@ -96,12 +93,21 @@ fun purrColorScheme(@Suppress("UNUSED_PARAMETER") seedArgb: Int, dark: Boolean):
         )
     }
 
-private fun sg(weight: Int) = Font(R.font.space_grotesk_variable, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
-private fun inter(weight: Int) = Font(R.font.inter_variable, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
-
-/** Space Grotesk for headings and big numbers, Inter for everything else, as on the design page. */
-val SpaceGrotesk = FontFamily(sg(500), sg(600), sg(700))
-val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700))
+/**
+ * Fixed-weight copies of the fonts, one file per weight. Android doesn't reliably pick a weight out
+ * of a single variable font file, which left bold text looking regular on a real phone.
+ */
+val SpaceGrotesk = FontFamily(
+    Font(R.font.space_grotesk_w500, FontWeight.Medium),
+    Font(R.font.space_grotesk_w600, FontWeight.SemiBold),
+    Font(R.font.space_grotesk_w700, FontWeight.Bold),
+)
+val Inter = FontFamily(
+    Font(R.font.inter_w400, FontWeight.Normal),
+    Font(R.font.inter_w500, FontWeight.Medium),
+    Font(R.font.inter_w600, FontWeight.SemiBold),
+    Font(R.font.inter_w700, FontWeight.Bold),
+)
 
 private val PurrTypography = Typography().let { t ->
     fun TextStyle.i() = copy(fontFamily = Inter)
