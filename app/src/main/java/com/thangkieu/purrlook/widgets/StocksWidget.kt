@@ -6,11 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
-import android.widget.RemoteViewsService
 import com.thangkieu.purrlook.MainActivity
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
@@ -21,12 +19,14 @@ import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /**
- * The stock widget. Each watchlist is a card in Android's stack view, the one widget view that
- * takes a swipe on the home screen: swipe the cards up or down to change list. A list with one
- * ticker, or any list on a small widget, shows its first ticker big with today's chart.
+ * The stock widget: one watchlist at a time on a single card, with previous and next buttons
+ * to change list. A list with one ticker, or any list on a small widget, shows its first ticker
+ * big with today's chart.
+ *
+ * Every change redraws the whole widget from saved data, so nothing on it depends on what the
+ * launcher kept from before.
  *
  * Keeps its old class name so widgets placed with build 1 keep working.
  */
@@ -38,45 +38,49 @@ class StocksWidgetReceiver : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val state = Store.get(context)
-                appWidgetIds.forEach { manager.updateAppWidget(it, frame(context, it, state)) }
-                manager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.stack)
-            } finally {
-                pending.finish()
-            }
-        }
+        async { appWidgetIds.forEach { draw(context, manager, it, Store.get(context)) } }
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
-        // A resize moves the stack so its front card still fills the widget, and the cards pick a layout for the new size.
+        // The card picks its layout from the widget's size.
+        async { draw(context, manager, appWidgetId, Store.get(context)) }
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val prefs = shown(context).edit()
+        appWidgetIds.forEach { prefs.remove(it.toString()) }
+        prefs.apply()
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        when {
+            intent.action == ACTION_REFRESH -> Refresh.now(context)
+            (intent.action == ACTION_NEXT || intent.action == ACTION_PREVIOUS) && id != AppWidgetManager.INVALID_APPWIDGET_ID -> async {
+                val state = Store.get(context)
+                val lists = state.watchlists
+                if (lists.isNotEmpty()) {
+                    val now = indexFor(context, id, state)
+                    val step = if (intent.action == ACTION_NEXT) 1 else -1
+                    val next = (now + step + lists.size) % lists.size
+                    shown(context).edit().putString(id.toString(), lists[next].id).apply()
+                }
+                draw(context, AppWidgetManager.getInstance(context), id, state)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    /** Runs [work] off the main thread and keeps the receiver alive until it ends. */
+    private fun async(work: suspend () -> Unit) {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                manager.updateAppWidget(appWidgetId, frame(context, appWidgetId, Store.get(context)))
-                manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.stack)
+                work()
             } finally {
                 pending.finish()
             }
         }
-    }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_REFRESH) {
-            Refresh.now(context)
-            return
-        }
-        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        if ((intent.action == ACTION_NEXT || intent.action == ACTION_PREVIOUS) && id != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            // Turn the stack in place, keeping everything else on the widget as it is.
-            val views = RemoteViews(context.packageName, R.layout.widget_stocks)
-            if (intent.action == ACTION_NEXT) views.showNext(R.id.stack) else views.showPrevious(R.id.stack)
-            AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(id, views)
-            return
-        }
-        super.onReceive(context, intent)
     }
 
     companion object {
@@ -88,116 +92,94 @@ class StocksWidgetReceiver : AppWidgetProvider() {
         fun ids(context: Context): IntArray =
             AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, StocksWidgetReceiver::class.java))
 
-        /** New prices: only the cards change, so the list you swiped to stays in front. The arrows show once there are two lists. */
+        /** Which list each widget shows, by list id, so a renamed or reordered list stays put. */
+        private fun shown(context: Context) = context.getSharedPreferences("stock_widgets", Context.MODE_PRIVATE)
+
+        private fun indexFor(context: Context, id: Int, state: AppState): Int {
+            val listId = shown(context).getString(id.toString(), null)
+            return state.watchlists.indexOfFirst { it.id == listId }.coerceAtLeast(0)
+        }
+
+        /** New prices or lists: redraw every stock widget. */
         suspend fun refreshCards(context: Context) {
             val ids = ids(context)
             if (ids.isEmpty()) return
             val manager = AppWidgetManager.getInstance(context)
-            val several = Store.get(context).watchlists.size > 1
-            ids.forEach { id ->
-                val views = RemoteViews(context.packageName, R.layout.widget_stocks)
-                views.setViewVisibility(R.id.nav, if (several) View.VISIBLE else View.GONE)
-                manager.partiallyUpdateAppWidget(id, views)
-            }
-            manager.notifyAppWidgetViewDataChanged(ids, R.id.stack)
+            val state = Store.get(context)
+            ids.forEach { draw(context, manager, it, state) }
         }
 
-        /** New theme: recolour the frame in place, then the cards. */
-        fun restyle(context: Context, state: AppState) {
-            val ids = ids(context)
-            if (ids.isEmpty()) return
+        /** New theme: the same full redraw picks up the new colours. */
+        suspend fun restyle(context: Context, state: AppState) {
             val manager = AppWidgetManager.getInstance(context)
-            val tint = Tint(context, state.themeMode)
-            ids.forEach { id ->
-                val views = RemoteViews(context.packageName, R.layout.widget_stocks)
-                tint.card(views, R.id.empty)
-                tint.text(views, R.id.empty, Role.Muted)
-                tint.chip(views, R.id.refresh)
-                tint.chip(views, R.id.previous)
-                tint.chip(views, R.id.next)
-                manager.partiallyUpdateAppWidget(id, views)
-            }
-            manager.notifyAppWidgetViewDataChanged(ids, R.id.stack)
+            ids(context).forEach { draw(context, manager, it, state) }
         }
 
-        private fun frame(context: Context, id: Int, state: AppState): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_stocks)
-            val service = Intent(context, StocksWidgetService::class.java)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            // Each widget needs its own address, or Android hands every widget the same cards.
-            service.data = Uri.parse(service.toUri(Intent.URI_INTENT_SCHEME))
-            views.setRemoteAdapter(R.id.stack, service)
-            views.setEmptyView(R.id.stack, R.id.empty)
-            StackSize.fill(AppWidgetManager.getInstance(context), id, views, R.id.stack)
+        fun draw(context: Context, manager: AppWidgetManager, id: Int, state: AppState) {
+            val views = runCatching { StockCard(context, state).build(id, indexFor(context, id, state)) }
+                .getOrElse { StockCard(context, state).problem() }
+            manager.updateAppWidget(id, views)
+        }
 
+        internal fun openIntent(context: Context, id: Int, listId: String?): PendingIntent {
             val open = Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_TAB, 0)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            views.setPendingIntentTemplate(
-                R.id.stack,
-                PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE),
+            if (listId != null) open.putExtra(EXTRA_LIST, listId)
+            return PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+
+        internal fun broadcast(context: Context, id: Int, action: String, code: Int): PendingIntent =
+            PendingIntent.getBroadcast(
+                context,
+                id * 4 + code,
+                Intent(context, StocksWidgetReceiver::class.java)
+                    .setAction(action)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            views.setOnClickPendingIntent(
-                R.id.empty,
-                PendingIntent.getActivity(context, 10_000 + id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
-            )
-            views.setOnClickPendingIntent(
-                R.id.refresh,
-                PendingIntent.getBroadcast(
-                    context, id,
-                    Intent(context, StocksWidgetReceiver::class.java).setAction(ACTION_REFRESH),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                ),
-            )
-            val tint = Tint(context, state.themeMode)
+    }
+}
+
+/** Draws one stock widget: the card for one watchlist, the refresh button and the arrows. */
+private class StockCard(private val context: Context, private val state: AppState) {
+    private val tint = Tint(context, state.themeMode)
+
+    /** Shown only if drawing the card fails, so the widget never goes blank. */
+    fun problem(): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_stocks)
+        views.setViewVisibility(R.id.card, View.GONE)
+        views.setViewVisibility(R.id.nav, View.GONE)
+        views.setViewVisibility(R.id.empty, View.VISIBLE)
+        views.setTextViewText(R.id.empty, "Couldn't draw this list. Tap to open Purrlook.")
+        tint.card(views, R.id.empty)
+        tint.text(views, R.id.empty, Role.Muted)
+        return views
+    }
+
+    fun build(widgetId: Int, index: Int): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_stocks)
+        val lists = state.watchlists
+        val list = lists.getOrNull(index)
+
+        views.setOnClickPendingIntent(R.id.refresh, StocksWidgetReceiver.broadcast(context, widgetId, StocksWidgetReceiver.ACTION_REFRESH, 0))
+        views.setOnClickPendingIntent(R.id.previous, StocksWidgetReceiver.broadcast(context, widgetId, StocksWidgetReceiver.ACTION_PREVIOUS, 2))
+        views.setOnClickPendingIntent(R.id.next, StocksWidgetReceiver.broadcast(context, widgetId, StocksWidgetReceiver.ACTION_NEXT, 1))
+        tint.chip(views, R.id.refresh)
+        tint.chip(views, R.id.previous)
+        tint.chip(views, R.id.next)
+        views.setViewVisibility(R.id.nav, if (lists.size > 1) View.VISIBLE else View.GONE)
+
+        val open = StocksWidgetReceiver.openIntent(context, widgetId, list?.id)
+        if (list == null) {
+            views.setViewVisibility(R.id.card, View.GONE)
+            views.setViewVisibility(R.id.empty, View.VISIBLE)
+            views.setOnClickPendingIntent(R.id.empty, open)
             tint.card(views, R.id.empty)
             tint.text(views, R.id.empty, Role.Muted)
-            tint.chip(views, R.id.refresh)
-            views.setViewVisibility(R.id.nav, if (state.watchlists.size > 1) View.VISIBLE else View.GONE)
-            views.setOnClickPendingIntent(R.id.previous, turn(context, id, ACTION_PREVIOUS))
-            views.setOnClickPendingIntent(R.id.next, turn(context, id, ACTION_NEXT))
-            tint.chip(views, R.id.previous)
-            tint.chip(views, R.id.next)
             return views
         }
-    }
-}
-
-private fun turn(context: Context, id: Int, action: String): PendingIntent =
-    PendingIntent.getBroadcast(
-        context,
-        id * 4 + if (action == StocksWidgetReceiver.ACTION_NEXT) 1 else 2,
-        Intent(context, StocksWidgetReceiver::class.java)
-            .setAction(action)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-
-class StocksWidgetService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
-        StockCards(applicationContext, intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID))
-}
-
-private class StockCards(private val context: Context, private val widgetId: Int) : RemoteViewsService.RemoteViewsFactory {
-    private var state = AppState()
-
-    override fun onCreate() {}
-    override fun onDestroy() {}
-
-    override fun onDataSetChanged() {
-        state = runBlocking { Store.get(context) }
-    }
-
-    override fun getCount() = state.watchlists.size
-    override fun getViewTypeCount() = 1
-    override fun hasStableIds() = true
-    override fun getItemId(position: Int) = state.watchlists.getOrNull(position)?.id?.hashCode()?.toLong() ?: position.toLong()
-    override fun getLoadingView(): RemoteViews? = null
-
-    override fun getViewAt(position: Int): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_stock_card)
-        val list = state.watchlists.getOrNull(position) ?: return views
-        val tint = Tint(context, state.themeMode)
+        views.setOnClickPendingIntent(R.id.card, open)
         tint.card(views, R.id.card)
 
         views.setTextViewText(R.id.list_name, list.name)
@@ -208,7 +190,7 @@ private class StockCards(private val context: Context, private val widgetId: Int
         val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110).takeIf { it > 0 } ?: 110
         val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110).takeIf { it > 0 } ?: 110
         val compact = widthDp < 200
-        val several = state.watchlists.size > 1
+        val several = lists.size > 1
 
         var extra = 0
         var timeOnTop = false
@@ -220,10 +202,10 @@ private class StockCards(private val context: Context, private val widgetId: Int
                 views.setViewVisibility(R.id.rows, View.GONE)
             }
             compact || list.symbols.size == 1 -> {
-                // The design's small card has no list name; show it only when there are lists to swipe between.
+                // The design's small card has no list name; show it only when there are lists to switch between.
                 views.setViewVisibility(R.id.header, if (several) View.VISIBLE else View.GONE)
                 views.setTextViewText(R.id.header_time, "")
-                single(views, tint, list.symbols.first(), widthDp, heightDp, compact, several)
+                single(views, list.symbols.first(), widthDp, heightDp, compact, several)
                 extra = list.symbols.size - 1
             }
             else -> {
@@ -235,20 +217,19 @@ private class StockCards(private val context: Context, private val widgetId: Int
                 views.setTextViewText(R.id.header_time, if (timeOnTop) "Delayed · " + Format.clock(state.quotesUpdatedAt) else "")
                 // The top line and the footer take about 66dp; each row about 24dp.
                 val fit = ((heightDp - 66) / 24).coerceIn(1, 10)
-                list.symbols.take(fit).forEach { views.addView(R.id.rows, row(tint, it)) }
+                list.symbols.take(fit).forEach { views.addView(R.id.rows, row(it)) }
                 extra = list.symbols.size - fit
             }
         }
 
-        val foot = footer(list, position, extra, timeOnTop)
+        val foot = footer(list, index, extra, timeOnTop)
         views.setTextViewText(R.id.footer, foot)
         views.setViewVisibility(R.id.footer, if (foot.isEmpty()) View.GONE else View.VISIBLE)
         tint.text(views, R.id.footer, Role.Muted)
-        views.setOnClickFillInIntent(R.id.card, Intent().putExtra(StocksWidgetReceiver.EXTRA_LIST, list.id))
         return views
     }
 
-    private fun single(views: RemoteViews, tint: Tint, symbol: String, widthDp: Int, heightDp: Int, compact: Boolean, header: Boolean) {
+    private fun single(views: RemoteViews, symbol: String, widthDp: Int, heightDp: Int, compact: Boolean, header: Boolean) {
         views.setViewVisibility(R.id.single, View.VISIBLE)
         views.setViewVisibility(R.id.rows, View.GONE)
         val q = state.quotes[symbol]
@@ -289,7 +270,7 @@ private class StockCards(private val context: Context, private val widgetId: Int
         }
     }
 
-    private fun row(tint: Tint, symbol: String): RemoteViews {
+    private fun row(symbol: String): RemoteViews {
         val r = RemoteViews(context.packageName, R.layout.widget_stock_row)
         val q = state.quotes[symbol]
         r.setTextViewText(R.id.row_symbol, Format.shortSymbol(symbol))

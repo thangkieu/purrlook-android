@@ -127,11 +127,11 @@ private fun Buses(state: AppState, place: Place) {
     val now = System.currentTimeMillis()
     val cols = if (size.width >= 200.dp) 2 else 1
     // Inner width after the padding and the gap between columns.
-    val cellWidth = (size.width.value - 28 - (cols - 1) * 12) / cols
-    val times = if (cellWidth >= 132) 2 else 1
-    // Header 32dp, footer 16dp, alert line 18dp, padding 24dp; a row of buses takes about 22dp.
+    val cellWidth = (size.width.value - 28 - (cols - 1) * 16) / cols
+    val times = if (cellWidth >= 150) 2 else 1
+    // Header 32dp, footer 16dp, alert line 18dp, padding 24dp; a row of buses or a stop name takes about 32dp with its gap.
     val used = 32 + 16 + 24 + (if (place.lines.isNotEmpty()) 18 else 0)
-    val maxLines = ((size.height.value - used) / 22).toInt().coerceIn(1, 9)
+    val maxLines = ((size.height.value - used) / 32).toInt().coerceIn(1, 9)
     val groups = place.stops.map { stop ->
         stop.name to state.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }
     }
@@ -145,18 +145,19 @@ private fun Buses(state: AppState, place: Place) {
             when (line) {
                 is BusGrid.Heading -> Text(
                     line.stop,
-                    style = TextStyle(color = Look.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(color = Look.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1,
-                    modifier = GlanceModifier.padding(top = 2.dp),
+                    // Space above each stop after the first.
+                    modifier = GlanceModifier.padding(top = if (line === lines.first()) 0.dp else 10.dp, bottom = 2.dp),
                 )
-                is BusGrid.Cells -> Row(modifier = GlanceModifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                is BusGrid.Cells -> Row(modifier = GlanceModifier.fillMaxWidth().height(30.dp).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     line.items.forEachIndexed { i, bus ->
-                        if (i > 0) Spacer(GlanceModifier.width(12.dp))
+                        if (i > 0) Spacer(GlanceModifier.width(16.dp))
                         BusCell(bus, now, times)
                     }
                     // Keep a lone bus in the left column.
                     if (line.items.size < cols) {
-                        Spacer(GlanceModifier.width(12.dp))
+                        Spacer(GlanceModifier.width(16.dp))
                         Spacer(GlanceModifier.defaultWeight())
                     }
                 }
@@ -171,15 +172,15 @@ private fun RowScope.BusCell(bus: BusService, now: Long, times: Int) {
         Image(
             provider = ImageProvider(R.drawable.ic_bus),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(Look.accent),
-            modifier = GlanceModifier.size(14.dp),
+            colorFilter = ColorFilter.tint(Look.bus),
+            modifier = GlanceModifier.size(20.dp),
         )
-        Spacer(GlanceModifier.width(4.dp))
-        Text(bus.no, style = TextStyle(color = Look.text, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        Spacer(GlanceModifier.width(6.dp))
+        Text(bus.no, style = TextStyle(color = Look.text, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         Spacer(GlanceModifier.width(6.dp))
         Text(
             busTimes(bus, now, times),
-            style = TextStyle(color = Look.text, fontSize = 13.sp, textAlign = TextAlign.End),
+            style = TextStyle(color = Look.text, fontSize = 15.sp, textAlign = TextAlign.End),
             maxLines = 1,
             modifier = GlanceModifier.defaultWeight(),
         )

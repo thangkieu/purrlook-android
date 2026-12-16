@@ -24,7 +24,8 @@ enum class Role(val light: Color, val dark: Color, val res: Int) {
     Accent(Color(0xFF0E6E66), Color(0xFF6FC2B8), R.color.w_accent),
     Chip(Color(0xFFE2ECEA), Color(0xFF1D3A37), R.color.w_chip),
     Tag(Color(0xFFEEF1F0), Color(0xFF2C3035), R.color.w_tag),
-    Line(Color(0xFFE3E6E5), Color(0xFF2C3035), R.color.w_line);
+    Line(Color(0xFFE3E6E5), Color(0xFF2C3035), R.color.w_line),
+    Bus(Color(0xFF4CAF50), Color(0xFF81C784), R.color.w_bus);
 
     fun pick(dark: Boolean) = if (dark) this.dark else light
 }
@@ -45,6 +46,7 @@ class Palette(private val mode: ThemeMode) {
     val chip = of(Role.Chip)
     val alert = down
     val line = of(Role.Line)
+    val bus = of(Role.Bus)
 }
 
 val LocalPalette = staticCompositionLocalOf { Palette(ThemeMode.System) }
@@ -60,6 +62,7 @@ object Look {
     val chip: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.chip
     val alert: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.alert
     val line: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.line
+    val bus: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.bus
 }
 
 /**
