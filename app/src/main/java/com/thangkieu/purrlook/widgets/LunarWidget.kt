@@ -82,9 +82,22 @@ import androidx.glance.color.ColorProvider as DayNight
  * uses UTC+7 and very rarely starts a month a day apart.
  */
 object PhoneLunar : LunarSource {
-    override fun lunarOf(epochDay: Long): LunarDate? =
-        runCatching {
-            val cal = android.icu.util.ChineseCalendar(android.icu.util.TimeZone.getTimeZone("UTC"))
+    /**
+     * Each date is worked out once and kept: one drawing asks for a few hundred dates, and Glance
+     * draws every size the widget may take, so without this a month change redid thousands of ICU sums.
+     */
+    private val known = java.util.concurrent.ConcurrentHashMap<Long, Optional>()
+    private class Optional(val value: LunarDate?)
+
+    /** ICU calendars are slow to make and not safe across threads, so each thread keeps one. */
+    private val calendar = ThreadLocal.withInitial {
+        android.icu.util.ChineseCalendar(android.icu.util.TimeZone.getTimeZone("UTC"))
+    }
+
+    override fun lunarOf(epochDay: Long): LunarDate? {
+        known[epochDay]?.let { return it.value }
+        val value = runCatching {
+            val cal = calendar.get()!!
             cal.timeInMillis = epochDay * 86_400_000L
             LunarDate(
                 year = cal.get(android.icu.util.Calendar.EXTENDED_YEAR) - 2637,
@@ -93,6 +106,16 @@ object PhoneLunar : LunarSource {
                 leap = cal.get(android.icu.util.Calendar.IS_LEAP_MONTH) == 1,
             )
         }.getOrNull() ?: LunarTable.lunarOf(epochDay)
+        if (known.size > 4000) known.clear()
+        known[epochDay] = Optional(value)
+        return value
+    }
+
+    /** Works out a month's dates ahead, plus a week either side, so the next tap draws from what's kept. */
+    fun warm(first: LocalDate) {
+        val from = first.toEpochDay() - 7
+        for (n in from..from + 45) lunarOf(n)
+    }
 }
 
 /** The calendar's own red-on-white colours, with a dark twin; Light, Dark or the phone's setting as Purrlook's theme says. */
@@ -219,12 +242,19 @@ private object Midnight {
 class LunarNav : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val step = parameters[STEP] ?: 0
+        var offset = 0
         updateAppWidgetState(context, glanceId) { p ->
-            p[OFFSET] = if (step == 0) 0 else ((p[OFFSET] ?: 0) + step).coerceIn(-24, 24)
+            offset = if (step == 0) 0 else ((p[OFFSET] ?: 0) + step).coerceIn(-24, 24)
+            p[OFFSET] = offset
             p.remove(SEL)
             Unit
         }
+        val first = LocalDate.now(ZoneId.systemDefault()).withDayOfMonth(1)
+        PhoneLunar.warm(first.plusMonths(offset.toLong()))
         LunarWidget().update(context, glanceId)
+        // The months either side, so the next tap is quick too.
+        PhoneLunar.warm(first.plusMonths(offset + 1L))
+        PhoneLunar.warm(first.plusMonths(offset - 1L))
     }
 }
 
@@ -293,14 +323,35 @@ private fun labels(date: LocalDate, year: Boolean): List<String> {
 private fun monthLine(l: LunarDate?, width: Float): String =
     if (l == null) "Ngoài phạm vi" else Lunar.firstFitting(listOf(Lunar.monthName(l) + " âm lịch", Lunar.monthName(l)), width, 15f)
 
+/**
+ * "Mùng 8" big and red, then "tháng 11" in its own size and colour on the same row when both fit;
+ * otherwise the month goes on the row under. Returns the height used.
+ */
+@Composable
+private fun HeroLine(l: LunarDate?, k: Ink, iw: Float, heroSp: Int): Float {
+    val hero = heroOf(l)
+    val rest = iw - hero.length * heroSp * 0.58f - 8f
+    val oneRow = l != null && Lunar.fits(Lunar.monthName(l), rest, 15f)
+    return if (oneRow) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            T(hero, heroSp, k.accent, FontWeight.Bold)
+            Spacer(GlanceModifier.width(8.dp))
+            T(monthLine(l, rest), 15, k.ink, FontWeight.Medium, modifier = GlanceModifier.padding(bottom = (heroSp / 7).dp))
+        }
+        heroSp + 10f
+    } else {
+        T(hero, heroSp, k.accent, FontWeight.Bold)
+        T(monthLine(l, iw), 15, k.ink, FontWeight.Medium)
+        heroSp + 10f + 20f
+    }
+}
+
 /** Label, hero and lunar month, at the top of the small and tall widgets. */
 @Composable
 private fun Head(t: Today, k: Ink, iw: Float): Float {
     val narrow = iw < 150
     T(Lunar.firstFitting(labels(t.date, false).take(2), iw, 15f), 15, k.soft)
-    T(heroOf(t.lunar), if (narrow) 28 else 34, k.accent, FontWeight.Bold)
-    T(monthLine(t.lunar, iw), 15, k.ink, FontWeight.Medium)
-    return 20f + (if (narrow) 38f else 46f) + 20f
+    return 20f + HeroLine(t.lunar, k, iw, if (narrow) 28 else 34)
 }
 
 @Composable
@@ -402,20 +453,18 @@ private fun Large(t: Today, k: Ink, iw: Float, ih: Float, h: Float, offset: Int,
     val buttons = 3 * 30f + 2 * 6f + 8f
     val grid = Lunar.monthGrid(shown.year, shown.monthValue)
     val panelRows = if (h >= 480) minOf(3, ((h * 0.28f - 16f) / 44f).toInt().coerceAtLeast(1), t.marks.size.coerceAtLeast(1)) else 0
-    val header = if (h >= 380) 20f + 38f + 20f + 6f + 36f else 40f
+    val heroOneRow = fl != null && Lunar.fits(Lunar.monthName(fl), iw - heroOf(fl).length * 28 * 0.58f - 8f, 15f)
+    val header = if (h >= 380) 30f + 38f + (if (heroOneRow) 0f else 20f) + 6f + 36f else 40f
     val gridH = ih - header - 8f - (if (panelRows > 0) panelRows * 44f + 24f else 0f)
     val cellH = (gridH - 20f) / grid.size
     val cellW = iw / 7
     Column(GlanceModifier.fillMaxSize()) {
         if (h >= 380) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(GlanceModifier.defaultWeight()) {
-                    T(Lunar.firstFitting(labels(focus, true), iw - buttons, 15f), 15, k.soft)
-                    T(heroOf(fl), 28, k.accent, FontWeight.Bold)
-                    T(monthLine(fl, iw - buttons), 15, k.ink, FontWeight.Medium)
-                }
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                T(Lunar.firstFitting(labels(focus, true), iw - buttons, 15f), 15, k.soft, modifier = GlanceModifier.defaultWeight())
                 NavButtons(k, reset)
             }
+            HeroLine(fl, k, iw, 28)
             Spacer(GlanceModifier.height(6.dp))
             val mark = Lunar.markOn(t.src, fn)
             val line = if (fn == t.n) {
@@ -546,11 +595,13 @@ private fun DayCell(date: LocalDate?, t: Today, k: Ink, cellW: Float, cellH: Flo
         val inner: @Composable () -> Unit = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T(date.dayOfMonth.toString(), 15, color, if (bold) FontWeight.Bold else FontWeight.Normal, align = TextAlign.Center)
-                if (withDot && mark != null) {
+                if (withDot) {
+                    // Every date keeps the dot's room, so dates with and without a dot sit on one line.
                     Spacer(GlanceModifier.height(3.dp))
                     Box(
                         GlanceModifier.size(5.dp).cornerRadius(2.5.dp)
-                            .background(if (today) k.onAccent else if (mark.major) k.accent else k.dot),
+                            .background(if (today) k.onAccent else if (mark?.major == true) k.accent else k.dot)
+                            .visibility(if (mark != null) Visibility.Visible else Visibility.Invisible),
                     ) {}
                 }
             }
