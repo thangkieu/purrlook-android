@@ -2,7 +2,7 @@
 
 Home-screen widgets for Android: your stocks, your photos, and the next buses where you are.
 
-- **Stocks:** tickers you pick from London (.L), SGX (.SI), Vietnam's HOSE (.VN) and the US. Make as many watchlists as you like; the widget shows one list per card, and you swipe the cards up or down to change list. A list with one ticker, or a small widget, shows a big price with today's chart. Prices are delayed about 15 minutes and come from Yahoo Finance's free feed, which isn't an official API.
+- **Stocks:** tickers you pick from London (.L), SGX (.SI), Vietnam's HOSE (.VN) and the US. Make as many watchlists as you like; the widget shows one list per card, and you swipe the cards up or down, or tap the arrows, to change list. A list with one ticker, or a small widget, shows a big price with today's chart. Prices are delayed about 15 minutes and come from Yahoo Finance's free feed, which isn't an official API.
 - **Photos:** a slideshow of photos you pick with Android's photo picker. Purrlook keeps a smaller copy of each, so the widget stays fast. Swipe the photo up or down to change it; dots under the photo show where you are. With "Slide by itself" on, the launcher moves to the next photo about every 20 seconds while the home screen is showing (Android's own launcher does; others may not). Each widget can show its own album.
 - **Trains and buses:** live next-bus times at stops you choose (or find near you), in two columns on a wide widget, and MRT line disruption alerts for the lines you pick (none picked, no alerts shown). Each widget can show its own place, like Home or Office. Needs your own free LTA DataMall key, which you paste into the app; it never leaves the phone.
 

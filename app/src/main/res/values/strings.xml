@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Purrlook</string>
     <string name="widget_stocks_label">Stocks</string>
-    <string name="widget_stocks_description">Your watchlists with delayed prices. Swipe up or down to change list. A list with one ticker shows a chart.</string>
+    <string name="widget_stocks_description">Your watchlists with delayed prices. Swipe up or down, or tap the arrows, to change list. A list with one ticker shows a chart.</string>
     <string name="widget_stocks_empty">Add tickers in Purrlook</string>
     <string name="refresh">Refresh</string>
     <string name="chart">Today\'s price chart</string>
@@ -17,4 +17,6 @@
     <string name="lock_now">Lock screen</string>
     <string name="lock_admin_label">Purrlook lock</string>
     <string name="lock_admin_description">Lets the Lock widget lock your screen. It can do nothing else.</string>
+    <string name="stocks_previous">Previous list</string>
+    <string name="stocks_next">Next list</string>
 </resources>

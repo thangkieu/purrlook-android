@@ -68,20 +68,38 @@ class StocksWidgetReceiver : AppWidgetProvider() {
             Refresh.now(context)
             return
         }
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if ((intent.action == ACTION_NEXT || intent.action == ACTION_PREVIOUS) && id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            // Turn the stack in place, keeping everything else on the widget as it is.
+            val views = RemoteViews(context.packageName, R.layout.widget_stocks)
+            if (intent.action == ACTION_NEXT) views.showNext(R.id.stack) else views.showPrevious(R.id.stack)
+            AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(id, views)
+            return
+        }
         super.onReceive(context, intent)
     }
 
     companion object {
         const val ACTION_REFRESH = "com.thangkieu.purrlook.STOCKS_REFRESH"
+        const val ACTION_NEXT = "com.thangkieu.purrlook.STOCKS_NEXT"
+        const val ACTION_PREVIOUS = "com.thangkieu.purrlook.STOCKS_PREVIOUS"
         const val EXTRA_LIST = "list"
 
         fun ids(context: Context): IntArray =
             AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, StocksWidgetReceiver::class.java))
 
-        /** New prices: only the cards change, so the list you swiped to stays in front. */
-        fun refreshCards(context: Context) {
+        /** New prices: only the cards change, so the list you swiped to stays in front. The arrows show once there are two lists. */
+        suspend fun refreshCards(context: Context) {
             val ids = ids(context)
-            if (ids.isNotEmpty()) AppWidgetManager.getInstance(context).notifyAppWidgetViewDataChanged(ids, R.id.stack)
+            if (ids.isEmpty()) return
+            val manager = AppWidgetManager.getInstance(context)
+            val several = Store.get(context).watchlists.size > 1
+            ids.forEach { id ->
+                val views = RemoteViews(context.packageName, R.layout.widget_stocks)
+                views.setViewVisibility(R.id.nav, if (several) View.VISIBLE else View.GONE)
+                manager.partiallyUpdateAppWidget(id, views)
+            }
+            manager.notifyAppWidgetViewDataChanged(ids, R.id.stack)
         }
 
         /** New theme: recolour the frame in place, then the cards. */
@@ -95,6 +113,8 @@ class StocksWidgetReceiver : AppWidgetProvider() {
                 tint.card(views, R.id.empty)
                 tint.text(views, R.id.empty, Role.Muted)
                 tint.chip(views, R.id.refresh)
+                tint.chip(views, R.id.previous)
+                tint.chip(views, R.id.next)
                 manager.partiallyUpdateAppWidget(id, views)
             }
             manager.notifyAppWidgetViewDataChanged(ids, R.id.stack)
@@ -133,10 +153,25 @@ class StocksWidgetReceiver : AppWidgetProvider() {
             tint.card(views, R.id.empty)
             tint.text(views, R.id.empty, Role.Muted)
             tint.chip(views, R.id.refresh)
+            views.setViewVisibility(R.id.nav, if (state.watchlists.size > 1) View.VISIBLE else View.GONE)
+            views.setOnClickPendingIntent(R.id.previous, turn(context, id, ACTION_PREVIOUS))
+            views.setOnClickPendingIntent(R.id.next, turn(context, id, ACTION_NEXT))
+            tint.chip(views, R.id.previous)
+            tint.chip(views, R.id.next)
             return views
         }
     }
 }
+
+private fun turn(context: Context, id: Int, action: String): PendingIntent =
+    PendingIntent.getBroadcast(
+        context,
+        id * 4 + if (action == StocksWidgetReceiver.ACTION_NEXT) 1 else 2,
+        Intent(context, StocksWidgetReceiver::class.java)
+            .setAction(action)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
 class StocksWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
