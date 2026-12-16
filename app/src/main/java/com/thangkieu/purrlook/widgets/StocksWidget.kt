@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  * The stock widget: one watchlist at a time on a single card, with previous and next buttons
  * to change list. A list with one ticker, or any list on a small widget, shows its first ticker
  * big with today's chart. A wide widget with three or more tickers shows the first big on the left
- * and the rest as a list on the right.
+ * and the rest as a list on the right. A list of exactly two tickers shows them side by side, each with its chart.
  *
  * Every change redraws the whole widget from saved data, so nothing on it depends on what the
  * launcher kept from before.
@@ -208,7 +208,9 @@ private class StockCard(private val context: Context, private val state: AppStat
         var extra = 0
         // A wide widget with three or more tickers: the first big with its chart on the left, the rest listed on the right.
         val split = !compact && widthDp >= 250 && list.symbols.size > 2
-        val singleCard = list.symbols.isNotEmpty() && (compact || list.symbols.size == 1)
+        // Exactly two tickers: side by side, each with its own chart, when each half has room for a price.
+        val pair = list.symbols.size == 2 && widthDp >= 160
+        val singleCard = !pair && list.symbols.isNotEmpty() && (compact || list.symbols.size == 1)
         // The design's small card has no list name; show it only when there are lists to switch between.
         val headerShown = !singleCard || several
         // "Delayed · time" stays in one place for every list on this widget: on top beside the list name
@@ -220,6 +222,17 @@ private class StockCard(private val context: Context, private val state: AppStat
             list.symbols.isEmpty() -> {
                 views.setViewVisibility(R.id.single, View.GONE)
                 views.setViewVisibility(R.id.rows, View.GONE)
+            }
+            pair -> {
+                views.setViewVisibility(R.id.single, View.GONE)
+                views.setViewVisibility(R.id.rows, View.GONE)
+                views.setViewVisibility(R.id.pair, View.VISIBLE)
+                views.removeAllViews(R.id.pair)
+                val colWdp = ((widthDp - 36 - 14) / 2).coerceAtLeast(40)
+                val chartHdp = heightDp - (if (headerShown) 18 else 0) - 80 - 46
+                views.addView(R.id.pair, column(list.symbols[0], colWdp, chartHdp))
+                views.addView(R.id.pair, RemoteViews(context.packageName, R.layout.widget_stock_gap))
+                views.addView(R.id.pair, column(list.symbols[1], colWdp, chartHdp))
             }
             split -> {
                 single(views, list.symbols.first(), widthDp, heightDp, compact = true, header = headerShown, split = true)
@@ -301,6 +314,36 @@ private class StockCard(private val context: Context, private val state: AppStat
         } else {
             views.setViewVisibility(target, View.GONE)
         }
+    }
+
+    /** One of two tickers side by side: code, price, change, and today's chart under them when there's room. */
+    private fun column(symbol: String, widthDp: Int, chartHdp: Int): RemoteViews {
+        val c = RemoteViews(context.packageName, R.layout.widget_stock_column)
+        val q = state.quotes[symbol]
+        c.setTextViewText(R.id.col_symbol, Format.shortSymbol(symbol))
+        tint.text(c, R.id.col_symbol, Role.Text)
+        c.setTextViewText(R.id.col_price, q?.let { Format.price(it.price, it.currency) } ?: "–")
+        // A narrow half gets a smaller price so it stays on one line.
+        val priceSp = when {
+            widthDp >= 120 -> 22f
+            widthDp >= 90 -> 18f
+            else -> 15f
+        }
+        c.setTextViewTextSize(R.id.col_price, TypedValue.COMPLEX_UNIT_SP, priceSp)
+        tint.text(c, R.id.col_price, Role.Text)
+        c.setTextViewText(R.id.col_change, Format.percent(q?.changePercent))
+        tint.text(c, R.id.col_change, changeRole(q?.changePercent))
+        val density = context.resources.displayMetrics.density
+        val bmp = if (chartHdp >= 24) q?.points?.let {
+            ChartBitmap.draw(
+                it, q.previousClose,
+                (widthDp * density).toInt().coerceAtMost(480),
+                (chartHdp * density).toInt().coerceAtMost(280),
+                density,
+            )
+        } else null
+        if (bmp != null) c.setImageViewBitmap(R.id.col_chart, bmp) else c.setViewVisibility(R.id.col_chart, View.GONE)
+        return c
     }
 
     private fun row(symbol: String, compact: Boolean = false): RemoteViews {

@@ -159,6 +159,16 @@
             android:importantForAccessibility="no"
             android:visibility="gone" />
 
+        <!-- Two tickers side by side, each with its chart. -->
+        <LinearLayout
+            android:id="@+id/pair"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginTop="6dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/rows"
             android:layout_width="0dp"

@@ -140,7 +140,7 @@ fun StocksScreen() {
         }
 
         Section("On your home screen") {
-            Hint("The Stocks widget shows one list at a time. Tap the arrows at its top right to change list. A list with one ticker shows today's chart, and so does a small widget, for the list's first ticker. A wide widget with three or more tickers shows the first with its chart on the left and the rest on the right.")
+            Hint("The Stocks widget shows one list at a time. Tap the arrows at its top right to change list. A list with one ticker shows today's chart, and so does a small widget, for the list's first ticker. Two tickers sit side by side, each with its chart. A wide widget with three or more tickers shows the first with its chart on the left and the rest on the right.")
         }
         Hint(
             "Prices come from Yahoo Finance's free feed, delayed about 15 minutes. It isn't an official service, so a ticker can stop updating now and then.",
@@ -337,6 +337,14 @@ private fun AddTickerSheet(list: Watchlist, onClose: () -> Unit, onAdd: (SearchH
         }
         searching = false
     }
+    // The sheet stays open after each add, so you can add several in a row; Done or a swipe down closes it.
+    var justAdded by remember { mutableStateOf(listOf<String>()) }
+    val add: (SearchHit) -> Unit = { hit ->
+        onAdd(hit)
+        justAdded = justAdded + hit.symbol
+        query = ""
+        runCatching { focus.requestFocus() }
+    }
     PurrSheet("Add to ${list.name}", onClose) { close ->
         OutlinedTextField(
             colors = fieldColors(),
@@ -358,23 +366,26 @@ private fun AddTickerSheet(list: Watchlist, onClose: () -> Unit, onAdd: (SearchH
             ListCard {
                 hits.forEachIndexed { i, hit ->
                     if (i > 0) RowDivider()
-                    val added = hit.symbol in list.symbols
+                    val added = hit.symbol in list.symbols || hit.symbol in justAdded
                     HitRow(
                         title = hit.symbol,
                         subtitle = listOf(hit.name, hit.exchange).filter { it.isNotBlank() }.joinToString(" · "),
                         added = added,
-                    ) { onAdd(hit); close() }
+                    ) { add(hit) }
                 }
                 if (showTyped) {
                     if (hits.isNotEmpty()) RowDivider()
-                    HitRow(title = typed, subtitle = "Add as typed", added = typed in list.symbols) {
-                        onAdd(SearchHit(typed, "", Format.market(typed)))
-                        close()
+                    HitRow(title = typed, subtitle = "Add as typed", added = typed in list.symbols || typed in justAdded) {
+                        add(SearchHit(typed, "", Format.market(typed)))
                     }
                 }
             }
         }
+        if (justAdded.isNotEmpty()) {
+            Hint("Added " + justAdded.joinToString(", ") { Format.shortSymbol(it) } + ". Search for another, or tap Done.")
+        }
         Hint("London ends in .L, SGX in .SI and Vietnam (HOSE) in .VN, like FPT.VN. US tickers are as on IBKR, like VOO.")
+        if (justAdded.isNotEmpty()) SheetButton("Done", onClick = close)
     }
 }
 
