@@ -11,4 +11,6 @@
     <color name="w_line">#FF2C3035</color>
     <color name="w_bus">#FF81C784</color>
     <color name="w_card_see">#B81E2124</color>
+    <color name="w_card_frost">#E02A2E33</color>
+    <color name="w_card_frost_edge">#29FFFFFF</color>
 </resources>

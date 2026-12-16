@@ -74,7 +74,7 @@ data class AppState(
 
     /** Light, Dark or the phone's setting for one widget; the app's theme until you pick one for it. */
     fun lookFor(widgetId: Int): ThemeMode = styleFor(widgetId).look ?: themeMode
-    fun seeThroughFor(widgetId: Int): Boolean = styleFor(widgetId).seeThrough
+    fun backdropFor(widgetId: Int): Backdrop = styleFor(widgetId).backdrop
     fun fillFor(widgetId: Int): Boolean = styleFor(widgetId).fill ?: fill
     fun autoFor(widgetId: Int): Boolean = styleFor(widgetId).auto ?: slideAuto
     fun shuffleFor(widgetId: Int): Boolean = styleFor(widgetId).shuffle ?: shuffle
@@ -157,6 +157,8 @@ data class WidgetStyle(
     val look: ThemeMode? = null,
     /** The card lets the wallpaper show through a little. */
     val seeThrough: Boolean = false,
+    /** The card is almost solid, like frosted glass. Ignored when seeThrough is on. */
+    val frosted: Boolean = false,
     /** Photo widgets: fill the widget (crop) or show the whole photo. */
     val fill: Boolean? = null,
     /** Photo widgets: next photo every 12 seconds, or only on tap. */
@@ -164,6 +166,18 @@ data class WidgetStyle(
     /** Photo widgets: shuffled, or in the order you added them. */
     val shuffle: Boolean? = null,
 )
+
+/** A widget card's background: solid, frosted (almost solid) or see-through. */
+enum class Backdrop { Solid, Frosted, SeeThrough }
+
+val WidgetStyle.backdrop: Backdrop
+    get() = when {
+        seeThrough -> Backdrop.SeeThrough
+        frosted -> Backdrop.Frosted
+        else -> Backdrop.Solid
+    }
+
+fun WidgetStyle.withBackdrop(b: Backdrop) = copy(seeThrough = b == Backdrop.SeeThrough, frosted = b == Backdrop.Frosted)
 
 @Serializable
 data class Album(val id: String, val name: String, val photos: List<String> = emptyList())

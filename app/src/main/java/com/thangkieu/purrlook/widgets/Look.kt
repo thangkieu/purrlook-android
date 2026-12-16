@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.glance.unit.ColorProvider
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.ThemeMode
+import com.thangkieu.purrlook.core.Backdrop
 import androidx.glance.color.ColorProvider as DayNight
 
 /** One widget colour, light and dark, plus the resource the launcher switches by itself when the theme is System. */
@@ -33,20 +34,29 @@ enum class Role(val light: Color, val dark: Color, val res: Int) {
 /** How much of the card stays when a widget is set to See-through. */
 const val SEE_THROUGH_ALPHA = 0.72f
 
+/** Frosted: almost solid, a touch lighter in dark mode, like frosted glass. Android can't blur behind a widget. */
+const val FROSTED_ALPHA = 0.88f
+val FROSTED_DARK = Color(0xFF2A2E33)
+
+/** The card colour for a background choice. */
+fun cardColor(dark: Boolean, backdrop: Backdrop): Color = when (backdrop) {
+    Backdrop.Solid -> Role.Card.pick(dark)
+    Backdrop.Frosted -> (if (dark) FROSTED_DARK else Role.Card.light).copy(alpha = FROSTED_ALPHA)
+    Backdrop.SeeThrough -> Role.Card.pick(dark).copy(alpha = SEE_THROUGH_ALPHA)
+}
+
 /**
  * Glance colours for one theme choice. System follows the phone; Light and Dark stay put.
  * See-through lets the wallpaper show through the card.
  */
-class Palette(private val mode: ThemeMode, seeThrough: Boolean = false) {
+class Palette(private val mode: ThemeMode, backdrop: Backdrop = Backdrop.Solid) {
     private fun of(r: Role): ColorProvider = of(r.light, r.dark)
     private fun of(light: Color, dark: Color): ColorProvider = when (mode) {
         ThemeMode.System -> DayNight(day = light, night = dark)
         ThemeMode.Light -> ColorProvider(light)
         ThemeMode.Dark -> ColorProvider(dark)
     }
-    val background =
-        if (seeThrough) of(Role.Card.light.copy(alpha = SEE_THROUGH_ALPHA), Role.Card.dark.copy(alpha = SEE_THROUGH_ALPHA))
-        else of(Role.Card)
+    val background = of(cardColor(false, backdrop), cardColor(true, backdrop))
     val text = of(Role.Text)
     val muted = of(Role.Muted)
     val up = of(Role.Up)
@@ -78,7 +88,7 @@ object Look {
  * Colours for the classic (RemoteViews) widgets. On System the layouts keep their own colour resources,
  * which the launcher swaps between light and dark by itself. Light and Dark set the colours outright.
  */
-class Tint(private val context: Context, private val mode: ThemeMode, private val seeThrough: Boolean = false) {
+class Tint(private val context: Context, private val mode: ThemeMode, private val backdrop: Backdrop = Backdrop.Solid) {
     val dark: Boolean
         get() = mode.isDark(
             (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES,
@@ -93,9 +103,21 @@ class Tint(private val context: Context, private val mode: ThemeMode, private va
 
     fun card(views: RemoteViews, id: Int) {
         val bg = when (mode) {
-            ThemeMode.System -> if (seeThrough) R.drawable.w_card_see else R.drawable.w_card
-            ThemeMode.Light -> if (seeThrough) R.drawable.w_card_see_light else R.drawable.w_card_light
-            ThemeMode.Dark -> if (seeThrough) R.drawable.w_card_see_dark else R.drawable.w_card_dark
+            ThemeMode.System -> when (backdrop) {
+                Backdrop.Solid -> R.drawable.w_card
+                Backdrop.Frosted -> R.drawable.w_card_frost
+                Backdrop.SeeThrough -> R.drawable.w_card_see
+            }
+            ThemeMode.Light -> when (backdrop) {
+                Backdrop.Solid -> R.drawable.w_card_light
+                Backdrop.Frosted -> R.drawable.w_card_frost_light
+                Backdrop.SeeThrough -> R.drawable.w_card_see_light
+            }
+            ThemeMode.Dark -> when (backdrop) {
+                Backdrop.Solid -> R.drawable.w_card_dark
+                Backdrop.Frosted -> R.drawable.w_card_frost_dark
+                Backdrop.SeeThrough -> R.drawable.w_card_see_dark
+            }
         }
         views.setInt(id, "setBackgroundResource", bg)
     }

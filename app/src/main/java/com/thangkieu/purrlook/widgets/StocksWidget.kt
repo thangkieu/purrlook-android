@@ -154,7 +154,7 @@ class StocksWidgetReceiver : AppWidgetProvider() {
 
 /** Draws one stock widget: the card for one watchlist, the refresh button and the arrows. */
 private class StockCard(private val context: Context, private val state: AppState, widgetId: Int) {
-    private val tint = Tint(context, state.lookFor(widgetId), state.seeThroughFor(widgetId))
+    private val tint = Tint(context, state.lookFor(widgetId), state.backdropFor(widgetId))
 
     /** Shown only if drawing the card fails, so the widget never goes blank. */
     fun problem(): RemoteViews {

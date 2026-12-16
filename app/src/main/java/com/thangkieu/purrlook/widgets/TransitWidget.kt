@@ -60,7 +60,7 @@ class TransitWidget : GlanceAppWidget() {
         val first = Store.get(context)
         provideContent {
             val state by Store.data(context).collectAsState(initial = first)
-            CompositionLocalProvider(LocalPalette provides Palette(state.lookFor(widgetId), state.seeThroughFor(widgetId))) {
+            CompositionLocalProvider(LocalPalette provides Palette(state.lookFor(widgetId), state.backdropFor(widgetId))) {
                 TransitContent(state, state.placeFor(widgetId))
             }
         }

@@ -66,6 +66,8 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
+import com.thangkieu.purrlook.core.Backdrop
+import com.thangkieu.purrlook.core.withBackdrop
 import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.ThemeMode
 import com.thangkieu.purrlook.core.WidgetStyle
@@ -173,7 +175,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
     }
     var selected by remember { mutableStateOf(current?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id) }
     var look by remember { mutableStateOf(state.lookFor(widgetId)) }
-    var seeThrough by remember { mutableStateOf(state.seeThroughFor(widgetId)) }
+    var backdrop by remember { mutableStateOf(state.backdropFor(widgetId)) }
     var fill by remember { mutableStateOf(state.fillFor(widgetId)) }
     var auto by remember { mutableStateOf(state.autoFor(widgetId)) }
     var shuffle by remember { mutableStateOf(state.shuffleFor(widgetId)) }
@@ -190,7 +192,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(top = 20.dp, bottom = 16.dp),
             )
-            PreviewPanel(kind, state, chosen, look, seeThrough, fill)
+            PreviewPanel(kind, state, chosen, look, backdrop, fill)
 
             Text(
                 kind.pick,
@@ -256,7 +258,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                         Choice("Order", listOf("Shuffle", "As added"), if (shuffle) 0 else 1) { shuffle = it == 0 }
                     } else {
                         Choice("Look", listOf("Phone", "Light", "Dark"), look.ordinal) { look = ThemeMode.entries[it] }
-                        Choice("Background", listOf("Solid", "See-through"), if (seeThrough) 1 else 0) { seeThrough = it == 1 }
+                        Choice("Background", listOf("Solid", "Frosted", "See-through"), backdrop.ordinal) { backdrop = Backdrop.entries[it] }
                     }
                 }
             }
@@ -266,7 +268,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                 val style = if (kind == Kind.Photo) {
                     state.styleFor(widgetId).copy(fill = fill, auto = auto, shuffle = shuffle)
                 } else {
-                    state.styleFor(widgetId).copy(look = look, seeThrough = seeThrough)
+                    state.styleFor(widgetId).copy(look = look).withBackdrop(backdrop)
                 }
                 onSave(selected, style)
             },
@@ -347,9 +349,9 @@ private fun Choice(label: String, options: List<String>, selected: Int, onPick: 
 
 /** The widget as it will look, on a wallpaper-like panel so See-through shows. */
 @Composable
-private fun PreviewPanel(kind: Kind, state: AppState, item: Item?, look: ThemeMode, seeThrough: Boolean, fill: Boolean) {
+private fun PreviewPanel(kind: Kind, state: AppState, item: Item?, look: ThemeMode, backdrop: Backdrop, fill: Boolean) {
     val dark = look.isDark(isSystemInDarkTheme())
-    val card = Role.Card.pick(dark).let { if (seeThrough && kind != Kind.Photo) it.copy(alpha = SEE_THROUGH_ALPHA) else it }
+    val card = cardColor(dark, if (kind == Kind.Photo) Backdrop.Solid else backdrop)
     val wallpaper = Brush.linearGradient(listOf(Color(0xFF8FB3AA), Color(0xFFDCD8CF), Color(0xFFC79F7E)))
     Box(
         Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(24.dp)).background(wallpaper),
