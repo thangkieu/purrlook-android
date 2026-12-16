@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The old photo drifts a little to the left and fades while the new one covers it. -->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="550"
+    android:interpolator="@android:interpolator/decelerate_cubic">
+    <propertyValuesHolder
+        android:propertyName="translationX"
+        android:valueFrom="0dp"
+        android:valueTo="-60dp"
+        android:valueType="floatType" />
+    <propertyValuesHolder
+        android:propertyName="alpha"
+        android:valueFrom="1"
+        android:valueTo="0"
+        android:valueType="floatType" />
+</objectAnimator>

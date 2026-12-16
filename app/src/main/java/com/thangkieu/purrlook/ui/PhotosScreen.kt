@@ -116,7 +116,7 @@ fun PhotosScreen() {
             }
         }
         Section("Slideshow", Modifier.padding(top = 6.dp)) {
-            Toggle("Slide by itself", "On the home screen, about every 20 seconds, if your launcher supports it", s.slideAuto) { v ->
+            Toggle("Slide by itself", "Every 12 seconds while the widget is on screen", s.slideAuto) { v ->
                 scope.launch { Store.update(context) { it.copy(slideAuto = v) } }
             }
             RowDivider()

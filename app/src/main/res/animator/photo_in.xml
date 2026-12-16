@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The new photo slides in from the right, over the old one, and slows as it lands.
+     It starts far enough out to clear a wide widget; on a small one it shows up a moment later. -->
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="550"
+    android:interpolator="@android:interpolator/decelerate_cubic">
+    <propertyValuesHolder
+        android:propertyName="translationX"
+        android:valueFrom="400dp"
+        android:valueTo="0dp"
+        android:valueType="floatType" />
+    <!-- A photo shown before was faded out; bring it back. -->
+    <propertyValuesHolder
+        android:propertyName="alpha"
+        android:valueFrom="1"
+        android:valueTo="1"
+        android:valueType="floatType" />
+</objectAnimator>

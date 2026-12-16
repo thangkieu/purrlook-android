@@ -7,7 +7,6 @@ import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.Geo
 import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.core.Slides
-import com.thangkieu.purrlook.core.StackFit
 import com.thangkieu.purrlook.core.Stop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -77,19 +76,6 @@ class FormatTest {
         assertEquals(Slides.Dots(7, 3), Slides.dots(5, 14))
         assertEquals(Slides.Dots(7, 6), Slides.dots(13, 14))
         assertEquals(Slides.Dots(7, 5), Slides.dots(12, 14))
-    }
-
-    @Test fun stackCardFillsTheWidget() {
-        val m = StackFit.margins(200f, 180f, bleed = 0f)
-        // The stack is the widget's size less the margins.
-        val stackW = 200f - m.left - m.right
-        val stackH = 180f - m.top - m.bottom
-        // StackView's front card: 90% of the stack less a 4dp frame each side, left-aligned, a tenth of the height down.
-        assertEquals(200f, stackW * 0.9f - 8f, 0.01f)
-        assertEquals(180f, stackH * 0.9f - 8f, 0.01f)
-        assertEquals(0f, m.left + 4f, 0.01f)
-        assertEquals(0f, m.top + 0.1f * stackH + 4f, 0.01f)
-        assertEquals(-4f, m.bottom, 0.01f)
     }
 
     @Test fun busesFillTwoColumnsUnderEachStop() {

@@ -9,7 +9,7 @@
     <string name="widget_transit_label">Trains and buses</string>
     <string name="widget_transit_description">Next buses at your stops, live, and alerts for the MRT lines you pick.</string>
     <string name="widget_photo_label">Photos</string>
-    <string name="widget_photo_description">Photos you pick in Purrlook. Swipe up or down to change photo.</string>
+    <string name="widget_photo_description">Photos you pick in Purrlook. Tap the photo for the next one.</string>
     <string name="photo_empty">Add photos in Purrlook</string>
     <string name="photo_description">Your photo</string>
     <string name="widget_lock_label">Lock screen</string>

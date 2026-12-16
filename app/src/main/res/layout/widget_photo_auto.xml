@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The photo widget: a stack of photos. Same as widget_photo, but the stack's id is the one the launcher advances by itself (autoAdvanceViewId).
-     The code grows the stack past the edges so the front photo fills the widget; the frame clips the rest. -->
+<!-- The photo widget: Android's flipper view, one photo at a time. Tap the photo for the next one;
+     it slides in from the side. This one also moves on by itself every 12 seconds while it is on screen. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
@@ -8,10 +8,14 @@
     android:background="@drawable/widget_photo_bg"
     android:clipToOutline="true">
 
-    <StackView
-        android:id="@+id/stack_auto"
+    <AdapterViewFlipper
+        android:id="@+id/flipper"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="12000"
+        android:inAnimation="@animator/photo_in"
+        android:outAnimation="@animator/photo_out"
         android:loopViews="true" />
 
     <TextView

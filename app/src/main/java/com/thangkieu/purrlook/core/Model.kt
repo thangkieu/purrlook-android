@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 /** Everything Purrlook keeps: your choices plus the last prices and arrivals it fetched. */
 @Serializable
 data class AppState(
-    /** Your lists of tickers. The stock widget shows one list per card; swipe to change. */
+    /** Your lists of tickers. The stock widget shows one list at a time; its arrows change list. */
     val watchlists: List<Watchlist> = emptyList(),
     /** Build 1 kept one list here. Moved into [watchlists] when the app first reads it. */
     val watchlist: List<String> = listOf("VUAA.L"),

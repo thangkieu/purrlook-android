@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
 import android.view.View
@@ -24,9 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
- * The photo slider. It is a stack of photos in Android's stack view, the one widget view that takes
- * a swipe on the home screen: swipe up or down to change photo. With "Slide by itself" on, the
- * launcher moves to the next photo by itself while the home screen is showing.
+ * The photo slider. It uses Android's flipper view, one photo at a time: tap the photo and the next one
+ * slides in from the side. With "Slide by itself" on, the flipper also moves on every 12 seconds
+ * while the widget is on screen.
  */
 class PhotoWidgetProvider : AppWidgetProvider() {
 
@@ -42,16 +41,17 @@ class PhotoWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
-        // A resize moves the stack so the front photo still fills the widget.
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                draw(context, manager, appWidgetId, Store.get(context))
-            } finally {
-                pending.finish()
-            }
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (intent.action == ACTION_NEXT && id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            // Only the flipper moves; the rest of the widget stays as it is.
+            val layout = drawn(context).getInt(id.toString(), R.layout.widget_photo)
+            val views = RemoteViews(context.packageName, layout)
+            views.showNext(R.id.flipper)
+            AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(id, views)
+            return
         }
+        super.onReceive(context, intent)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -69,12 +69,11 @@ class PhotoWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        /** Auto-sliding uses a stack with its own id, the one the widget info names for the launcher to advance. */
-        private fun stackFor(state: AppState) = if (state.slideAuto) R.id.stack_auto else R.id.stack
+        const val ACTION_NEXT = "com.thangkieu.purrlook.PHOTO_NEXT"
 
         private fun layoutFor(state: AppState) = if (state.slideAuto) R.layout.widget_photo_auto else R.layout.widget_photo
 
-        /** Which layout each widget last got, so a data change can keep the photo you swiped to. */
+        /** Which layout each widget last got, so a data change can keep the photo you are on. */
         private fun drawn(context: Context) = context.getSharedPreferences("photo_widgets", Context.MODE_PRIVATE)
 
         /** Redraws every photo widget from scratch, such as after you picked an album for one. */
@@ -98,33 +97,42 @@ class PhotoWidgetProvider : AppWidgetProvider() {
                     draw(context, manager, id, state)
                 } else {
                     @Suppress("DEPRECATION")
-                    manager.notifyAppWidgetViewDataChanged(id, stackFor(state))
+                    manager.notifyAppWidgetViewDataChanged(id, R.id.flipper)
                 }
             }
         }
 
         fun draw(context: Context, manager: AppWidgetManager, id: Int, state: AppState) {
-            val stack = stackFor(state)
             val views = RemoteViews(context.packageName, layoutFor(state))
             val service = Intent(context, PhotoWidgetService::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             // Each widget needs its own intent data, or Android hands every widget the same list.
             service.data = Uri.parse(service.toUri(Intent.URI_INTENT_SCHEME))
             @Suppress("DEPRECATION")
-            views.setRemoteAdapter(stack, service)
-            views.setEmptyView(stack, R.id.empty)
-            StackSize.fill(manager, id, views, stack)
+            views.setRemoteAdapter(R.id.flipper, service)
+            views.setEmptyView(R.id.flipper, R.id.empty)
+            // Tapping a photo shows the next one. Photos in a list can only share one tap action,
+            // so the template is the "next" broadcast and each photo fills in nothing.
+            val next = PendingIntent.getBroadcast(
+                context,
+                id,
+                Intent(context, PhotoWidgetProvider::class.java)
+                    .setAction(ACTION_NEXT)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+            )
+            views.setPendingIntentTemplate(R.id.flipper, next)
+            // With no photos yet, a tap opens Purrlook to pick some.
             val open = PendingIntent.getActivity(
                 context,
                 id,
                 openApp(context, 1),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            views.setPendingIntentTemplate(stack, open)
             views.setOnClickPendingIntent(R.id.empty, open)
             manager.updateAppWidget(id, views)
             @Suppress("DEPRECATION")
-            manager.notifyAppWidgetViewDataChanged(id, stack)
+            manager.notifyAppWidgetViewDataChanged(id, R.id.flipper)
             drawn(context).edit().putInt(id.toString(), layoutFor(state)).apply()
         }
     }

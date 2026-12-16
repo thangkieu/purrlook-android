@@ -3,14 +3,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Asks for all the room it is given, so the photo fills the widget whatever its shape. -->
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/fill_size" />
-
     <ImageView
         android:id="@+id/photo"
         android:layout_width="match_parent"
