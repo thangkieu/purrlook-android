@@ -10,19 +10,4 @@
         android:contentDescription="@string/photo_description"
         android:scaleType="centerCrop" />
 
-    <!-- Page dots: the code lights the one for this photo. -->
-    <TextView
-        android:id="@+id/dots"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/caption_bg"
-        android:includeFontPadding="false"
-        android:paddingStart="8dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="4dp"
-        android:textColor="#FFFFFF"
-        android:textSize="7sp" />
 </FrameLayout>

@@ -7,9 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.text.SpannableStringBuilder
-import android.text.style.ForegroundColorSpan
-import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.thangkieu.purrlook.R
@@ -167,25 +164,8 @@ private class PhotoFactory(private val context: Context, private val widgetId: I
         val name = photos.getOrNull(position)
         val bitmap = name?.let { Photos.load(context, it, 900) }
         if (bitmap != null) views.setImageViewBitmap(R.id.photo, bitmap)
-        val dots = pageDots(position, photos.size)
-        views.setTextViewText(R.id.dots, dots)
-        views.setViewVisibility(R.id.dots, if (dots.isEmpty()) View.GONE else View.VISIBLE)
         views.setOnClickFillInIntent(R.id.photo, Intent())
         return views
-    }
-
-    /** Dots under the photo, the one for this photo lit. One photo gets none. */
-    private fun pageDots(position: Int, count: Int): CharSequence {
-        if (count < 2) return ""
-        val d = Slides.dots(position, count)
-        val text = SpannableStringBuilder()
-        repeat(d.shown) { i ->
-            if (i > 0) text.append("  ")
-            val start = text.length
-            text.append("●")
-            text.setSpan(ForegroundColorSpan(if (i == d.lit) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt()), start, text.length, 0)
-        }
-        return text
     }
 
     override fun getLoadingView(): RemoteViews? = null
