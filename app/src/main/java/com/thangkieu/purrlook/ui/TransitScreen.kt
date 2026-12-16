@@ -1,12 +1,6 @@
 package com.thangkieu.purrlook.ui
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -69,13 +63,12 @@ import com.thangkieu.purrlook.core.Geo
 import com.thangkieu.purrlook.core.Lta
 import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.core.Stop
+import com.thangkieu.purrlook.data.Here
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.data.Transit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.UUID
-import kotlin.coroutines.resume
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -128,7 +121,7 @@ fun TransitScreen() {
             }
             if (place == null) Hint("Add a place, like Home or Office, then pick its bus stops.")
             if (place != null) {
-                Hint("Each trains and buses widget can show its own place. Hold the widget and choose its settings to switch.")
+                Hint("Each trains and buses widget can show its own place, or Near me for the stops closest to you when you tap ↻. Hold the widget and choose its settings to switch.")
             }
         }
         if (place != null) {
@@ -366,14 +359,14 @@ private fun AddStopDialog(s: AppState, place: Place, onChange: ((Place) -> Place
     fun findNearby() {
         scope.launch {
             val list = stops() ?: return@launch
-            val here = currentLocation(context)
+            val here = Here.now(context)
             if (here == null) message = "Couldn't get your location. Search by stop name or code instead."
             else nearby = Geo.nearest(list, here.latitude, here.longitude)
         }
     }
 
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) findNearby() else message = "Location is off for Purrlook, so search by stop name or code instead"
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.any { it }) findNearby() else message = "Location is off for Purrlook, so search by stop name or code instead"
     }
 
     LaunchedEffect(query) {
@@ -395,10 +388,10 @@ private fun AddStopDialog(s: AppState, place: Place, onChange: ((Place) -> Place
                     onClick = {
                         message = null
                         query = ""
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                        if (Here.allowed(context)) {
                             findNearby()
                         } else {
-                            permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                            permission.launch(Here.permissions)
                         }
                     },
                 ) { Text("Find stops near me") }
@@ -498,20 +491,4 @@ private fun LivePreview(s: AppState, place: Place) {
             s.transitUpdatedAt > 0 -> Hint("Updated " + Format.clock(s.transitUpdatedAt))
         }
     }
-}
-
-@SuppressLint("MissingPermission")
-private suspend fun currentLocation(context: Context): Location? {
-    val lm = context.getSystemService(LocationManager::class.java) ?: return null
-    val provider = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER)
-        .firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
-    val last = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-        .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
-        .maxByOrNull { it.time }
-    if (provider == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return last
-    return suspendCancellableCoroutine { cont ->
-        runCatching {
-            lm.getCurrentLocation(provider, null, ContextCompat.getMainExecutor(context)) { loc -> cont.resume(loc ?: last) }
-        }.onFailure { cont.resume(last) }
-    } ?: last
 }

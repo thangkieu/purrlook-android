@@ -108,14 +108,14 @@ private fun TransitContent(state: AppState, place: Place?) {
                 maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(),
             )
-            RefreshButton()
+            RefreshButton(nearMe = place.id == AppState.NEAR_ME)
         }
         Spacer(GlanceModifier.height(4.dp))
         Buses(state, place)
         Spacer(GlanceModifier.defaultWeight())
         // MRT alerts only when you picked lines for this place.
         if (place.lines.isNotEmpty()) LineAlerts(state, place)
-        Footer(state)
+        Footer(state, place)
     }
 }
 
@@ -190,6 +190,8 @@ private fun BusCell(bus: BusService, now: Long, times: Int) {
 @Composable
 private fun EmptyBuses(state: AppState, place: Place) {
     val text = when {
+        place.id == AppState.NEAR_ME && state.nearAt == 0L -> "Tap ↻ to show buses near you"
+        place.id == AppState.NEAR_ME && place.stops.isEmpty() -> if (state.nearNote != null) " " else "Tap ↻ to show buses near you"
         place.stops.isEmpty() -> "Add bus stops in Purrlook"
         state.ltaKey.isBlank() -> "Add your LTA key in Purrlook"
         state.transitUpdatedAt == 0L -> "Tap ↻ to load buses"
@@ -213,11 +215,14 @@ private fun LineAlerts(state: AppState, place: Place) {
 }
 
 @Composable
-private fun Footer(state: AppState) {
+private fun Footer(state: AppState, place: Place) {
+    val near = place.id == AppState.NEAR_ME
     val text = when {
+        near && state.nearNote != null -> state.nearNote
         state.transitError != null -> state.transitError
         state.transitUpdatedAt == 0L -> " "
         else -> "Updated " + Format.clock(state.transitUpdatedAt)
     }
-    Text(text, style = TextStyle(color = if (state.transitError != null) Look.alert else Look.muted, fontSize = 11.sp), maxLines = 1)
+    val warn = (near && state.nearNote != null && !state.nearNote.endsWith("…")) || (!(near && state.nearNote != null) && state.transitError != null)
+    Text(text, style = TextStyle(color = if (warn) Look.alert else Look.muted, fontSize = 11.sp), maxLines = 1)
 }

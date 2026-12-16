@@ -64,4 +64,16 @@ class ModelTest {
         assertEquals(0.0, t.first(), 0.0)
         assertEquals(199.0, t.last(), 0.0)
     }
+
+    @Test fun nearMeWidgetUsesTheStopsFoundForYourSpot() {
+        val stop = com.thangkieu.purrlook.core.Stop("28009", "Jurong East Int")
+        val st = AppState(
+            places = listOf(com.thangkieu.purrlook.core.Place("home", "Home")),
+            widgetPlace = mapOf(7 to AppState.NEAR_ME),
+            nearStops = listOf(stop),
+        )
+        assertEquals("Near me", st.placeFor(7)?.name)
+        assertEquals(listOf(stop), st.placeFor(7)?.stops)
+        assertEquals("Home", st.placeFor(8)?.name)
+    }
 }

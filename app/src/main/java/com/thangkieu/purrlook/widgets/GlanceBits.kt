@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -24,11 +25,17 @@ internal fun openApp(context: Context, tab: Int) =
         .putExtra(MainActivity.EXTRA_TAB, tab)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
+/** [nearMe]: the tap also reads where the phone is, through [NearMeActivity]. */
 @Composable
-internal fun RefreshButton() {
+internal fun RefreshButton(nearMe: Boolean = false) {
     val context = LocalContext.current
+    val tap = if (nearMe) {
+        actionStartActivity(Intent(context, NearMeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+    } else {
+        actionRunCallback<RefreshCallback>()
+    }
     Box(
-        modifier = GlanceModifier.size(30.dp).cornerRadius(15.dp).background(Look.chip).clickable(actionRunCallback<RefreshCallback>()),
+        modifier = GlanceModifier.size(30.dp).cornerRadius(15.dp).background(Look.chip).clickable(tap),
         contentAlignment = Alignment.Center,
     ) {
         // Same 30dp circle and 18dp icon as the stock widget's buttons.

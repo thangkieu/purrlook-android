@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -89,16 +90,20 @@ private fun Chooser(isPhoto: Boolean, onChoose: (String?) -> Unit) {
     LaunchedEffect(Unit) { state = Store.get(context) }
     val s = state ?: return
     val options: List<Pair<String, String>> =
-        if (isPhoto) s.albums.map { it.id to "${it.name} · ${it.photos.size} photos" }
-        else s.places.map { it.id to "${it.name} · ${it.stops.size} stops" }
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+        if (isPhoto) s.albums.map { it.id to "${it.name} · ${count(it.photos.size, "photo")}" }
+        else s.places.map { it.id to "${it.name} · ${count(it.stops.size, "stop")}" } +
+            (AppState.NEAR_ME to "Near me · the closest stops each time you tap ↻")
+    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
         Text(
             if (isPhoto) "Which album should this widget show?" else "Which place should this widget show?",
             style = MaterialTheme.typography.titleLarge,
         )
+        if (!isPhoto && s.places.isEmpty()) {
+            Text("You haven't added a place yet. Add one in Purrlook under Trains and buses.", modifier = Modifier.padding(top = 16.dp))
+        }
         if (options.isEmpty()) {
             Text(
-                if (isPhoto) "You can add albums in Purrlook later." else "You haven't added a place yet. Add one in Purrlook under Trains and buses.",
+                "You can add albums in Purrlook later.",
                 modifier = Modifier.padding(top = 16.dp),
             )
             Text(
@@ -120,3 +125,5 @@ private fun Chooser(isPhoto: Boolean, onChoose: (String?) -> Unit) {
         }
     }
 }
+
+private fun count(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"

@@ -24,6 +24,15 @@ object Geo {
             .take(count)
             .toList()
 
+    /**
+     * The stops for a Near me widget: up to [count] within [radius] metres, so both sides of the road
+     * show, and always the closest one even when it's further away.
+     */
+    fun around(stops: List<Stop>, lat: Double, lon: Double, count: Int = 4, radius: Int = 400): List<Stop> {
+        val near = nearest(stops, lat, lon, count)
+        return near.filterIndexed { i, (_, m) -> i == 0 || m <= radius }.map { it.first }
+    }
+
     /** Stops whose code, name or road matches what you typed. */
     fun search(stops: List<Stop>, query: String, count: Int = 12): List<Stop> {
         val q = query.trim().lowercase()

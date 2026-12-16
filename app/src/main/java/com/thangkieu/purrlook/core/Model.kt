@@ -26,6 +26,16 @@ data class AppState(
     val transitUpdatedAt: Long = 0,
     val transitError: String? = null,
 
+    /** Where the phone was the last time you tapped ↻ on a Near me widget. Read only on that tap. */
+    val nearLat: Double = 0.0,
+    val nearLon: Double = 0.0,
+    val nearAt: Long = 0,
+    /** The stops closest to that spot, and which tap they were found for. */
+    val nearStops: List<Stop> = emptyList(),
+    val nearFoundFor: Long = 0,
+    /** A short line for the Near me widget while it looks for you, or why it couldn't. */
+    val nearNote: String? = null,
+
     val albums: List<Album> = listOf(Album(id = "fav", name = "Favourites")),
     val slideAuto: Boolean = true,
     val shuffle: Boolean = false,
@@ -49,11 +59,19 @@ data class AppState(
     fun updateList(id: String, change: (Watchlist) -> Watchlist): AppState =
         copy(watchlists = watchlists.map { if (it.id == id) change(it) else it })
 
+    /** The Near me widget's place: the stops closest to where you last tapped ↻. */
+    val nearPlace: Place get() = Place(id = NEAR_ME, name = "Near me", stops = nearStops)
+
     fun placeFor(widgetId: Int): Place? =
-        widgetPlace[widgetId]?.let { id -> places.firstOrNull { it.id == id } } ?: places.firstOrNull()
+        if (widgetPlace[widgetId] == NEAR_ME) nearPlace else widgetPlace[widgetId]?.let { id -> places.firstOrNull { it.id == id } } ?: places.firstOrNull()
 
     fun albumFor(widgetId: Int): Album? =
         widgetAlbum[widgetId]?.let { id -> albums.firstOrNull { it.id == id } } ?: albums.firstOrNull()
+
+    companion object {
+        /** The widget setting for "the stops near me" in place of a saved place. */
+        const val NEAR_ME = "near"
+    }
 
     fun displayName(symbol: String): String = quotes[symbol]?.name?.takeIf { it.isNotBlank() } ?: names[symbol] ?: ""
 }

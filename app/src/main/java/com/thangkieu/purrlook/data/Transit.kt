@@ -2,6 +2,7 @@ package com.thangkieu.purrlook.data
 
 import android.content.Context
 import com.thangkieu.purrlook.core.BusService
+import com.thangkieu.purrlook.core.Geo
 import com.thangkieu.purrlook.core.Lta
 import com.thangkieu.purrlook.core.Stop
 import kotlinx.coroutines.Dispatchers
@@ -20,9 +21,25 @@ object Transit {
 
     /** Fetches next buses for every stop in every place, and the train service alerts. */
     suspend fun refresh(context: Context) {
-        val state = Store.get(context)
+        var state = Store.get(context)
         val key = state.ltaKey
-        val stops = state.places.flatMap { p -> p.stops.map { it.code } }.distinct()
+        if (key.isBlank() && state.nearAt > state.nearFoundFor) {
+            Store.update(context) { it.copy(nearNote = "Add your LTA key in Purrlook") }
+        }
+        // A new spot from a Near me tap: find the closest stops before fetching their buses.
+        if (key.isNotBlank() && state.nearAt > state.nearFoundFor) {
+            val spot = state.nearAt
+            val all = runCatching { busStops(context, key) }.getOrDefault(emptyList())
+            state = Store.update(context) { st ->
+                if (all.isEmpty()) st.copy(nearNote = "Couldn't load the bus stop list from LTA")
+                else st.copy(
+                    nearStops = Geo.around(all, st.nearLat, st.nearLon),
+                    nearFoundFor = spot,
+                    nearNote = null,
+                )
+            }
+        }
+        val stops = (state.places.flatMap { p -> p.stops.map { it.code } } + state.nearStops.map { it.code }).distinct()
         if (key.isBlank()) {
             if (state.places.isNotEmpty()) {
                 Store.update(context) { it.copy(transitError = "Add your LTA DataMall key in Trains and buses") }

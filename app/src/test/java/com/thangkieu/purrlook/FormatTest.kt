@@ -62,6 +62,18 @@ class FormatTest {
         assertEquals(listOf("01012"), Geo.search(stops, "01012").map { it.code })
     }
 
+    @Test fun nearMeKeepsCloseStopsAndAlwaysTheClosest() {
+        val stops = listOf(
+            Stop("28009", "Jurong East Int", "", 1.3334, 103.7422),
+            Stop("28011", "Jurong East Stn", "", 1.3341, 103.7425),
+            Stop("01012", "Hotel Grand Pacific", "", 1.2966, 103.8526),
+        )
+        // Beside Jurong East: both Jurong stops, not the one in town.
+        assertEquals(listOf("28009", "28011"), Geo.around(stops, 1.3335, 103.7423).map { it.code })
+        // Far from every stop: still the closest one.
+        assertEquals(listOf("28009"), Geo.around(stops, 1.30, 103.70).map { it.code })
+    }
+
     @Test fun shuffleIsStableForASeed() {
         val photos = (1..10).map { "p$it.jpg" }
         assertEquals(Slides.order(photos, true, 7), Slides.order(photos, true, 7))

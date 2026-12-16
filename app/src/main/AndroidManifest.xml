@@ -3,7 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Only for "Find stops near me", which you tap yourself. -->
+    <!-- Only while a Purrlook screen is open: "Find stops near me" and ↻ on a Near me widget, both
+         tapped by you. No background location. Fine lets Android offer "Precise"; approximate alone
+         can be off by a few km, too far to find the right stop. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
@@ -78,6 +81,13 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Purrlook.Lock" />
+
+        <activity
+            android:name=".widgets.NearMeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@style/Theme.Purrlook.Lock" />
 
