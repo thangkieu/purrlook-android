@@ -1,0 +1,168 @@
+package com.thangkieu.purrlook.widgets
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.thangkieu.purrlook.core.AppState
+import com.thangkieu.purrlook.core.Lunar
+import com.thangkieu.purrlook.core.LunarMark
+import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.ui.PurrlookTheme
+import kotlinx.coroutines.runBlocking
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * Opens from a tap on a date in the Lịch âm widget: a bottom sheet with that day's lunar date and
+ * its festival, if any, and the next few days to keep. ‹ and › step a day at a time.
+ */
+class LunarDayActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val today = LocalDate.now(ZoneId.systemDefault()).toEpochDay()
+        val first = intent.getLongExtra(EXTRA_DAY, today)
+        val mode = runCatching { runBlocking { Store.get(this@LunarDayActivity) } }.getOrDefault(AppState()).themeMode
+        setContent {
+            val dark = mode.isDark(isSystemInDarkTheme())
+            PurrlookTheme(dark) {
+                DaySheet(first, today, dark, onClose = { finish() })
+            }
+        }
+    }
+
+    companion object {
+        /** The same name as the widget's tap parameter, which Glance passes on as an extra. */
+        const val EXTRA_DAY = "day"
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DaySheet(first: Long, today: Long, dark: Boolean, onClose: () -> Unit) {
+    var day by remember { mutableLongStateOf(first) }
+    val red = if (dark) Color(0xFFFF6B5E) else Color(0xFFD7261E)
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        val date = LocalDate.ofEpochDay(day)
+        val lunar = PhoneLunar.lunarOf(day)
+        val mark = Lunar.markOn(PhoneLunar, day)
+        val next = remember(day) { Lunar.upcoming(PhoneLunar, day + 1, 60).take(3) }
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    Lunar.weekdayLong(date.dayOfWeek) + ", " + Lunar.dayMonthYear(date),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                if (day != today) TextButton(onClick = { day = today }) { Text("Hôm nay") }
+                IconButton(onClick = { day -= 1 }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Ngày trước") }
+                IconButton(onClick = { day += 1 }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Ngày sau") }
+            }
+            Column(Modifier.padding(end = 12.dp)) {
+                Text(
+                    lunar?.let { Lunar.dayName(it.day) + " " + Lunar.monthName(it) } ?: "Ngoài phạm vi",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = red,
+                )
+                val year = lunar?.let { "năm " + Lunar.yearName(it.year) }
+                Text(
+                    listOfNotNull(year, Lunar.countdown(day - today)).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Ngày lễ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (mark != null) {
+                        Text(
+                            mark.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = if (mark.major) red else MaterialTheme.colorScheme.onSurface,
+                        )
+                    } else {
+                        Text("Ngày này không có ngày lễ", style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+            if (next.isNotEmpty()) {
+                Text("Sắp tới", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+                ) {
+                    Column {
+                        next.forEachIndexed { i, m ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            NextRow(m, today, red) { day = m.epochDay }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One day to keep: its name, its date, and how far it is from today. A tap shows that day. */
+@Composable
+private fun NextRow(m: LunarMark, today: Long, red: Color, onClick: () -> Unit) {
+    val date = LocalDate.ofEpochDay(m.epochDay)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(m.name, style = MaterialTheme.typography.titleMedium, color = if (m.major) red else MaterialTheme.colorScheme.onSurface)
+            Text(
+                Lunar.weekdayShort(date.dayOfWeek) + ", " + Lunar.dayMonth(date) +
+                    if (m.major) " · " + Lunar.dayName(m.lunar.day) + " " + Lunar.monthName(m.lunar) else "",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(Lunar.countdown(m.epochDay - today), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

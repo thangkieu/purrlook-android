@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -125,38 +126,32 @@ fun TransitScreen() {
         }
     }) {
         KeySection(s)
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Places", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            AddButton("New place") { naming = Place(UUID.randomUUID().toString(), "") }
-            if (place != null) {
-                ChipMenu("place", onRename = { naming = place }, onDelete = { deleting = true })
-            }
+        // Laid out like the stock watchlists: place chips with + New place at the end, then the chosen place's stops.
+        ReorderChips(
+            items = s.places,
+            key = { it.id },
+            onReorder = { ids ->
+                scope.launch {
+                    Store.update(context) { st -> st.copy(places = ids.mapNotNull { id -> st.places.firstOrNull { it.id == id } } + st.places.filter { it.id !in ids }) }
+                }
+            },
+            trailing = { AddPill("New place") { naming = Place(UUID.randomUUID().toString(), "") } },
+        ) { p ->
+            Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text("${p.name} · ${p.stops.size}") })
         }
-        if (s.places.isNotEmpty()) {
-            ReorderChips(
-                items = s.places,
-                key = { it.id },
-                onReorder = { ids ->
-                    scope.launch {
-                        Store.update(context) { st -> st.copy(places = ids.mapNotNull { id -> st.places.firstOrNull { it.id == id } } + st.places.filter { it.id !in ids }) }
-                    }
-                },
-                modifier = Modifier.padding(vertical = 4.dp),
-            ) { p ->
-                Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text(p.name) })
-            }
+        if (place == null) {
+            Hint("Add a place, like Home or Office, then pick its bus stops.", Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        } else if (s.places.size > 1) {
+            Hint("Hold a place and drag it to change the order.", Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
-            if (place == null) Hint("Tap + to add a place, like Home or Office, then pick its bus stops.")
-            else Hint(
-                (if (s.places.size > 1) "Hold a place and drag it to change the order. " else "") +
-                    "Each Transport widget can show its own place, or Near me for the stops closest to you when you tap ↻. Hold the widget and choose its settings to switch.",
-            )
-        }
+        Spacer(Modifier.height(2.dp))
         if (place != null) {
-            StopsSection(s, place, onChange = ::updatePlace)
+            StopsSection(s, place, onRename = { naming = place }, onDelete = { deleting = true }, onChange = ::updatePlace)
             LinesSection(place, onChange = ::updatePlace)
             LivePreview(s, place)
+            Section("On your home screen") {
+                Hint("Each Transport widget can show its own place, or Near me for the stops closest to you when you tap ↻. Hold the widget and choose its settings to switch.")
+            }
         }
     }
 
@@ -283,17 +278,19 @@ private fun shownBuses(s: AppState, stop: Stop): String {
 }
 
 @Composable
-private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place) -> Unit) {
+private fun StopsSection(s: AppState, place: Place, onRename: () -> Unit, onDelete: () -> Unit, onChange: ((Place) -> Place) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Bus stops", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            AddButton("Add a bus stop") { adding = true }
-        }
+    // The same title row as a stock list: the place's name, + to add a stop, and ⋮ to rename or delete.
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(place.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        AddButton("Add a bus stop to ${place.name}") { adding = true }
+        ChipMenu("place", onRename = onRename, onDelete = onDelete)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ListCard {
             if (place.stops.isEmpty()) {
                 Hint("Tap + to find a stop near you or search for one.", Modifier.padding(16.dp))

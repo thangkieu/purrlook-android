@@ -161,7 +161,7 @@ fun AddPill(description: String, onClick: () -> Unit) {
 fun ChipMenu(what: String, onRename: () -> Unit, onDelete: (() -> Unit)?, onReorder: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = "$what options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

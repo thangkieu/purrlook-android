@@ -11,6 +11,13 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- A bottom sheet over the home screen: the window itself is see-through; the sheet draws its own shade. -->
+    <style name="Theme.Purrlook.Sheet" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
     <color name="purrlook_background">#F3F1EC</color>
     <color name="purrlook_accent">#0E6E66</color>
 </resources>

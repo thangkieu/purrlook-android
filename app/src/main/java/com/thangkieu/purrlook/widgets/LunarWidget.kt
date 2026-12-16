@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -24,6 +23,7 @@ import androidx.glance.LocalSize
 import androidx.glance.Visibility
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -148,9 +148,11 @@ private class Today(val src: LunarSource) {
 }
 
 private val OFFSET = intPreferencesKey("offset")
+private val WEEK = intPreferencesKey("week")
 private val SEL = longPreferencesKey("sel")
 private val STEP = ActionParameters.Key<Int>("step")
-private val DAY = ActionParameters.Key<Long>("day")
+private val BY_WEEK = ActionParameters.Key<Boolean>("byWeek")
+private val DAY = ActionParameters.Key<Long>(LunarDayActivity.EXTRA_DAY)
 
 private const val EMPTY = "Không có ngày lễ trong 30 ngày tới"
 
@@ -159,14 +161,9 @@ private const val EMPTY = "Không có ngày lễ trong 30 ngày tới"
  * and the Buddhist days marked, and the days to keep in the next 30 days. Offline, no permissions.
  */
 class LunarWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(130.dp, 160.dp), DpSize(179.dp, 204.dp),
-            DpSize(250.dp, 99.dp), DpSize(250.dp, 150.dp), DpSize(374.dp, 204.dp),
-            DpSize(130.dp, 280.dp), DpSize(179.dp, 419.dp),
-            DpSize(250.dp, 280.dp), DpSize(250.dp, 380.dp), DpSize(374.dp, 419.dp), DpSize(374.dp, 480.dp),
-        ),
-    )
+    // Drawn at the widget's real size, so nothing is dropped for room the widget actually has,
+    // and only one or two layouts are worked out per change.
+    override val sizeMode = SizeMode.Exact
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
@@ -175,7 +172,7 @@ class LunarWidget : GlanceAppWidget() {
         provideContent {
             val state by Store.data(context).collectAsState(initial = first)
             val prefs = currentState<Preferences>()
-            LunarContent(Ink(state.themeMode), prefs[OFFSET] ?: 0, prefs[SEL])
+            LunarContent(Ink(state.themeMode), prefs[OFFSET] ?: 0, prefs[WEEK] ?: 0, prefs[SEL])
         }
     }
 }
@@ -238,14 +235,22 @@ private object Midnight {
     }
 }
 
-/** ‹ and › move a month, ↺ goes back to today; each clears the picked date. */
+/** ‹ and › move a month (or a week on the wide widget), ↺ goes back to today; each clears the picked date. */
 class LunarNav : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val step = parameters[STEP] ?: 0
+        val byWeek = parameters[BY_WEEK] ?: false
         var offset = 0
         updateAppWidgetState(context, glanceId) { p ->
-            offset = if (step == 0) 0 else ((p[OFFSET] ?: 0) + step).coerceIn(-24, 24)
-            p[OFFSET] = offset
+            if (step == 0) {
+                p[OFFSET] = 0
+                p[WEEK] = 0
+            } else if (byWeek) {
+                p[WEEK] = ((p[WEEK] ?: 0) + step).coerceIn(-104, 104)
+            } else {
+                offset = ((p[OFFSET] ?: 0) + step).coerceIn(-24, 24)
+                p[OFFSET] = offset
+            }
             p.remove(SEL)
             Unit
         }
@@ -277,7 +282,7 @@ class LunarPick : ActionCallback {
 // ---- Drawing ----
 
 @Composable
-private fun LunarContent(k: Ink, offset: Int, sel: Long?) {
+private fun LunarContent(k: Ink, offset: Int, week: Int, sel: Long?) {
     val size = LocalSize.current
     val w = size.width.value
     val h = size.height.value
@@ -290,7 +295,7 @@ private fun LunarContent(k: Ink, offset: Int, sel: Long?) {
         val ih = h - 2 * pad
         when {
             w < 250 && h < 280 -> Small(t, k, iw, ih)
-            h < 280 -> Wide(t, k, iw, ih)
+            h < 280 -> Wide(t, k, iw, ih, week)
             w < 250 -> Tall(t, k, iw, ih)
             else -> Large(t, k, iw, ih, h, offset, sel)
         }
@@ -380,32 +385,50 @@ private fun Small(t: Today, k: Ink, iw: Float, ih: Float) {
 }
 
 @Composable
-private fun Wide(t: Today, k: Ink, iw: Float, ih: Float) {
-    val week = Lunar.week(t.date)
+private fun Wide(t: Today, k: Ink, iw: Float, ih: Float, weekOffset: Int) {
+    val start = t.date.plusWeeks(weekOffset.toLong())
     val cellW = iw / 7
     if (ih + 40 >= 150) {
-        // Drop the foot, then the label, then the weekday heads, until the dates have room.
+        // The upcoming day stays longest: drop the date label, then the foot, then the weekday heads,
+        // until the dates have room. Two weeks when there's room for both.
         val foot = Lunar.soon(Lunar.headline(t.marks), t.n)
         var showFoot = foot != null
         var showLabel = true
         var showHeads = true
-        fun cells() = ih - 38f - (if (showLabel) 20f else 0f) - 8f - (if (showHeads) 18f else 0f) - (if (showFoot) 22f else 0f)
+        fun cells() = ih - 38f - (if (showLabel) 20f else 0f) - 8f - (if (showHeads) 20f else 0f) - (if (showFoot) 22f else 0f)
+        if (cells() < 32f) showLabel = false
         if (cells() < 32f) showFoot = false
-        if (cells() < 30f) showLabel = false
         if (cells() < 28f) showHeads = false
-        val cellH = cells().coerceIn(20f, 48f)
+        val weeks = if (cells() >= 2 * 36f) 2 else 1
+        val cellH = (cells() / weeks).coerceIn(20f, 48f)
+        val buttons = 3 * 30f + 2 * 6f + 8f
         Column(GlanceModifier.fillMaxSize()) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                val hero = heroOf(t.lunar)
-                T(hero, 28, k.accent, FontWeight.Bold)
-                Spacer(GlanceModifier.width(8.dp))
-                T(monthLine(t.lunar, iw - hero.length * 28 * 0.58f - 8), 15, k.ink, FontWeight.Medium, modifier = GlanceModifier.padding(bottom = 4.dp))
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.Bottom) {
+                    val hero = heroOf(t.lunar)
+                    T(hero, 28, k.accent, FontWeight.Bold)
+                    Spacer(GlanceModifier.width(8.dp))
+                    T(monthLine(t.lunar, iw - buttons - hero.length * 28 * 0.58f - 8), 15, k.ink, FontWeight.Medium, modifier = GlanceModifier.padding(bottom = 4.dp))
+                }
+                NavButtons(k, reset = weekOffset != 0, byWeek = true)
             }
-            if (showLabel) T(Lunar.firstFitting(labels(t.date, false).take(2), iw, 15f), 15, k.soft)
+            if (showLabel) {
+                val label = if (weekOffset == 0) {
+                    Lunar.firstFitting(labels(t.date, false).take(2), iw, 15f)
+                } else {
+                    val monday = Lunar.week(start).first()
+                    "Tuần " + Lunar.dayMonth(monday) + " – " + Lunar.dayMonth(monday.plusDays(7L * weeks - 1))
+                }
+                T(label, 15, k.soft)
+            }
             Spacer(GlanceModifier.height(8.dp))
             if (showHeads) Heads(k)
-            Row(GlanceModifier.fillMaxWidth()) {
-                week.forEach { d -> DayCell(d, t, k, cellW, cellH, picked = false, tap = false, modifier = GlanceModifier.defaultWeight().height(cellH.dp)) }
+            repeat(weeks) { w ->
+                Row(GlanceModifier.fillMaxWidth()) {
+                    Lunar.week(start.plusWeeks(w.toLong())).forEach { d ->
+                        DayCell(d, t, k, cellW, cellH, picked = false, tap = cellH >= 24f, modifier = GlanceModifier.defaultWeight().height(cellH.dp))
+                    }
+                }
             }
             if (showFoot) {
                 Spacer(GlanceModifier.defaultWeight())
@@ -414,6 +437,7 @@ private fun Wide(t: Today, k: Ink, iw: Float, ih: Float) {
         }
     } else {
         // Flat: one red line, then the dates.
+        val week = Lunar.week(t.date)
         val lunarText = t.lunar?.let { Lunar.dayName(it.day) + " " + Lunar.monthName(it) } ?: "Âm lịch"
         val line = Lunar.firstFitting(labels(t.date, false).map { "$lunarText · $it" } + lunarText, iw, 15f)
         val heads = ih - 20f - 18f >= 28f
@@ -423,7 +447,7 @@ private fun Wide(t: Today, k: Ink, iw: Float, ih: Float) {
             Spacer(GlanceModifier.defaultWeight())
             if (heads) Heads(k)
             Row(GlanceModifier.fillMaxWidth()) {
-                week.forEach { d -> DayCell(d, t, k, cellW, cellH, picked = false, tap = false, modifier = GlanceModifier.defaultWeight().height(cellH.dp)) }
+                week.forEach { d -> DayCell(d, t, k, cellW, cellH, picked = false, tap = cellH >= 24f, modifier = GlanceModifier.defaultWeight().height(cellH.dp)) }
             }
         }
     }
@@ -515,22 +539,22 @@ private fun Large(t: Today, k: Ink, iw: Float, ih: Float, h: Float, offset: Int,
 }
 
 @Composable
-private fun NavButtons(k: Ink, reset: Boolean) {
+private fun NavButtons(k: Ink, reset: Boolean, byWeek: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        NavButton(R.drawable.ic_today, "Về hôm nay", 0, k, visible = reset)
+        NavButton(R.drawable.ic_today, "Về hôm nay", 0, k, byWeek, visible = reset)
         Spacer(GlanceModifier.width(6.dp))
-        NavButton(R.drawable.ic_chevron_left, "Tháng trước", -1, k)
+        NavButton(R.drawable.ic_chevron_left, if (byWeek) "Tuần trước" else "Tháng trước", -1, k, byWeek)
         Spacer(GlanceModifier.width(6.dp))
-        NavButton(R.drawable.ic_chevron_right, "Tháng sau", 1, k)
+        NavButton(R.drawable.ic_chevron_right, if (byWeek) "Tuần sau" else "Tháng sau", 1, k, byWeek)
     }
 }
 
 /** Same 30dp circle and 18dp icon as the other Purrlook widgets' buttons. */
 @Composable
-private fun NavButton(icon: Int, label: String, step: Int, k: Ink, visible: Boolean = true) {
+private fun NavButton(icon: Int, label: String, step: Int, k: Ink, byWeek: Boolean, visible: Boolean = true) {
     val base = GlanceModifier.size(30.dp).cornerRadius(15.dp).background(k.box)
     val modifier = if (visible) {
-        base.clickable(actionRunCallback<LunarNav>(actionParametersOf(STEP to step)))
+        base.clickable(actionRunCallback<LunarNav>(actionParametersOf(STEP to step, BY_WEEK to byWeek)))
     } else {
         base.visibility(Visibility.Invisible)
     }
@@ -582,7 +606,8 @@ private fun DayCell(date: LocalDate?, t: Today, k: Ink, cellW: Float, cellH: Flo
         if (today) append(", hôm nay") else if (picked) append(", đang xem")
     }
     var m = modifier.semantics { contentDescription = desc }
-    if (tap) m = m.clickable(actionRunCallback<LunarPick>(actionParametersOf(DAY to n)))
+    // A tap opens a sheet with that day's lunar date and festivals.
+    if (tap) m = m.clickable(actionStartActivity<LunarDayActivity>(actionParametersOf(DAY to n)))
     val boxW = minOf(cellW - 4f, 40f).coerceAtLeast(20f)
     val boxH = minOf(cellH - 4f, 42f).coerceAtLeast(18f)
     val color = when {
