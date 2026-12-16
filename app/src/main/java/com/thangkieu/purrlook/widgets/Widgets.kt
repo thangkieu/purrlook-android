@@ -1,0 +1,29 @@
+package com.thangkieu.purrlook.widgets
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import androidx.glance.GlanceId
+import androidx.glance.action.ActionParameters
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.updateAll
+import com.thangkieu.purrlook.work.Refresh
+
+object Widgets {
+    /** Redraws every Purrlook widget on the home screen with the newest saved data. */
+    suspend fun redraw(context: Context) {
+        runCatching { StocksWidget().updateAll(context) }
+        runCatching { TransitWidget().updateAll(context) }
+        runCatching { PhotoWidgetProvider.updateAll(context) }
+    }
+
+    fun photoIds(context: Context): IntArray =
+        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, PhotoWidgetProvider::class.java))
+}
+
+/** The refresh button on a widget: fetch now instead of waiting for the next 15-minute update. */
+class RefreshCallback : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        Refresh.now(context)
+    }
+}

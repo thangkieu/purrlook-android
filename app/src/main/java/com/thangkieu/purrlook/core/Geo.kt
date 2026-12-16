@@ -1,0 +1,37 @@
+package com.thangkieu.purrlook.core
+
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+object Geo {
+    /** Distance in metres between two points on Earth. */
+    fun metres(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val r = 6_371_000.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = sin(dLat / 2).pow(2) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2)
+        return 2 * r * asin(sqrt(a))
+    }
+
+    fun nearest(stops: List<Stop>, lat: Double, lon: Double, count: Int = 8): List<Pair<Stop, Int>> =
+        stops.asSequence()
+            .filter { it.lat != 0.0 || it.lon != 0.0 }
+            .map { it to metres(lat, lon, it.lat, it.lon).toInt() }
+            .sortedBy { it.second }
+            .take(count)
+            .toList()
+
+    /** Stops whose code, name or road matches what you typed. */
+    fun search(stops: List<Stop>, query: String, count: Int = 12): List<Stop> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return emptyList()
+        return stops.filter { it.code == q }.ifEmpty {
+            stops.filter {
+                it.code.startsWith(q) || it.name.lowercase().contains(q) || it.road.lowercase().contains(q)
+            }
+        }.take(count)
+    }
+}

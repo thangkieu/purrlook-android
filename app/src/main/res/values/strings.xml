@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Purrlook</string>
+    <string name="widget_stocks_label">Stocks</string>
+    <string name="widget_stocks_description">Your tickers with delayed prices. Stretch it to see the whole watchlist.</string>
+    <string name="widget_transit_label">Trains and buses</string>
+    <string name="widget_transit_description">Next buses at your stops, live, and MRT line alerts.</string>
+    <string name="widget_photo_label">Photos</string>
+    <string name="widget_photo_description">A slideshow of photos you pick in Purrlook.</string>
+    <string name="photo_empty">Add photos in Purrlook</string>
+    <string name="photo_previous">Previous photo</string>
+    <string name="photo_next">Next photo</string>
+    <string name="photo_description">Your photo</string>
+</resources>

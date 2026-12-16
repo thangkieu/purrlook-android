@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_photo_bg"
+    android:clipToOutline="true">
+
+    <AdapterViewFlipper
+        android:id="@+id/flipper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="false"
+        android:inAnimation="@animator/photo_in"
+        android:outAnimation="@animator/photo_out"
+        android:loopViews="true" />
+
+    <TextView
+        android:id="@+id/empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:padding="16dp"
+        android:text="@string/photo_empty"
+        android:textColor="#5F6B73"
+        android:textSize="13sp" />
+
+    <ImageView
+        android:id="@+id/previous"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/arrow_bg"
+        android:contentDescription="@string/photo_previous"
+        android:padding="6dp"
+        android:src="@drawable/ic_chevron_left" />
+
+    <ImageView
+        android:id="@+id/next"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/arrow_bg"
+        android:contentDescription="@string/photo_next"
+        android:padding="6dp"
+        android:src="@drawable/ic_chevron_right" />
+</FrameLayout>

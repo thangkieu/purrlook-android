@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Purrlook" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/purrlook_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="purrlook_background">#F6F8F7</color>
+    <color name="purrlook_accent">#0E6E66</color>
+</resources>
