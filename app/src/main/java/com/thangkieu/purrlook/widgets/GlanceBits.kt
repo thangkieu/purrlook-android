@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.actionRunCallback
@@ -13,10 +12,12 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.size
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
+import androidx.glance.ColorFilter
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import com.thangkieu.purrlook.MainActivity
+import com.thangkieu.purrlook.R
 
 internal fun openApp(context: Context, tab: Int) =
     Intent(context, MainActivity::class.java)
@@ -25,10 +26,17 @@ internal fun openApp(context: Context, tab: Int) =
 
 @Composable
 internal fun RefreshButton() {
+    val context = LocalContext.current
     Box(
-        modifier = GlanceModifier.size(28.dp).cornerRadius(14.dp).background(Look.chip).clickable(actionRunCallback<RefreshCallback>()),
+        modifier = GlanceModifier.size(30.dp).cornerRadius(15.dp).background(Look.chip).clickable(actionRunCallback<RefreshCallback>()),
         contentAlignment = Alignment.Center,
     ) {
-        Text("↻", style = TextStyle(color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+        // Same 30dp circle and 18dp icon as the stock widget's buttons.
+        Image(
+            provider = ImageProvider(R.drawable.ic_refresh),
+            contentDescription = context.getString(R.string.refresh),
+            colorFilter = ColorFilter.tint(Look.accent),
+            modifier = GlanceModifier.size(18.dp),
+        )
     }
 }

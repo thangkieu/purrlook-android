@@ -168,7 +168,9 @@ private class StockCard(private val context: Context, private val state: AppStat
         tint.chip(views, R.id.refresh)
         tint.chip(views, R.id.previous)
         tint.chip(views, R.id.next)
-        views.setViewVisibility(R.id.nav, if (lists.size > 1) View.VISIBLE else View.GONE)
+        val arrows = if (lists.size > 1) View.VISIBLE else View.GONE
+        views.setViewVisibility(R.id.nav, arrows)
+        views.setViewVisibility(R.id.header_gap, arrows)
 
         val open = StocksWidgetReceiver.openIntent(context, widgetId, list?.id)
         if (list == null) {
