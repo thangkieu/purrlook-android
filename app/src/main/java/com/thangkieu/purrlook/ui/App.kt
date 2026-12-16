@@ -38,7 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.content.Intent
 import com.thangkieu.purrlook.lock.LockActivity
-import com.thangkieu.purrlook.lock.LockService
+import com.thangkieu.purrlook.lock.LockAdmin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -138,16 +138,16 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
 @Composable
 private fun LockStatus() {
     val context = LocalContext.current
-    var on by remember { mutableStateOf(LockService.isRunning) }
+    var on by remember { mutableStateOf(LockAdmin.isOn(context)) }
     // Read again each time you come back from Settings.
     LifecycleResumeEffect(Unit) {
-        on = LockService.isRunning
+        on = LockAdmin.isOn(context)
         onPauseOrDispose { }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Hint(
-            if (on) "Ready. Tap the Lock screen widget to lock your phone; fingerprint and face unlock still work."
-            else "Needs a one-time setup under Accessibility before the Lock screen widget can lock your phone.",
+            if (on) "Ready. Tap the Lock screen widget to lock your phone."
+            else "Switch it on once before the Lock screen widget can lock your phone.",
             Modifier.weight(1f),
         )
         Button(onClick = { context.startActivity(LockActivity.guide(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {

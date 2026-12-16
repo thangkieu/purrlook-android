@@ -93,19 +93,20 @@
                 android:resource="@xml/widget_lock_info" />
         </receiver>
 
-        <!-- Only for the Lock widget. You switch it on yourself under Accessibility. -->
-        <service
-            android:name=".lock.LockService"
+        <!-- Only for the Lock widget. You switch it on yourself; it can only lock the screen. -->
+        <receiver
+            android:name=".lock.LockAdmin"
             android:exported="true"
-            android:label="@string/lock_service_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
+            android:label="@string/lock_admin_label"
+            android:description="@string/lock_admin_description"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/lock_service" />
-        </service>
+                android:name="android.app.device_admin"
+                android:resource="@xml/lock_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".widgets.StocksWidgetService"

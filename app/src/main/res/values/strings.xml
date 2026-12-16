@@ -15,9 +15,8 @@
     <string name="photo_next">Next photo</string>
     <string name="photo_description">Your photo</string>
     <string name="widget_lock_label">Lock screen</string>
-    <string name="widget_lock_description">Tap to lock your screen, like the power button. Set it up once in Purrlook.</string>
+    <string name="widget_lock_description">Tap to lock your screen. Set it up once in Purrlook.</string>
     <string name="lock_now">Lock screen</string>
-    <string name="lock_service_label">Purrlook lock</string>
-    <string name="lock_service_summary">Lets the Lock widget lock your screen</string>
-    <string name="lock_service_description">Purrlook lock only presses lock when you tap Purrlook\'s Lock widget, the same as the power button, so fingerprint and face unlock keep working. It listens to no events and reads nothing on your screen.</string>
+    <string name="lock_admin_label">Purrlook lock</string>
+    <string name="lock_admin_description">Lets the Lock widget lock your screen. It can do nothing else.</string>
 </resources>

@@ -3,7 +3,6 @@ package com.thangkieu.purrlook.lock
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -43,17 +42,16 @@ import com.thangkieu.purrlook.ui.Section
 import kotlinx.coroutines.runBlocking
 
 /**
- * What the Lock widget opens. If the lock service is running it locks straight away and closes, with
+ * What the Lock widget opens. If the lock is switched on it locks straight away and closes, with
  * no screen of its own. Otherwise it shows the steps to switch the lock on.
  */
 class LockActivity : ComponentActivity() {
     private var on by mutableStateOf(false)
-    private var stopped by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val guide = intent?.getBooleanExtra(EXTRA_GUIDE, false) == true
-        if (!guide && LockService.lock()) {
+        if (!guide && LockAdmin.lock(this)) {
             finish()
             return
         }
@@ -61,7 +59,7 @@ class LockActivity : ComponentActivity() {
         setContent {
             PurrlookTheme(mode.isDark(isSystemInDarkTheme())) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Guide(on = on, stopped = stopped, onClose = { finish() })
+                    Guide(on = on, onClose = { finish() })
                 }
             }
         }
@@ -69,42 +67,43 @@ class LockActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        on = LockService.isSwitchedOn(this)
-        stopped = on && !LockService.isRunning
+        on = LockAdmin.isOn(this)
     }
 
     @Composable
-    private fun Guide(on: Boolean, stopped: Boolean, onClose: () -> Unit) {
+    private fun Guide(on: Boolean, onClose: () -> Unit) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text("Lock screen widget", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
             Section {
-                val status = when {
-                    stopped -> "Switched on, but Android has stopped it. Switch it off and on again in step 2, then check step 3."
-                    on -> "Ready. Tap the Lock widget to lock your screen. Fingerprint and face unlock still work."
-                    else -> "Off. Follow the steps below once, then the widget locks your screen with one tap."
+                Overline(if (on) "On" else "Off")
+                Text(
+                    if (on) "Ready. Tap the Lock widget to lock your screen."
+                    else "Off. Switch it on once below, then the widget locks your screen with one tap.",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Hint("After a widget lock, Android asks for your PIN, pattern or password the next time you unlock, not your fingerprint or face. The power button works as usual.")
+            }
+            if (!on) {
+                Step(1, "Switch on Purrlook lock", "Android shows what Purrlook asks for: only to lock the screen. Tap Activate.", "Switch on") {
+                    startActivity(LockAdmin.switchOnIntent(this@LockActivity, "Lets the Lock widget lock your screen. Purrlook can do nothing else with this."))
                 }
-                Overline(if (on && !stopped) "On" else if (stopped) "Stopped" else "Off")
-                Text(status, style = MaterialTheme.typography.bodyLarge)
-            }
-            Step(1, "Allow restricted settings", buildString {
-                append("Android 13 and later blocks accessibility for apps installed from an APK until you allow it. ")
-                append("Try step 2 first. If Android says it's a restricted setting, come back here, open App info, tap the ⋮ menu at the top right and choose Allow restricted settings, then do step 2 again.")
-            }, "Open App info", visible = Build.VERSION.SDK_INT >= 33) { openAppInfo(this@LockActivity) }
-            Step(2, "Switch on Purrlook lock", "In Accessibility, open Installed apps (or Downloaded apps), tap Purrlook lock and switch it on. Android warns that it can see your screen; Purrlook's lock listens to nothing and only presses lock when you tap the widget.", "Open Accessibility") {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
-            Step(3, "Keep it from being stopped", "Some phones' battery savers stop accessibility services, mainly Xiaomi, Oppo and sometimes Samsung. In App info, open Battery and choose Unrestricted.", "Open App info") {
-                openAppInfo(this@LockActivity)
+                Step(2, "Only if Android blocks step 1", "If Android says it's a restricted setting, open App info, tap the ⋮ menu at the top right, choose Allow restricted settings, then do step 1 again.", "Open App info") {
+                    openAppInfo(this@LockActivity)
+                }
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (on && !stopped) {
-                    Button(onClick = { if (LockService.lock()) finish() }) { Text("Lock now to try it") }
+                if (on) {
+                    Button(onClick = { if (LockAdmin.lock(this@LockActivity)) finish() }) { Text("Lock now to try it") }
+                    TextButton(onClick = { LockAdmin.switchOff(this@LockActivity); this@LockActivity.on = false }) { Text("Switch off") }
                 }
                 TextButton(onClick = onClose) { Text("Close") }
+            }
+            if (on) {
+                Hint("Switch the lock off here before you uninstall Purrlook; Android won't uninstall it while the lock is on.", Modifier.padding(horizontal = 20.dp))
             }
         }
     }
