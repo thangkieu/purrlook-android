@@ -7,14 +7,21 @@ import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.updateAll
+import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.work.Refresh
 
 object Widgets {
     /** Redraws every Purrlook widget on the home screen with the newest saved data. */
     suspend fun redraw(context: Context) {
-        runCatching { StocksWidget().updateAll(context) }
+        runCatching { StocksWidgetReceiver.refreshCards(context) }
         runCatching { TransitWidget().updateAll(context) }
         runCatching { PhotoWidgetProvider.updateAll(context) }
+    }
+
+    /** After a theme change: recolour every widget. */
+    suspend fun restyle(context: Context) {
+        runCatching { StocksWidgetReceiver.restyle(context, Store.get(context)) }
+        runCatching { TransitWidget().updateAll(context) }
     }
 
     fun photoIds(context: Context): IntArray =

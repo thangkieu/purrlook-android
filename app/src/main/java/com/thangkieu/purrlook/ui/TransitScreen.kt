@@ -28,7 +28,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,9 +113,9 @@ fun TransitScreen() {
         Section("Places") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 s.places.forEach { p ->
-                    FilterChip(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text(p.name) })
+                    Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text(p.name) })
                 }
-                FilterChip(selected = false, onClick = { naming = Place(UUID.randomUUID().toString(), "") }, label = { Text("+ New place") })
+                Pill(selected = false, onClick = { naming = Place(UUID.randomUUID().toString(), "") }, label = { Text("+ New place") })
             }
             if (place == null) Hint("Add a place, like Home or Office, then pick its bus stops.")
             if (place != null) {
@@ -268,7 +268,7 @@ private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     services.forEach { no ->
                         val hidden = no in stop.hidden
-                        FilterChip(
+                        Pill(
                             selected = !hidden,
                             onClick = {
                                 onChange { p ->
@@ -347,7 +347,7 @@ private fun LinesSection(place: Place, onChange: ((Place) -> Place) -> Unit) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Lta.LINES.forEach { (code, name) ->
                 val on = code in place.lines
-                FilterChip(
+                Pill(
                     selected = on,
                     onClick = { onChange { p -> p.copy(lines = if (on) p.lines - code else p.lines + code) } },
                     label = { Text(name) },

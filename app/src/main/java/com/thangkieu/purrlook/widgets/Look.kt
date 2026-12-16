@@ -1,16 +1,97 @@
 package com.thangkieu.purrlook.widgets
 
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
+import android.widget.RemoteViews
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.glance.color.ColorProvider
+import androidx.compose.ui.graphics.toArgb
+import androidx.glance.unit.ColorProvider
+import com.thangkieu.purrlook.R
+import com.thangkieu.purrlook.core.ThemeMode
+import androidx.glance.color.ColorProvider as DayNight
 
-/** Widget colours for light and dark home screens. Up is blue and down is orange, each with its own arrow. */
-object Look {
-    val background = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF1B1F22))
-    val text = ColorProvider(day = Color(0xFF14181C), night = Color(0xFFF1F3F4))
-    val muted = ColorProvider(day = Color(0xFF5F6B73), night = Color(0xFFA9B4BA))
-    val up = ColorProvider(day = Color(0xFF1D5FD1), night = Color(0xFF8AB4FF))
-    val down = ColorProvider(day = Color(0xFFB44A00), night = Color(0xFFFFA266))
-    val accent = ColorProvider(day = Color(0xFF0E6E66), night = Color(0xFF6FD3C7))
-    val chip = ColorProvider(day = Color(0xFFEEF3F2), night = Color(0xFF2A3133))
+/** One widget colour, light and dark, plus the resource the launcher switches by itself when the theme is System. */
+enum class Role(val light: Color, val dark: Color, val res: Int) {
+    Card(Color(0xFFFFFFFF), Color(0xFF152224), R.color.w_card),
+    Text(Color(0xFF10222B), Color(0xFFE6ECEE), R.color.w_text),
+    Muted(Color(0xFF50636C), Color(0xFFB4C2C8), R.color.w_muted),
+    Up(Color(0xFF1D5FD1), Color(0xFF8AB4FF), R.color.w_up),
+    Down(Color(0xFFB44A00), Color(0xFFFFA266), R.color.w_down),
+    Accent(Color(0xFF0E6E66), Color(0xFF87C3BC), R.color.w_accent),
+    Chip(Color(0xFFE4F0EE), Color(0xFF233436), R.color.w_chip);
+
+    fun pick(dark: Boolean) = if (dark) this.dark else light
+}
+
+/** Glance colours for one theme choice. System follows the phone; Light and Dark stay put. */
+class Palette(mode: ThemeMode) {
+    private fun of(r: Role): ColorProvider = when (mode) {
+        ThemeMode.System -> DayNight(day = r.light, night = r.dark)
+        ThemeMode.Light -> ColorProvider(r.light)
+        ThemeMode.Dark -> ColorProvider(r.dark)
+    }
+    val background = of(Role.Card)
+    val text = of(Role.Text)
+    val muted = of(Role.Muted)
+    val up = of(Role.Up)
+    val down = of(Role.Down)
+    val accent = of(Role.Accent)
+    val chip = of(Role.Chip)
     val alert = down
+}
+
+val LocalPalette = staticCompositionLocalOf { Palette(ThemeMode.System) }
+
+/** Widget colours for the theme you picked in Purrlook. Up is blue and down is orange, each with its own arrow. */
+object Look {
+    val background: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.background
+    val text: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.text
+    val muted: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.muted
+    val up: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.up
+    val down: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.down
+    val accent: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.accent
+    val chip: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.chip
+    val alert: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.alert
+}
+
+/**
+ * Colours for the classic (RemoteViews) widgets. On System the layouts keep their own colour resources,
+ * which the launcher swaps between light and dark by itself. Light and Dark set the colours outright.
+ */
+class Tint(private val context: Context, private val mode: ThemeMode) {
+    val dark: Boolean
+        get() = mode.isDark(
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES,
+        )
+
+    private val follows get() = mode == ThemeMode.System && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    fun text(views: RemoteViews, id: Int, role: Role) {
+        if (follows) views.setColorStateList(id, "setTextColor", role.res)
+        else views.setTextColor(id, role.pick(dark).toArgb())
+    }
+
+    fun card(views: RemoteViews, id: Int) {
+        val bg = when (mode) {
+            ThemeMode.System -> R.drawable.w_card
+            ThemeMode.Light -> R.drawable.w_card_light
+            ThemeMode.Dark -> R.drawable.w_card_dark
+        }
+        views.setInt(id, "setBackgroundResource", bg)
+    }
+
+    fun chip(views: RemoteViews, id: Int) {
+        val bg = when (mode) {
+            ThemeMode.System -> R.drawable.w_chip_bg
+            ThemeMode.Light -> R.drawable.w_chip_light
+            ThemeMode.Dark -> R.drawable.w_chip_dark
+        }
+        views.setInt(id, "setBackgroundResource", bg)
+        // On System the icon's own colour resource switches with the phone; otherwise tint it outright.
+        if (mode != ThemeMode.System) views.setInt(id, "setColorFilter", Role.Accent.pick(dark).toArgb())
+    }
 }

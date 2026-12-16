@@ -46,8 +46,10 @@ class WidgetConfigActivity : ComponentActivity() {
         }
         val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className.orEmpty()
         val isPhoto = provider.endsWith("PhotoWidgetProvider")
+        val mode = runCatching { kotlinx.coroutines.runBlocking { Store.get(this@WidgetConfigActivity).themeMode } }
+            .getOrDefault(com.thangkieu.purrlook.core.ThemeMode.System)
         setContent {
-            PurrlookTheme {
+            PurrlookTheme(mode.isDark(androidx.compose.foundation.isSystemInDarkTheme())) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Chooser(isPhoto) { id -> choose(isPhoto, id) }
                 }

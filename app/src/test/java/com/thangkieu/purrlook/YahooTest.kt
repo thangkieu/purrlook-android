@@ -51,9 +51,16 @@ class YahooTest {
         assertEquals("Vanguard S&P 500 ETF", hits[1].name)
     }
 
+    @Test fun readsTheDaysPricesForTheChart() {
+        val body = """{"chart":{"result":[{"meta":{"symbol":"VOO","regularMarketPrice":3,"previousClose":2},
+            "timestamp":[1,2,3,4],"indicators":{"quote":[{"close":[1.5,null,2.5,3]}]}}]}}"""
+        assertEquals(listOf(1.5, 2.5, 3.0), Yahoo.parseChart(body)!!.points)
+        assertEquals(listOf(112.48), Yahoo.parseChart(chart)!!.points)
+    }
+
     @Test fun encodesSymbolsInUrls() {
         assertEquals(
-            "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1d&interval=1d",
+            "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1d&interval=5m",
             Yahoo.chartUrl("^GSPC"),
         )
     }

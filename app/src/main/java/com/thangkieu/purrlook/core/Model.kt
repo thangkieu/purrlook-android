@@ -5,11 +5,14 @@ import kotlinx.serialization.Serializable
 /** Everything Purrlook keeps: your choices plus the last prices and arrivals it fetched. */
 @Serializable
 data class AppState(
+    /** Your lists of tickers. The stock widget shows one list per card; swipe to change. */
+    val watchlists: List<Watchlist> = emptyList(),
+    /** Build 1 kept one list here. Moved into [watchlists] when the app first reads it. */
     val watchlist: List<String> = listOf("VUAA.L"),
     /** Names seen when a ticker was added, used until a price brings the feed's own name. */
     val names: Map<String, String> = emptyMap(),
-    /** The ticker the small stock widget shows. Null means the first one in the watchlist. */
-    val smallTicker: String? = null,
+    /** Light, Dark, or follow the phone (System). Applies to the app and the widgets. */
+    val themeMode: ThemeMode = ThemeMode.System,
     val quotes: Map<String, Quote> = emptyMap(),
     val quotesUpdatedAt: Long = 0,
     val stocksError: String? = null,
@@ -32,7 +35,19 @@ data class AppState(
     val widgetAlbum: Map<Int, String> = emptyMap(),
     val widgetPlace: Map<Int, String> = emptyMap(),
 ) {
-    fun smallSymbol(): String? = smallTicker?.takeIf { it in watchlist } ?: watchlist.firstOrNull()
+    /** Every ticker in any list, each once. */
+    val symbols: List<String> get() = watchlists.flatMap { it.symbols }.distinct()
+
+    /** Moves build 1's single list into [watchlists], and makes sure there is always at least one list. */
+    fun migrated(): AppState = when {
+        watchlists.isNotEmpty() -> if (watchlist.isEmpty()) this else copy(watchlist = emptyList())
+        else -> copy(watchlists = listOf(Watchlist(id = "main", name = "Watchlist", symbols = watchlist)), watchlist = emptyList())
+    }
+
+    fun list(id: String?): Watchlist? = watchlists.firstOrNull { it.id == id }
+
+    fun updateList(id: String, change: (Watchlist) -> Watchlist): AppState =
+        copy(watchlists = watchlists.map { if (it.id == id) change(it) else it })
 
     fun placeFor(widgetId: Int): Place? =
         widgetPlace[widgetId]?.let { id -> places.firstOrNull { it.id == id } } ?: places.firstOrNull()
@@ -53,6 +68,8 @@ data class Quote(
     /** When the exchange last traded, in seconds since 1970. */
     val marketTime: Long = 0,
     val exchange: String = "",
+    /** Today's prices, oldest first, about every 5 minutes, for the chart. */
+    val points: List<Double> = emptyList(),
 ) {
     val change: Double? get() = previousClose?.takeIf { it > 0 }?.let { price - it }
     val changePercent: Double? get() = previousClose?.takeIf { it > 0 }?.let { (price - it) / it * 100 }
@@ -100,3 +117,19 @@ data class LineStatus(
 
 @Serializable
 data class Album(val id: String, val name: String, val photos: List<String> = emptyList())
+
+@Serializable
+data class Watchlist(val id: String, val name: String, val symbols: List<String> = emptyList())
+
+@Serializable
+enum class ThemeMode(val label: String) {
+    System("System"),
+    Light("Light"),
+    Dark("Dark");
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        System -> systemDark
+        Light -> false
+        Dark -> true
+    }
+}

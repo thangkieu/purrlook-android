@@ -17,7 +17,7 @@ object Yahoo {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     fun chartUrl(symbol: String) =
-        "https://query1.finance.yahoo.com/v8/finance/chart/${enc(symbol)}?range=1d&interval=1d"
+        "https://query1.finance.yahoo.com/v8/finance/chart/${enc(symbol)}?range=1d&interval=5m"
 
     fun searchUrl(query: String) =
         "https://query2.finance.yahoo.com/v1/finance/search?q=${enc(query)}&quotesCount=8&newsCount=0"
@@ -37,7 +37,15 @@ object Yahoo {
             currency = meta.str("currency") ?: "",
             marketTime = (meta["regularMarketTime"] as? JsonPrimitive)?.longOrNull ?: 0,
             exchange = meta.str("fullExchangeName") ?: meta.str("exchangeName") ?: "",
+            points = closes(result),
         )
+    }
+
+    /** The day's closing prices from the chart's 5-minute bars, gaps skipped, thinned to at most [max] points. */
+    fun closes(result: JsonObject, max: Int = 120): List<Double> {
+        val quote = result.obj("indicators")?.arr("quote")?.firstOrNull() as? JsonObject ?: return emptyList()
+        val raw = quote.arr("close")?.mapNotNull { (it as? JsonPrimitive)?.doubleOrNull } ?: return emptyList()
+        return Chart.thin(raw, max)
     }
 
     fun parseSearch(body: String): List<SearchHit> {

@@ -70,17 +70,13 @@ class FormatTest {
 
     @Test fun widgetsFallBackToTheFirstPlaceAndAlbum() {
         val state = AppState(
-            watchlist = listOf("VUAA.L", "VOO"),
-            smallTicker = "GONE",
             places = listOf(Place("home", "Home"), Place("work", "Office")),
             albums = listOf(Album("fav", "Favourites"), Album("fam", "Family")),
             widgetPlace = mapOf(5 to "work"),
             widgetAlbum = mapOf(6 to "missing"),
         )
-        assertEquals("VUAA.L", state.smallSymbol())
         assertEquals("Office", state.placeFor(5)?.name)
         assertEquals("Home", state.placeFor(9)?.name)
         assertEquals("Favourites", state.albumFor(6)?.name)
-        assertNull(AppState(watchlist = emptyList()).smallSymbol())
     }
 }

@@ -16,10 +16,10 @@ import java.io.OutputStream
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 private object AppStateSerializer : Serializer<AppState> {
-    override val defaultValue = AppState()
+    override val defaultValue = AppState().migrated()
 
     override suspend fun readFrom(input: InputStream): AppState = try {
-        json.decodeFromString(AppState.serializer(), input.readBytes().decodeToString())
+        json.decodeFromString(AppState.serializer(), input.readBytes().decodeToString()).migrated()
     } catch (e: SerializationException) {
         throw CorruptionException("Couldn't read Purrlook's saved settings", e)
     } catch (e: IllegalArgumentException) {
@@ -40,5 +40,5 @@ object Store {
     suspend fun get(context: Context): AppState = data(context).first()
 
     suspend fun update(context: Context, change: (AppState) -> AppState): AppState =
-        context.applicationContext.appStore.updateData(change)
+        context.applicationContext.appStore.updateData { change(it).migrated() }
 }

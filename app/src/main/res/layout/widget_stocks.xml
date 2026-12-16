@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The stock widget: a stack of cards, one per watchlist. Swipe the stack up or down to change list. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <StackView
+        android:id="@+id/stack"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:loopViews="true" />
+
+    <TextView
+        android:id="@+id/empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/w_card"
+        android:gravity="center"
+        android:padding="12dp"
+        android:text="@string/widget_stocks_empty"
+        android:textColor="@color/w_muted"
+        android:textSize="13sp" />
+
+    <ImageView
+        android:id="@+id/refresh"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="6dp"
+        android:background="@drawable/w_chip_bg"
+        android:contentDescription="@string/refresh"
+        android:padding="7dp"
+        android:src="@drawable/ic_refresh" />
+</FrameLayout>

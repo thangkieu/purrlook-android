@@ -2,6 +2,7 @@ package com.thangkieu.purrlook.widgets
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.DpSize
@@ -54,7 +55,9 @@ class TransitWidget : GlanceAppWidget() {
         val first = Store.get(context)
         provideContent {
             val state by Store.data(context).collectAsState(initial = first)
-            TransitContent(state, state.placeFor(widgetId))
+            CompositionLocalProvider(LocalPalette provides Palette(state.themeMode)) {
+                TransitContent(state, state.placeFor(widgetId))
+            }
         }
     }
 

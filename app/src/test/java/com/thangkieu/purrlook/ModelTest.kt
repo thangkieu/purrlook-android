@@ -1,0 +1,67 @@
+package com.thangkieu.purrlook
+
+import com.thangkieu.purrlook.core.AppState
+import com.thangkieu.purrlook.core.Chart
+import com.thangkieu.purrlook.core.ThemeMode
+import com.thangkieu.purrlook.core.Watchlist
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModelTest {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    @Test fun buildOneListMovesIntoTheFirstWatchlist() {
+        val old = """{"watchlist":["VUAA.L","D05.SI"],"smallTicker":"D05.SI"}"""
+        val st = json.decodeFromString(AppState.serializer(), old).migrated()
+        assertEquals(1, st.watchlists.size)
+        assertEquals(listOf("VUAA.L", "D05.SI"), st.watchlists[0].symbols)
+        assertTrue(st.watchlist.isEmpty())
+        assertEquals(ThemeMode.System, st.themeMode)
+    }
+
+    @Test fun aFreshInstallStartsWithVuaa() {
+        assertEquals(listOf("VUAA.L"), AppState().migrated().watchlists.single().symbols)
+    }
+
+    @Test fun savedListsStayAsTheyAre() {
+        val st = AppState(watchlists = listOf(Watchlist("a", "US", listOf("VOO")), Watchlist("b", "Vietnam", listOf("FPT.VN", "VOO"))))
+        val again = json.decodeFromString(AppState.serializer(), json.encodeToString(AppState.serializer(), st.migrated())).migrated()
+        assertEquals(st.watchlists, again.watchlists)
+        assertEquals(listOf("VOO", "FPT.VN"), again.symbols)
+        assertEquals("Vietnam", again.list("b")?.name)
+    }
+
+    @Test fun themeModeFollowsThePhoneOnlyOnSystem() {
+        assertTrue(ThemeMode.System.isDark(true))
+        assertTrue(ThemeMode.Dark.isDark(false))
+        assertEquals(false, ThemeMode.Light.isDark(true))
+    }
+
+    @Test fun chartKeepsYesterdaysCloseInView() {
+        val p = Chart.plot(listOf(10.0, 11.0, 12.0), previousClose = 8.0, w = 100f, h = 50f)!!
+        assertEquals(0f, p.xs.first(), 0.001f)
+        assertEquals(100f, p.xs.last(), 0.001f)
+        assertEquals(0f, p.ys.last(), 0.001f) // the high is at the top
+        assertEquals(50f, p.baseY!!, 0.001f) // yesterday's close is the low, at the bottom
+        assertEquals(1, p.direction)
+    }
+
+    @Test fun chartNeedsTwoPoints() {
+        assertNull(Chart.plot(listOf(1.0), null, 10f, 10f))
+        val flat = Chart.plot(listOf(5.0, 5.0), null, 10f, 10f)
+        assertNotNull(flat)
+        assertEquals(0, flat!!.direction)
+    }
+
+    @Test fun thinningKeepsBothEnds() {
+        val pts = (0 until 200).map { it.toDouble() }
+        val t = Chart.thin(pts, 50)
+        assertEquals(50, t.size)
+        assertEquals(0.0, t.first(), 0.0)
+        assertEquals(199.0, t.last(), 0.0)
+    }
+}

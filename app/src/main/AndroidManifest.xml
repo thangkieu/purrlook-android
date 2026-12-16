@@ -74,6 +74,11 @@
         </receiver>
 
         <service
+            android:name=".widgets.StocksWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <service
             android:name=".widgets.PhotoWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />

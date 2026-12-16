@@ -22,7 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -81,17 +81,17 @@ fun PhotosScreen() {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenTitle("Photos")
+        ScreenTitle("Photos", "${s.albums.sumOf { it.photos.size }} photos in ${s.albums.size} albums")
         Section("Albums") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 s.albums.forEach { a ->
-                    FilterChip(
+                    Pill(
                         selected = a.id == album?.id,
                         onClick = { selectedId = a.id },
                         label = { Text("${a.name} · ${a.photos.size}") },
                     )
                 }
-                FilterChip(selected = false, onClick = { naming = Album(UUID.randomUUID().toString(), "") }, label = { Text("+ New album") })
+                Pill(selected = false, onClick = { naming = Album(UUID.randomUUID().toString(), "") }, label = { Text("+ New album") })
             }
             if (album != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -201,7 +201,7 @@ private fun PhotoGrid(album: Album, importing: Boolean, onAdd: () -> Unit, onHol
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             row.forEach { name ->
                 Box(
-                    Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp))
+                    Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.secondaryContainer)
                         .combinedClickable(
                             onClick = { if (name == null) onAdd() },

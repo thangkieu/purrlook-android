@@ -2,7 +2,10 @@
 <resources>
     <string name="app_name">Purrlook</string>
     <string name="widget_stocks_label">Stocks</string>
-    <string name="widget_stocks_description">Your tickers with delayed prices. Stretch it to see the whole watchlist.</string>
+    <string name="widget_stocks_description">Your watchlists with delayed prices. Swipe up or down to change list. A list with one ticker shows a chart.</string>
+    <string name="widget_stocks_empty">Add tickers in Purrlook</string>
+    <string name="refresh">Refresh</string>
+    <string name="chart">Today\'s price chart</string>
     <string name="widget_transit_label">Trains and buses</string>
     <string name="widget_transit_description">Next buses at your stops, live, and MRT line alerts.</string>
     <string name="widget_photo_label">Photos</string>

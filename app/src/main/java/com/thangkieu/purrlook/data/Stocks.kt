@@ -12,9 +12,9 @@ object Stocks {
     suspend fun search(query: String): List<SearchHit> =
         if (query.isBlank()) emptyList() else Yahoo.parseSearch(Http.get(Yahoo.searchUrl(query)))
 
-    /** Fetches every ticker in the watchlist and keeps the last good price of any that fail. */
+    /** Fetches every ticker in every list (price and today's chart) and keeps the last good price of any that fail. */
     suspend fun refresh(context: Context) {
-        val symbols = Store.get(context).watchlist
+        val symbols = Store.get(context).symbols
         if (symbols.isEmpty()) return
         val results: List<Pair<String, Quote?>> = coroutineScope {
             symbols.map { s ->
@@ -31,7 +31,7 @@ object Stocks {
         val failed = results.filter { it.second == null }.map { it.first }
         Store.update(context) { st ->
             st.copy(
-                quotes = st.quotes.filterKeys { it in st.watchlist } + fresh,
+                quotes = st.quotes.filterKeys { it in st.symbols } + fresh,
                 quotesUpdatedAt = if (fresh.isNotEmpty()) System.currentTimeMillis() else st.quotesUpdatedAt,
                 stocksError = when {
                     failed.isEmpty() -> null
