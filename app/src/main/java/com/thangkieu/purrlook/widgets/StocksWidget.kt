@@ -50,6 +50,7 @@ class StocksWidgetReceiver : AppWidgetProvider() {
         val prefs = shown(context).edit()
         appWidgetIds.forEach { prefs.remove(it.toString()) }
         prefs.apply()
+        forget(context, appWidgetIds)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -95,6 +96,14 @@ class StocksWidgetReceiver : AppWidgetProvider() {
         /** Which list each widget shows, by list id, so a renamed or reordered list stays put. */
         private fun shown(context: Context) = context.getSharedPreferences("stock_widgets", Context.MODE_PRIVATE)
 
+        /** The list a widget shows, by list id. */
+        fun listIdFor(context: Context, id: Int): String? = shown(context).getString(id.toString(), null)
+
+        /** Sets the list a widget shows, from its setup screen. */
+        fun show(context: Context, id: Int, listId: String) {
+            shown(context).edit().putString(id.toString(), listId).apply()
+        }
+
         private fun indexFor(context: Context, id: Int, state: AppState): Int {
             val listId = shown(context).getString(id.toString(), null)
             return state.watchlists.indexOfFirst { it.id == listId }.coerceAtLeast(0)
@@ -116,8 +125,8 @@ class StocksWidgetReceiver : AppWidgetProvider() {
         }
 
         fun draw(context: Context, manager: AppWidgetManager, id: Int, state: AppState) {
-            val views = runCatching { StockCard(context, state).build(id, indexFor(context, id, state)) }
-                .getOrElse { StockCard(context, state).problem() }
+            val views = runCatching { StockCard(context, state, id).build(id, indexFor(context, id, state)) }
+                .getOrElse { StockCard(context, state, id).problem() }
             manager.updateAppWidget(id, views)
         }
 
@@ -142,8 +151,8 @@ class StocksWidgetReceiver : AppWidgetProvider() {
 }
 
 /** Draws one stock widget: the card for one watchlist, the refresh button and the arrows. */
-private class StockCard(private val context: Context, private val state: AppState) {
-    private val tint = Tint(context, state.themeMode)
+private class StockCard(private val context: Context, private val state: AppState, widgetId: Int) {
+    private val tint = Tint(context, state.lookFor(widgetId), state.seeThroughFor(widgetId))
 
     /** Shown only if drawing the card fails, so the widget never goes blank. */
     fun problem(): RemoteViews {

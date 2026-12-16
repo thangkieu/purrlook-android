@@ -10,6 +10,7 @@ import androidx.glance.appwidget.updateAll
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.lock.LockWidgetProvider
 import com.thangkieu.purrlook.work.Refresh
+import kotlinx.coroutines.launch
 
 object Widgets {
     /** Redraws every Purrlook widget on the home screen with the newest saved data. */
@@ -28,6 +29,14 @@ object Widgets {
 
     fun photoIds(context: Context): IntArray =
         AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, PhotoWidgetProvider::class.java))
+}
+
+/** Forgets the album, place and style kept for widgets that were removed. */
+internal fun forget(context: Context, ids: IntArray) {
+    if (ids.isEmpty()) return
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        runCatching { Store.update(context) { it.withoutWidgets(ids.toList()) } }
+    }
 }
 
 /** The refresh button on a widget: fetch now instead of waiting for the next 15-minute update. */

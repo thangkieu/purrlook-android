@@ -55,7 +55,7 @@ class PhotoWidgetProvider : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                Store.update(context) { st -> st.copy(widgetAlbum = st.widgetAlbum - appWidgetIds.toSet()) }
+                Store.update(context) { st -> st.withoutWidgets(appWidgetIds.toList()) }
                 val drawn = drawn(context).edit()
                 appWidgetIds.forEach { drawn.remove(it.toString()) }
                 drawn.apply()
@@ -68,7 +68,7 @@ class PhotoWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_NEXT = "com.thangkieu.purrlook.PHOTO_NEXT"
 
-        private fun layoutFor(state: AppState) = if (state.slideAuto) R.layout.widget_photo_auto else R.layout.widget_photo
+        private fun layoutFor(state: AppState, id: Int) = if (state.autoFor(id)) R.layout.widget_photo_auto else R.layout.widget_photo
 
         /** Which layout each widget last got, so a data change can keep the photo you are on. */
         private fun drawn(context: Context) = context.getSharedPreferences("photo_widgets", Context.MODE_PRIVATE)
@@ -90,7 +90,7 @@ class PhotoWidgetProvider : AppWidgetProvider() {
             val state = Store.get(context)
             val prefs = drawn(context)
             ids.forEach { id ->
-                if (prefs.getInt(id.toString(), 0) != layoutFor(state)) {
+                if (prefs.getInt(id.toString(), 0) != layoutFor(state, id)) {
                     draw(context, manager, id, state)
                 } else {
                     @Suppress("DEPRECATION")
@@ -100,7 +100,7 @@ class PhotoWidgetProvider : AppWidgetProvider() {
         }
 
         fun draw(context: Context, manager: AppWidgetManager, id: Int, state: AppState) {
-            val views = RemoteViews(context.packageName, layoutFor(state))
+            val views = RemoteViews(context.packageName, layoutFor(state, id))
             val service = Intent(context, PhotoWidgetService::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             // Each widget needs its own intent data, or Android hands every widget the same list.
@@ -130,7 +130,7 @@ class PhotoWidgetProvider : AppWidgetProvider() {
             manager.updateAppWidget(id, views)
             @Suppress("DEPRECATION")
             manager.notifyAppWidgetViewDataChanged(id, R.id.flipper)
-            drawn(context).edit().putInt(id.toString(), layoutFor(state)).apply()
+            drawn(context).edit().putInt(id.toString(), layoutFor(state, id)).apply()
         }
     }
 }
@@ -149,10 +149,10 @@ private class PhotoFactory(private val context: Context, private val widgetId: I
     override fun onDataSetChanged() {
         val state = runBlocking { Store.get(context) }
         val a = state.albumFor(widgetId)
-        fill = state.fill
+        fill = state.fillFor(widgetId)
         // Shuffle once a day, so the order stays put while you look at it.
         val seed = widgetId * 31L + System.currentTimeMillis() / 86_400_000L
-        photos = Slides.order(a?.photos.orEmpty(), state.shuffle, seed)
+        photos = Slides.order(a?.photos.orEmpty(), state.shuffleFor(widgetId), seed)
     }
 
     override fun onDestroy() {}

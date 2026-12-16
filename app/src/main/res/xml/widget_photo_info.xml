@@ -4,7 +4,7 @@
     android:initialLayout="@layout/widget_photo"
     android:previewLayout="@layout/widget_photo"
     android:configure="com.thangkieu.purrlook.widgets.WidgetConfigActivity"
-    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:widgetFeatures="reconfigurable"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:targetCellWidth="2"

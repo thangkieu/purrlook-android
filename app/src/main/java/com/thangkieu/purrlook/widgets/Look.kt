@@ -30,14 +30,23 @@ enum class Role(val light: Color, val dark: Color, val res: Int) {
     fun pick(dark: Boolean) = if (dark) this.dark else light
 }
 
-/** Glance colours for one theme choice. System follows the phone; Light and Dark stay put. */
-class Palette(private val mode: ThemeMode) {
-    private fun of(r: Role): ColorProvider = when (mode) {
-        ThemeMode.System -> DayNight(day = r.light, night = r.dark)
-        ThemeMode.Light -> ColorProvider(r.light)
-        ThemeMode.Dark -> ColorProvider(r.dark)
+/** How much of the card stays when a widget is set to See-through. */
+const val SEE_THROUGH_ALPHA = 0.72f
+
+/**
+ * Glance colours for one theme choice. System follows the phone; Light and Dark stay put.
+ * See-through lets the wallpaper show through the card.
+ */
+class Palette(private val mode: ThemeMode, seeThrough: Boolean = false) {
+    private fun of(r: Role): ColorProvider = of(r.light, r.dark)
+    private fun of(light: Color, dark: Color): ColorProvider = when (mode) {
+        ThemeMode.System -> DayNight(day = light, night = dark)
+        ThemeMode.Light -> ColorProvider(light)
+        ThemeMode.Dark -> ColorProvider(dark)
     }
-    val background = of(Role.Card)
+    val background =
+        if (seeThrough) of(Role.Card.light.copy(alpha = SEE_THROUGH_ALPHA), Role.Card.dark.copy(alpha = SEE_THROUGH_ALPHA))
+        else of(Role.Card)
     val text = of(Role.Text)
     val muted = of(Role.Muted)
     val up = of(Role.Up)
@@ -69,7 +78,7 @@ object Look {
  * Colours for the classic (RemoteViews) widgets. On System the layouts keep their own colour resources,
  * which the launcher swaps between light and dark by itself. Light and Dark set the colours outright.
  */
-class Tint(private val context: Context, private val mode: ThemeMode) {
+class Tint(private val context: Context, private val mode: ThemeMode, private val seeThrough: Boolean = false) {
     val dark: Boolean
         get() = mode.isDark(
             (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES,
@@ -84,9 +93,9 @@ class Tint(private val context: Context, private val mode: ThemeMode) {
 
     fun card(views: RemoteViews, id: Int) {
         val bg = when (mode) {
-            ThemeMode.System -> R.drawable.w_card
-            ThemeMode.Light -> R.drawable.w_card_light
-            ThemeMode.Dark -> R.drawable.w_card_dark
+            ThemeMode.System -> if (seeThrough) R.drawable.w_card_see else R.drawable.w_card
+            ThemeMode.Light -> if (seeThrough) R.drawable.w_card_see_light else R.drawable.w_card_light
+            ThemeMode.Dark -> if (seeThrough) R.drawable.w_card_see_dark else R.drawable.w_card_dark
         }
         views.setInt(id, "setBackgroundResource", bg)
     }

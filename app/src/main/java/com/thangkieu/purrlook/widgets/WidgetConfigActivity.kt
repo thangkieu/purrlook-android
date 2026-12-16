@@ -6,33 +6,99 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
+import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
+import com.thangkieu.purrlook.core.Format
+import com.thangkieu.purrlook.core.ThemeMode
+import com.thangkieu.purrlook.core.WidgetStyle
+import com.thangkieu.purrlook.data.Photos
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.ui.PurrlookTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
-/** Asks which place (trains and buses) or album (photos) a new widget should show. */
+/** Which kind of widget the setup screen is for. */
+private enum class Kind(val title: String, val pick: String) {
+    Photo("Photo widget", "Album"),
+    Transit("Trains and buses", "Place"),
+    Stocks("Stocks", "List"),
+}
+
+/** One card in the carousel: an album, a place or a watchlist. */
+private data class Item(
+    val id: String,
+    val title: String,
+    val caption: String,
+    val lines: List<String> = emptyList(),
+    val photo: String? = null,
+    val pin: Boolean = false,
+)
+
+/**
+ * The setup screen for the photo, trains and buses, and stock widgets. It opens when you add one,
+ * and again when you hold the widget and choose its settings. A preview on top, a carousel to pick
+ * the album, place or list, and the widget's own style options.
+ */
 class WidgetConfigActivity : ComponentActivity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
@@ -46,13 +112,17 @@ class WidgetConfigActivity : ComponentActivity() {
             return
         }
         val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className.orEmpty()
-        val isPhoto = provider.endsWith("PhotoWidgetProvider")
-        val mode = runCatching { kotlinx.coroutines.runBlocking { Store.get(this@WidgetConfigActivity).themeMode } }
-            .getOrDefault(com.thangkieu.purrlook.core.ThemeMode.System)
+        val kind = when {
+            provider.endsWith("PhotoWidgetProvider") -> Kind.Photo
+            provider.endsWith("StocksWidgetReceiver") -> Kind.Stocks
+            else -> Kind.Transit
+        }
+        val state = runCatching { runBlocking { Store.get(this@WidgetConfigActivity) } }.getOrDefault(AppState())
+        val listId = StocksWidgetReceiver.listIdFor(this, widgetId)
         setContent {
-            PurrlookTheme(mode.isDark(androidx.compose.foundation.isSystemInDarkTheme())) {
+            PurrlookTheme(state.themeMode.isDark(isSystemInDarkTheme())) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Chooser(isPhoto) { id -> choose(isPhoto, id) }
+                    Setup(kind, widgetId, state, listId) { item, style -> save(kind, item, style) }
                 }
             }
         }
@@ -60,21 +130,30 @@ class WidgetConfigActivity : ComponentActivity() {
 
     private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
 
-    private fun choose(isPhoto: Boolean, id: String?) {
+    private fun save(kind: Kind, item: String?, style: WidgetStyle) {
+        val context = this
         lifecycleScope.launch {
-            Store.update(this@WidgetConfigActivity) { st ->
+            val state = Store.update(context) { st ->
+                val styled = st.copy(widgetStyle = st.widgetStyle + (widgetId to style))
                 when {
-                    id == null -> st
-                    isPhoto -> st.copy(widgetAlbum = st.widgetAlbum + (widgetId to id))
-                    else -> st.copy(widgetPlace = st.widgetPlace + (widgetId to id))
+                    item == null -> styled
+                    kind == Kind.Photo -> styled.copy(widgetAlbum = styled.widgetAlbum + (widgetId to item))
+                    kind == Kind.Transit -> styled.copy(widgetPlace = styled.widgetPlace + (widgetId to item))
+                    else -> styled
                 }
             }
-            if (isPhoto) {
-                PhotoWidgetProvider.updateAll(this@WidgetConfigActivity)
-            } else {
-                runCatching {
-                    val glanceId = GlanceAppWidgetManager(this@WidgetConfigActivity).getGlanceIdBy(widgetId)
-                    TransitWidget().update(this@WidgetConfigActivity, glanceId)
+            val manager = AppWidgetManager.getInstance(context)
+            runCatching {
+                when (kind) {
+                    Kind.Photo -> PhotoWidgetProvider.draw(context, manager, widgetId, state)
+                    Kind.Stocks -> {
+                        if (item != null) StocksWidgetReceiver.show(context, widgetId, item)
+                        StocksWidgetReceiver.draw(context, manager, widgetId, state)
+                    }
+                    Kind.Transit -> {
+                        val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(widgetId)
+                        TransitWidget().update(context, glanceId)
+                    }
                 }
             }
             setResult(Activity.RESULT_OK, resultIntent())
@@ -83,47 +162,295 @@ class WidgetConfigActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Chooser(isPhoto: Boolean, onChoose: (String?) -> Unit) {
-    var state by remember { mutableStateOf<AppState?>(null) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { state = Store.get(context) }
-    val s = state ?: return
-    val options: List<Pair<String, String>> =
-        if (isPhoto) s.albums.map { it.id to "${it.name} · ${count(it.photos.size, "photo")}" }
-        else s.places.map { it.id to "${it.name} · ${count(it.stops.size, "stop")}" } +
-            (AppState.NEAR_ME to "Near me · the closest stops each time you tap ↻")
-    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
-        Text(
-            if (isPhoto) "Which album should this widget show?" else "Which place should this widget show?",
-            style = MaterialTheme.typography.titleLarge,
-        )
-        if (!isPhoto && s.places.isEmpty()) {
-            Text("You haven't added a place yet. Add one in Purrlook under Trains and buses.", modifier = Modifier.padding(top = 16.dp))
-        }
-        if (options.isEmpty()) {
+private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, onSave: (String?, WidgetStyle) -> Unit) {
+    val items = remember { itemsFor(kind, state) }
+    val current = when (kind) {
+        Kind.Photo -> state.widgetAlbum[widgetId]
+        Kind.Transit -> state.widgetPlace[widgetId]
+        Kind.Stocks -> listId
+    }
+    var selected by remember { mutableStateOf(current?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id) }
+    var look by remember { mutableStateOf(state.lookFor(widgetId)) }
+    var seeThrough by remember { mutableStateOf(state.seeThroughFor(widgetId)) }
+    var fill by remember { mutableStateOf(state.fillFor(widgetId)) }
+    var auto by remember { mutableStateOf(state.autoFor(widgetId)) }
+    var shuffle by remember { mutableStateOf(state.shuffleFor(widgetId)) }
+    // A widget that already has settings is being changed, not added.
+    val existing = widgetId in state.widgetStyle || widgetId in state.widgetAlbum || widgetId in state.widgetPlace || listId != null
+    val chosen = items.firstOrNull { it.id == selected }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        ) {
             Text(
-                "You can add albums in Purrlook later.",
-                modifier = Modifier.padding(top = 16.dp),
+                kind.title,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(top = 20.dp, bottom = 16.dp),
             )
+            PreviewPanel(kind, state, chosen, look, seeThrough, fill)
+
             Text(
-                "Add the widget",
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 24.dp).clickable { onChoose(null) },
+                kind.pick,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 20.dp, bottom = 10.dp),
             )
-            return@Column
-        }
-        Column(modifier = Modifier.padding(top = 16.dp)) {
-            options.forEach { (id, label) ->
+            if (items.isEmpty()) {
                 Text(
-                    label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth().clickable { onChoose(id) }.padding(vertical = 16.dp),
+                    if (kind == Kind.Photo) "You don't have an album yet. You can add one in Purrlook later."
+                    else "You don't have a list yet. You can add one in Purrlook later.",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                HorizontalDivider()
+            } else {
+                val carousel = rememberCarouselState(initialItem = items.indexOfFirst { it.id == selected }.coerceAtLeast(0)) { items.size }
+                HorizontalMultiBrowseCarousel(
+                    state = carousel,
+                    preferredItemWidth = 214.dp,
+                    itemSpacing = 8.dp,
+                    modifier = Modifier.fillMaxWidth().height(156.dp),
+                ) { i ->
+                    val item = items[i]
+                    val on = item.id == selected
+                    val shape = RoundedCornerShape(28.dp)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .maskClip(shape)
+                            .then(if (on) Modifier.maskBorder(BorderStroke(3.dp, MaterialTheme.colorScheme.primary), shape) else Modifier)
+                            .clickable { selected = item.id },
+                    ) {
+                        CarouselCard(item)
+                        if (on) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).padding(10.dp).size(24.dp).clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.Check, contentDescription = "Chosen", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+                Text(
+                    chosen?.let { "${it.title} · ${it.caption}" }.orEmpty() +
+                        if (kind == Kind.Stocks && items.size > 1) ". The arrows on the widget still switch lists." else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (kind == Kind.Photo) {
+                        Choice("Fit", listOf("Fill", "Whole photo"), if (fill) 0 else 1) { fill = it == 0 }
+                        Choice("Next photo", listOf("On tap", "Every 12 s"), if (auto) 1 else 0) { auto = it == 1 }
+                        Choice("Order", listOf("Shuffle", "As added"), if (shuffle) 0 else 1) { shuffle = it == 0 }
+                    } else {
+                        Choice("Look", listOf("Phone", "Light", "Dark"), look.ordinal) { look = ThemeMode.entries[it] }
+                        Choice("Background", listOf("Solid", "See-through"), if (seeThrough) 1 else 0) { seeThrough = it == 1 }
+                    }
+                }
+            }
+        }
+        Button(
+            onClick = {
+                val style = if (kind == Kind.Photo) {
+                    state.styleFor(widgetId).copy(fill = fill, auto = auto, shuffle = shuffle)
+                } else {
+                    state.styleFor(widgetId).copy(look = look, seeThrough = seeThrough)
+                }
+                onSave(selected, style)
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(56.dp),
+        ) {
+            Text(if (existing) "Save" else "Add widget", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+private fun itemsFor(kind: Kind, state: AppState): List<Item> = when (kind) {
+    Kind.Photo -> state.albums.map { Item(it.id, it.name, count(it.photos.size, "photo"), photo = it.photos.firstOrNull()) }
+    Kind.Transit -> listOf(Item(AppState.NEAR_ME, "Near me", "The closest stops each time you tap ↻", pin = true)) +
+        state.places.map { p -> Item(p.id, p.name, count(p.stops.size, "stop"), lines = p.stops.map { it.name }) }
+    Kind.Stocks -> state.watchlists.map { w ->
+        Item(w.id, w.name, count(w.symbols.size, "ticker"), lines = w.symbols.map { Format.shortSymbol(it) })
+    }
+}
+
+@Composable
+private fun CarouselCard(item: Item) {
+    val c = MaterialTheme.colorScheme
+    if (item.photo != null) {
+        val bitmap = photoBitmap(item.photo, 600)
+        Box(Modifier.fillMaxSize().background(c.surfaceContainerHigh)) {
+            bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0x99000000)),
+                ),
+            )
+            Text(
+                item.title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+            )
+        }
+        return
+    }
+    Column(
+        Modifier.fillMaxSize().background(if (item.pin) c.primaryContainer else c.surfaceContainerHigh).padding(16.dp),
+    ) {
+        if (item.pin) {
+            Icon(Icons.Filled.LocationOn, contentDescription = null, tint = c.onPrimaryContainer, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.height(8.dp))
+        }
+        Text(
+            item.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (item.pin) c.onPrimaryContainer else c.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+        )
+        val sub = if (item.lines.isEmpty()) listOf(item.caption) else item.lines.take(3)
+        sub.forEach {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (item.pin) c.onPrimaryContainer else c.onSurfaceVariant,
+                maxLines = if (item.lines.isEmpty()) 2 else 1,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Choice(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, text ->
+                SegmentedButton(
+                    selected = i == selected,
+                    onClick = { onPick(i) },
+                    shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                    label = { Text(text, maxLines = 1) },
+                )
             }
         }
     }
+}
+
+/** The widget as it will look, on a wallpaper-like panel so See-through shows. */
+@Composable
+private fun PreviewPanel(kind: Kind, state: AppState, item: Item?, look: ThemeMode, seeThrough: Boolean, fill: Boolean) {
+    val dark = look.isDark(isSystemInDarkTheme())
+    val card = Role.Card.pick(dark).let { if (seeThrough && kind != Kind.Photo) it.copy(alpha = SEE_THROUGH_ALPHA) else it }
+    val wallpaper = Brush.linearGradient(listOf(Color(0xFF8FB3AA), Color(0xFFDCD8CF), Color(0xFFC79F7E)))
+    Box(
+        Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(24.dp)).background(wallpaper),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (kind) {
+            Kind.Photo -> {
+                val bitmap = item?.photo?.let { photoBitmap(it, 600) }
+                Box(
+                    Modifier.size(118.dp).clip(RoundedCornerShape(24.dp)).background(if (fill) Role.Card.pick(dark) else Color.Black),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (bitmap != null) {
+                        Image(
+                            bitmap,
+                            contentDescription = null,
+                            contentScale = if (fill) ContentScale.Crop else ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text("No photos yet", color = Role.Muted.pick(dark), fontSize = 12.sp)
+                    }
+                }
+            }
+            Kind.Transit -> MockCard(card) {
+                MockTitle(item?.title ?: "Trains and buses", dark)
+                val place = if (item?.id == AppState.NEAR_ME) state.nearPlace else state.places.firstOrNull { it.id == item?.id }
+                val buses = place?.stops.orEmpty().flatMap { s -> state.arrivals[s.code].orEmpty().filter { it.no !in s.hidden } }.take(2)
+                if (buses.isEmpty()) {
+                    MockLine(if (item?.id == AppState.NEAR_ME) "Tap ↻ to show buses near you" else "Buses show here", Role.Muted.pick(dark))
+                }
+                val now = System.currentTimeMillis()
+                buses.forEach { b ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                        Image(
+                            painterResource(R.drawable.ic_bus),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(Role.Bus.pick(dark)),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(b.no, color = Role.Text.pick(dark), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp).width(44.dp))
+                        Text(busTimes(b, now, 2), color = Role.Text.pick(dark), fontSize = 13.sp, maxLines = 1)
+                    }
+                }
+            }
+            Kind.Stocks -> MockCard(card) {
+                MockTitle(item?.title ?: "Watchlist", dark)
+                val list = state.list(item?.id)
+                if (list == null || list.symbols.isEmpty()) MockLine("No tickers in this list yet", Role.Muted.pick(dark))
+                list?.symbols.orEmpty().take(3).forEach { sym ->
+                    val q = state.quotes[sym]
+                    val dir = Format.direction(q?.changePercent)
+                    Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
+                        Text(Format.shortSymbol(sym), color = Role.Text.pick(dark), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(q?.let { Format.price(it.price, it.currency) } ?: "–", color = Role.Text.pick(dark), fontSize = 13.sp)
+                        Text(
+                            Format.percent(q?.changePercent),
+                            color = when (dir) { 1 -> Role.Up.pick(dark); -1 -> Role.Down.pick(dark); else -> Role.Muted.pick(dark) },
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(start = 10.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MockCard(color: Color, content: @Composable () -> Unit) {
+    Column(Modifier.width(260.dp).height(118.dp).clip(RoundedCornerShape(24.dp)).background(color).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        content()
+    }
+}
+
+@Composable
+private fun MockTitle(text: String, dark: Boolean) {
+    Text(text, color = Role.Accent.pick(dark), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+}
+
+@Composable
+private fun MockLine(text: String, color: Color) {
+    Text(text, color = color, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun photoBitmap(name: String, side: Int): ImageBitmap? {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(null, name) {
+        value = withContext(Dispatchers.IO) { runCatching { Photos.load(context, name, side)?.asImageBitmap() }.getOrNull() }
+    }
+    return bitmap
 }
 
 private fun count(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}s"

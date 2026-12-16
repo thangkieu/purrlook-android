@@ -76,4 +76,20 @@ class ModelTest {
         assertEquals(listOf(stop), st.placeFor(7)?.stops)
         assertEquals("Home", st.placeFor(8)?.name)
     }
+
+    @Test fun eachWidgetKeepsItsOwnStyleAndOthersFollowTheApp() {
+        val st = AppState(themeMode = ThemeMode.Dark, fill = true, slideAuto = true, shuffle = false)
+            .copy(widgetStyle = mapOf(7 to com.thangkieu.purrlook.core.WidgetStyle(look = ThemeMode.Light, seeThrough = true, fill = false, auto = false, shuffle = true)))
+        assertEquals(ThemeMode.Light, st.lookFor(7))
+        assertTrue(st.seeThroughFor(7))
+        assertEquals(false, st.fillFor(7))
+        assertEquals(false, st.autoFor(7))
+        assertEquals(true, st.shuffleFor(7))
+        assertEquals(ThemeMode.Dark, st.lookFor(8))
+        assertEquals(false, st.seeThroughFor(8))
+        assertEquals(true, st.fillFor(8))
+        val back = Json { ignoreUnknownKeys = true }.decodeFromString<AppState>(Json.encodeToString(AppState.serializer(), st))
+        assertEquals(st.widgetStyle, back.widgetStyle)
+        assertTrue(st.withoutWidgets(listOf(7)).widgetStyle.isEmpty())
+    }
 }

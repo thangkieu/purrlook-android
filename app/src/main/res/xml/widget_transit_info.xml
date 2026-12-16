@@ -3,7 +3,7 @@
     android:description="@string/widget_transit_description"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:configure="com.thangkieu.purrlook.widgets.WidgetConfigActivity"
-    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:widgetFeatures="reconfigurable"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:targetCellWidth="4"

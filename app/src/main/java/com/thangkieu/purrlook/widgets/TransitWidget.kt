@@ -60,7 +60,7 @@ class TransitWidget : GlanceAppWidget() {
         val first = Store.get(context)
         provideContent {
             val state by Store.data(context).collectAsState(initial = first)
-            CompositionLocalProvider(LocalPalette provides Palette(state.themeMode)) {
+            CompositionLocalProvider(LocalPalette provides Palette(state.lookFor(widgetId), state.seeThroughFor(widgetId))) {
                 TransitContent(state, state.placeFor(widgetId))
             }
         }
@@ -74,6 +74,11 @@ class TransitWidgetReceiver : GlanceAppWidgetReceiver() {
         super.onEnabled(context)
         Refresh.schedule(context)
         Refresh.now(context)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        forget(context, appWidgetIds)
     }
 }
 

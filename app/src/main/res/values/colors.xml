@@ -11,4 +11,5 @@
     <color name="w_tag">#FFEEF1F0</color>
     <color name="w_line">#FFE3E6E5</color>
     <color name="w_bus">#FF4CAF50</color>
+    <color name="w_card_see">#B8FFFFFF</color>
 </resources>

@@ -99,7 +99,7 @@ fun PhotosScreen() {
                     AlbumRow(a) { openId = a.id }
                 }
             }
-            Section("Slideshow", Modifier.padding(top = 6.dp)) {
+            Section("New photo widgets", Modifier.padding(top = 6.dp)) {
                 Toggle("Slide by itself", "Every 12 seconds while the widget is on screen", s.slideAuto) { v ->
                     scope.launch { Store.update(context) { it.copy(slideAuto = v) } }
                 }
@@ -112,7 +112,7 @@ fun PhotosScreen() {
                     scope.launch { Store.update(context) { it.copy(fill = v) } }
                 }
                 RowDivider()
-                Hint("Each photo widget can show its own album. Hold the widget and choose its settings to switch.")
+                Hint("These are where a new widget starts. Each photo widget keeps its own album, fit, timing and order: hold the widget and choose its settings to change them.")
             }
         }
     }

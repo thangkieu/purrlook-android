@@ -8,6 +8,8 @@ Home-screen widgets for Android: your stocks, your photos, and the next buses wh
 
 - **Lock screen:** a one-tap widget that locks the phone. It uses Android's device admin with one power only, lock the screen (an accessibility service would be blocked by Play Protect for sideloaded apps in Singapore). Switch it on once in the app; after a widget lock, the next unlock asks for your PIN, pattern or password rather than fingerprint or face. Switch it off in the app before uninstalling.
 
+**Widget setup:** adding a stocks, photo or trains-and-buses widget opens its setup screen, and holding the widget and choosing its settings opens it again. It has a preview, a carousel to pick the list, album or place, and the widget's own style: for photos, Fit (Fill or Whole photo), Next photo (On tap or Every 12 s) and Order (Shuffle or As added); for stocks and buses, Look (Phone, Light or Dark) and Background (Solid or See-through). The Photos tab's switches set where a new photo widget starts.
+
 The app and the widgets follow a Light, Dark or System theme you pick in Settings (the gear on each screen). The look follows the design page: a warm off-white ground, white cards with rounded corners, one teal accent, Space Grotesk for titles and big numbers and Inter for text (both under the SIL Open Font License, in `app/src/main/assets/licenses`). Up is blue with ▲ and down is orange with ▼.
 
 Widgets update about every 15 minutes (Android's shortest interval), and the ↻ button on a widget updates it now. Bus times on the widget are clock times, because a widget can't count down between updates; the app shows minutes.

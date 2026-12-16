@@ -44,6 +44,8 @@ data class AppState(
     /** Which album or place each widget on the home screen shows, by widget id. */
     val widgetAlbum: Map<Int, String> = emptyMap(),
     val widgetPlace: Map<Int, String> = emptyMap(),
+    /** How each widget looks, by widget id, set on the widget's setup screen. Missing means the app-wide defaults. */
+    val widgetStyle: Map<Int, WidgetStyle> = emptyMap(),
 ) {
     /** Every ticker in any list, each once. */
     val symbols: List<String> get() = watchlists.flatMap { it.symbols }.distinct()
@@ -67,6 +69,22 @@ data class AppState(
 
     fun albumFor(widgetId: Int): Album? =
         widgetAlbum[widgetId]?.let { id -> albums.firstOrNull { it.id == id } } ?: albums.firstOrNull()
+
+    fun styleFor(widgetId: Int): WidgetStyle = widgetStyle[widgetId] ?: WidgetStyle()
+
+    /** Light, Dark or the phone's setting for one widget; the app's theme until you pick one for it. */
+    fun lookFor(widgetId: Int): ThemeMode = styleFor(widgetId).look ?: themeMode
+    fun seeThroughFor(widgetId: Int): Boolean = styleFor(widgetId).seeThrough
+    fun fillFor(widgetId: Int): Boolean = styleFor(widgetId).fill ?: fill
+    fun autoFor(widgetId: Int): Boolean = styleFor(widgetId).auto ?: slideAuto
+    fun shuffleFor(widgetId: Int): Boolean = styleFor(widgetId).shuffle ?: shuffle
+
+    /** Forgets everything kept for widgets you removed from the home screen. */
+    fun withoutWidgets(ids: Collection<Int>): AppState = copy(
+        widgetAlbum = widgetAlbum - ids.toSet(),
+        widgetPlace = widgetPlace - ids.toSet(),
+        widgetStyle = widgetStyle - ids.toSet(),
+    )
 
     companion object {
         /** The widget setting for "the stops near me" in place of a saved place. */
@@ -131,6 +149,20 @@ data class LineStatus(
     /** Line codes with a disruption, such as NSL. */
     val lines: List<String> = emptyList(),
     val message: String = "",
+)
+
+/** One widget's own look. A null value follows the app-wide setting. */
+@Serializable
+data class WidgetStyle(
+    val look: ThemeMode? = null,
+    /** The card lets the wallpaper show through a little. */
+    val seeThrough: Boolean = false,
+    /** Photo widgets: fill the widget (crop) or show the whole photo. */
+    val fill: Boolean? = null,
+    /** Photo widgets: next photo every 12 seconds, or only on tap. */
+    val auto: Boolean? = null,
+    /** Photo widgets: shuffled, or in the order you added them. */
+    val shuffle: Boolean? = null,
 )
 
 @Serializable
