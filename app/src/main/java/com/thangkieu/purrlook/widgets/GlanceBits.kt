@@ -8,6 +8,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.action.actionStartService
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -19,17 +20,23 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import com.thangkieu.purrlook.MainActivity
 import com.thangkieu.purrlook.R
+import com.thangkieu.purrlook.data.Here
 
 internal fun openApp(context: Context, tab: Int) =
     Intent(context, MainActivity::class.java)
         .putExtra(MainActivity.EXTRA_TAB, tab)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
-/** [nearMe]: the tap also reads where the phone is, through [NearMeActivity]. */
+/**
+ * [nearMe]: the tap also reads where the phone is. Once location is allowed that runs in [NearMeService],
+ * with no screen; until then [NearMeActivity] opens so Android can ask.
+ */
 @Composable
 internal fun RefreshButton(nearMe: Boolean = false) {
     val context = LocalContext.current
-    val tap = if (nearMe) {
+    val tap = if (nearMe && Here.allowed(context)) {
+        actionStartService(Intent(context, NearMeService::class.java), isForegroundService = true)
+    } else if (nearMe) {
         actionStartActivity(Intent(context, NearMeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
     } else {
         actionRunCallback<RefreshCallback>()

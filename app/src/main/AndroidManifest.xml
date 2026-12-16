@@ -8,6 +8,9 @@
          can be off by a few km, too far to find the right stop. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- ↻ on a Near me widget reads the spot in a service the tap starts, so no screen flashes. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
     <application
         android:name=".PurrlookApplication"
@@ -133,6 +136,11 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
+
+        <service
+            android:name=".widgets.NearMeService"
+            android:exported="false"
+            android:foregroundServiceType="location|shortService" />
 
         <service
             android:name=".widgets.PhotoWidgetService"
