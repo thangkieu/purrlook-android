@@ -78,20 +78,26 @@ class FormatTest {
         assertEquals(Slides.Dots(7, 5), Slides.dots(12, 14))
     }
 
-    @Test fun busesFillTwoColumnsUnderEachStop() {
-        val groups = listOf("Stop A" to listOf("2", "12", "33"), "Stop B" to listOf("7", "14"), "Stop C" to emptyList())
-        val plain = BusGrid.plan(groups, cols = 2, maxLines = 10, headings = false)
-        assertEquals(
-            listOf(BusGrid.Cells(listOf("2", "12")), BusGrid.Cells(listOf("33")), BusGrid.Cells(listOf("7", "14"))),
-            plain,
+    @Test fun stopsSitSideBySideAndStackWhereThereIsRoom() {
+        val h = { s: String -> BusGrid.Heading(s) }
+        val b = { s: String -> BusGrid.Bus(s) }
+        val groups = listOf(
+            "Stop A" to listOf("2", "12", "33", "51"),
+            "Stop B" to listOf("7"),
+            "Stop C" to emptyList(),
+            "Stop D" to listOf("10", "14", "16", "36"),
         )
-        val named = BusGrid.plan(groups, cols = 2, maxLines = 4, headings = true)
-        assertEquals(
-            listOf(BusGrid.Heading("Stop A"), BusGrid.Cells(listOf("2", "12")), BusGrid.Cells(listOf("33"))),
-            named,
-        )
-        assertEquals(3, BusGrid.shown(named))
-        assertEquals(1, BusGrid.plan(groups, cols = 1, maxLines = 1, headings = false).size)
+        // A goes left, B right; B is shorter, so D stacks under B and is cut to what fits.
+        val cols = BusGrid.columns(groups, cols = 2, maxLines = 5, headings = true)
+        assertEquals(listOf(h("Stop A"), b("2"), b("12"), b("33"), b("51")), cols[0])
+        assertEquals(listOf(h("Stop B"), b("7"), h("Stop D"), b("10"), b("14")), cols[1])
+        assertEquals(7, BusGrid.shown(cols))
+        // No room for a name and a bus: the stop is left out.
+        val tight = BusGrid.columns(groups, cols = 1, maxLines = 6, headings = true)
+        assertEquals(listOf(h("Stop A"), b("2"), b("12"), b("33"), b("51")), tight[0])
+        // One stop: no names, buses run down the left column, then the right.
+        val one = BusGrid.columns(listOf("Stop A" to listOf("2", "12", "33")), cols = 2, maxLines = 2, headings = false)
+        assertEquals(listOf(listOf(b("2"), b("12")), listOf(b("33"))), one)
     }
 
     @Test fun widgetsFallBackToTheFirstPlaceAndAlbum() {

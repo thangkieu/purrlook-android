@@ -1,33 +1,38 @@
 package com.thangkieu.purrlook.core
 
 /**
- * How the buses widget lays out buses: rows of up to [cols] buses side by side, with a stop's
- * name above its buses when a place has more than one stop.
+ * How the buses widget lays out buses: up to [cols] columns side by side, each a list of lines.
+ * With several stops, each stop is a block (its name, then one bus per line) and goes into the
+ * column with the most room left, so a short stop leaves space for the next one under it.
+ * With one stop there are no names, and its buses run down the first column, then the next.
  */
 object BusGrid {
     sealed interface Line<out T>
     data class Heading(val stop: String) : Line<Nothing>
-    data class Cells<T>(val items: List<T>) : Line<T>
+    data class Bus<T>(val item: T) : Line<T>
 
-    /** [groups] are stops with their buses, in order. At most [maxLines] lines come back. */
-    fun <T> plan(groups: List<Pair<String, List<T>>>, cols: Int, maxLines: Int, headings: Boolean): List<Line<T>> {
-        val out = mutableListOf<Line<T>>()
-        val width = cols.coerceAtLeast(1)
-        for ((stop, items) in groups) {
-            if (items.isEmpty()) continue
-            if (headings) {
-                // A stop name is only worth a line when at least one row of its buses fits under it.
-                if (out.size + 2 > maxLines) break
-                out += Heading(stop)
+    /** [groups] are stops with their buses, in order. Each column comes back with at most [maxLines] lines. */
+    fun <T> columns(groups: List<Pair<String, List<T>>>, cols: Int, maxLines: Int, headings: Boolean): List<List<Line<T>>> {
+        val out = List(cols.coerceAtLeast(1)) { mutableListOf<Line<T>>() }
+        val stops = groups.filter { it.second.isNotEmpty() }
+        if (!headings) {
+            stops.flatMap { it.second }.chunked(maxLines.coerceAtLeast(1)).zip(out).forEach { (items, col) ->
+                items.forEach { col += Bus(it) }
             }
-            for (row in items.chunked(width)) {
-                if (out.size >= maxLines) return out
-                out += Cells(row)
-            }
+            return out
+        }
+        for ((stop, items) in stops) {
+            // The column with the fewest lines so far, leftmost on a tie.
+            val col = out.minBy { it.size }
+            val room = maxLines - col.size
+            // A stop name is only worth a line when at least one bus fits under it.
+            if (room < 2) break
+            col += Heading(stop)
+            items.take(room - 1).forEach { col += Bus(it) }
         }
         return out
     }
 
-    /** How many buses the plan shows, to say how many more there are. */
-    fun <T> shown(lines: List<Line<T>>): Int = lines.sumOf { if (it is Cells<*>) it.items.size else 0 }
+    /** How many buses the columns show. */
+    fun <T> shown(columns: List<List<Line<T>>>): Int = columns.sumOf { c -> c.count { it is Bus<*> } }
 }
