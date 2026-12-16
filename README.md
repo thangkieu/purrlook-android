@@ -6,7 +6,9 @@ Home-screen widgets for Android: your stocks, your photos, and the next buses wh
 - **Photos:** a slideshow of photos you pick with Android's photo picker. Purrlook keeps a smaller copy of each, so the widget stays fast. It slides by itself every 12 seconds or with the arrows. Each widget can show its own album.
 - **Trains and buses:** live next-bus times at stops you choose (or find near you), and MRT line disruption alerts. Each widget can show its own place, like Home or Office. Needs your own free LTA DataMall key, which you paste into the app; it never leaves the phone.
 
-The app and the widgets follow a Light, Dark or System theme you pick in Settings (the gear on each screen). The look follows Purrdo: colours mixed from one teal seed, big titles, rounded cards.
+- **Lock screen:** a one-tap widget that locks the phone like the power button, so fingerprint and face unlock keep working. It uses an accessibility service that listens to nothing and only presses lock. Setting it up once: on Android 13 and later, allow restricted settings in Purrlook's App info; switch on "Purrlook lock" under Accessibility; set Purrlook's battery use to Unrestricted, because some phones' battery savers stop the service. Tapping the widget before that opens these steps in the app.
+
+The app and the widgets follow a Light, Dark or System theme you pick in Settings (the gear on each screen). The look follows the design page: a warm off-white ground, white cards with rounded corners, one teal accent, Space Grotesk for titles and big numbers and Inter for text (both under the SIL Open Font License, in `app/src/main/assets/licenses`). Up is blue with ▲ and down is orange with ▼.
 
 Widgets update about every 15 minutes (Android's shortest interval), and the ↻ button on a widget updates it now. Bus times on the widget are clock times, because a widget can't count down between updates; the app shows minutes.
 

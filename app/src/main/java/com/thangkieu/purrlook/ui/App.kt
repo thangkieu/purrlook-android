@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +33,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import android.content.Intent
+import com.thangkieu.purrlook.lock.LockActivity
+import com.thangkieu.purrlook.lock.LockService
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -64,7 +71,7 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
                     tabs.forEachIndexed { i, label ->
                         NavigationBarItem(
                             selected = tab == i,
@@ -72,9 +79,11 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                             icon = { Icon(painterResource(tabIcons[i]), contentDescription = null) },
                             label = { Text(label, style = MaterialTheme.typography.labelMedium) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                indicatorColor = MaterialTheme.colorScheme.primary,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         )
                     }
@@ -94,7 +103,7 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
     }
 
     if (settings) {
-        ModalBottomSheet(onDismissRequest = { settings = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        ModalBottomSheet(onDismissRequest = { settings = false }, containerColor = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Settings", style = MaterialTheme.typography.headlineSmall)
                 Overline("Theme")
@@ -113,12 +122,36 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                     }
                 }
                 Hint("System follows your phone's dark mode. The widgets on your home screen use the same choice.")
+                Overline("Lock screen widget", Modifier.padding(top = 8.dp))
+                LockStatus()
                 Overline("About", Modifier.padding(top = 8.dp))
                 val version = remember {
                     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
                 }
                 Hint("Purrlook $version · prices from Yahoo Finance's free feed, buses and alerts from LTA DataMall")
             }
+        }
+    }
+}
+
+/** Whether the tap-to-lock widget can work yet, with a button to the setup steps. */
+@Composable
+private fun LockStatus() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(LockService.isRunning) }
+    // Read again each time you come back from Settings.
+    LifecycleResumeEffect(Unit) {
+        on = LockService.isRunning
+        onPauseOrDispose { }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Hint(
+            if (on) "Ready. Tap the Lock screen widget to lock your phone; fingerprint and face unlock still work."
+            else "Needs a one-time setup under Accessibility before the Lock screen widget can lock your phone.",
+            Modifier.weight(1f),
+        )
+        Button(onClick = { context.startActivity(LockActivity.guide(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
+            Text(if (on) "Steps" else "Set up")
         }
     }
 }

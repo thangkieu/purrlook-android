@@ -1,6 +1,16 @@
 package com.thangkieu.purrlook.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -13,8 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,18 +48,18 @@ import com.thangkieu.purrlook.widgets.ChartBitmap
 /** Opens the settings sheet; the app shell provides it so every screen's title can show the gear. */
 val LocalOpenSettings = compositionLocalOf<() -> Unit> { {} }
 
-/** A big title like Purrdo's list names, with a short line under it and buttons on the right. */
+/** The screen's name in Space Grotesk, with a short line under it and buttons on the right, as on the design page. */
 @Composable
 fun ScreenTitle(text: String, subtitle: String? = null, trailing: @Composable RowScope.() -> Unit = {}) {
     val openSettings = LocalOpenSettings.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 28.dp, bottom = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 24.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(text, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
+            Text(text, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
             if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
         trailing()
@@ -61,17 +69,19 @@ fun ScreenTitle(text: String, subtitle: String? = null, trailing: @Composable Ro
     }
 }
 
-/** A rounded card on the tinted background, like Purrdo's task rows. */
+/** A heading above a white card with 16dp corners, the design page's grouping. */
 @Composable
 fun Section(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-    ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            content()
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (title != null) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 4.dp))
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
         }
     }
 }
@@ -81,29 +91,45 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 
-/** A rounded chip that fills teal when picked, Purrdo's filter chip look. */
+/**
+ * The design page's chip: 40dp tall and fully round, teal with white bold text when picked,
+ * white with a grey edge when not. [small] is the squarer 10dp chip used for bus numbers and lines.
+ */
 @Composable
-fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    FilterChip(
-        selected = selected,
+fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(if (small) 10.dp else 20.dp)
+    Surface(
         onClick = onClick,
-        label = { Row(Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) { label() } },
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            labelColor = MaterialTheme.colorScheme.onSurface,
-            selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = MaterialTheme.colorScheme.outlineVariant,
-            selectedBorderColor = Color.Transparent,
-        ),
-    )
+        modifier = modifier.semantics { this.selected = selected }.heightIn(min = if (small) 34.dp else 40.dp),
+        shape = shape,
+        color = if (selected) c.primary else c.surfaceContainerLowest,
+        contentColor = if (selected) c.onPrimary else c.onSurface,
+        border = if (selected) null else BorderStroke(1.dp, c.outline),
+    ) {
+        Box(Modifier.padding(horizontal = if (small) 10.dp else 16.dp), contentAlignment = Alignment.Center) {
+            ProvideTextStyle(
+                (if (small) MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp) else MaterialTheme.typography.bodyMedium)
+                    .copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+            ) { Box(Modifier.heightIn(min = if (small) 34.dp else 40.dp), contentAlignment = Alignment.Center) { label() } }
+        }
+    }
 }
+
+/** Text boxes as on the design page: white, 14dp corners, a grey edge that turns teal while typing. */
+val FieldShape = RoundedCornerShape(14.dp)
+
+@Composable
+fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+)
+
+/** A thin line between rows in a card. */
+@Composable
+fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
 /** Today's price line, the same drawing as the widget's chart. Nothing shows with fewer than two prices. */
 @Composable
@@ -144,13 +170,26 @@ fun PriceChart(points: List<Double>, previousClose: Double?, modifier: Modifier 
     }
 }
 
-/** A small label above a group of rows, in caps like Purrdo's group headings. */
+/** A small grey label in caps, like "BUSES · LIVE" on the design page. */
 @Composable
 fun Overline(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
-        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.4.sp, fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,
+    )
+}
+
+/** A short orange note on a pale orange ground, as the design page marks what isn't live. */
+@Composable
+fun Note(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onTertiaryContainer,
+        modifier = modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     )
 }

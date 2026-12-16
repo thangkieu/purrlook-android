@@ -15,8 +15,8 @@ import com.thangkieu.purrlook.core.Chart
  * The middle shades read on both light and dark cards, so the picture doesn't depend on the theme.
  */
 object ChartBitmap {
-    const val UP = 0xFF2F6FE0.toInt()
-    const val DOWN = 0xFFD9640F.toInt()
+    const val UP = 0xFF1D5FD1.toInt()
+    const val DOWN = 0xFFB44A00.toInt()
     const val FLAT = 0xFF8A969C.toInt()
 
     fun draw(points: List<Double>, previousClose: Double?, width: Int, height: Int, density: Float): Bitmap? {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -27,13 +28,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,8 +110,9 @@ fun TransitScreen() {
             }
         }
         KeySection(s)
-        Section("Places") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Places", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 s.places.forEach { p ->
                     Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text(p.name) })
                 }
@@ -138,7 +139,7 @@ fun TransitScreen() {
         AlertDialog(
             onDismissRequest = { naming = null },
             title = { Text(if (p.name.isEmpty()) "New place" else "Rename place") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Jurong East") }) },
+            text = { OutlinedTextField(colors = fieldColors(), shape = FieldShape, value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Jurong East") }) },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     val clean = name.trim()
@@ -187,7 +188,7 @@ private fun KeySection(s: AppState) {
     var checking by remember { mutableStateOf(false) }
     Section("LTA DataMall key") {
         Hint("Bus times and train alerts come from LTA DataMall. It needs a free key, which LTA emails you after you sign up at datamall.lta.gov.sg. The key stays on this phone.")
-        OutlinedTextField(
+        OutlinedTextField(colors = fieldColors(), shape = FieldShape,
             value = draft,
             onValueChange = { draft = it.trim(); result = null },
             modifier = Modifier.fillMaxWidth(),
@@ -256,8 +257,8 @@ private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place)
         place.stops.forEach { stop ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(stop.name, fontWeight = FontWeight.Bold)
-                    Hint("${stop.code} · ${stop.road}")
+                    Text(stop.name, style = MaterialTheme.typography.titleMedium)
+                    Hint("Stop ${stop.code} · ${stop.road}")
                 }
                 IconButton(onClick = { onChange { p -> p.copy(stops = p.stops.filter { it.code != stop.code }) } }) {
                     Icon(Icons.Filled.Close, contentDescription = "Remove ${stop.name}")
@@ -265,7 +266,7 @@ private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place)
             }
             val services = s.arrivals[stop.code].orEmpty().map { it.no }.union(stop.hidden).toList()
             if (services.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     services.forEach { no ->
                         val hidden = no in stop.hidden
                         Pill(
@@ -279,15 +280,20 @@ private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place)
                                 }
                             },
                             label = { Text(no) },
+                            small = true,
                         )
                     }
                 }
                 Hint("Tap a bus number to show or hide it")
             }
-            HorizontalDivider()
+            RowDivider()
         }
 
-        OutlinedButton(onClick = {
+        Button(
+            shape = FieldShape,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            onClick = {
             message = null
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 scope.launch {
@@ -301,7 +307,7 @@ private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place)
             }
         }) { Text("Find stops near me") }
 
-        OutlinedTextField(
+        OutlinedTextField(colors = fieldColors(), shape = FieldShape,
             value = query,
             onValueChange = { query = it; nearby = emptyList() },
             modifier = Modifier.fillMaxWidth(),
@@ -344,17 +350,19 @@ private fun StopsSection(s: AppState, place: Place, onChange: ((Place) -> Place)
 @Composable
 private fun LinesSection(place: Place, onChange: ((Place) -> Place) -> Unit) {
     Section("MRT line alerts") {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Lta.LINES.forEach { (code, name) ->
                 val on = code in place.lines
                 Pill(
                     selected = on,
                     onClick = { onChange { p -> p.copy(lines = if (on) p.lines - code else p.lines + code) } },
                     label = { Text(name) },
+                    small = true,
                 )
             }
         }
-        Hint("Pick the lines you take from here. A disruption on one of them shows on the widget in orange. LTA doesn't publish live train arrival times, so this version shows line alerts only.")
+        Hint("Pick the lines you take from here. A disruption on one of them shows on the widget in orange.")
+        Note("LTA doesn't publish live train arrival times, so this version shows line alerts only. Bus times are live.")
     }
 }
 
@@ -370,7 +378,7 @@ private fun LivePreview(s: AppState, place: Place) {
     Section("Next buses") {
         if (place.stops.isEmpty()) Hint("Add a bus stop above.")
         place.stops.forEach { stop ->
-            Text(stop.name, fontWeight = FontWeight.Bold)
+            Text(stop.name, style = MaterialTheme.typography.titleMedium)
             val services = s.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }
             if (services.isEmpty()) Hint(if (s.transitUpdatedAt == 0L) "Not loaded yet" else "No buses right now")
             services.forEach { bus ->

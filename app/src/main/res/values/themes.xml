@@ -5,6 +5,12 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <color name="purrlook_background">#F6F8F7</color>
+    <!-- The lock tap: see-through and with no animation, so locking shows no screen of its own. -->
+    <style name="Theme.Purrlook.Lock" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="purrlook_background">#F3F1EC</color>
     <color name="purrlook_accent">#0E6E66</color>
 </resources>

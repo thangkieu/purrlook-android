@@ -8,6 +8,7 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.updateAll
 import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.lock.LockWidgetProvider
 import com.thangkieu.purrlook.work.Refresh
 
 object Widgets {
@@ -22,6 +23,7 @@ object Widgets {
     suspend fun restyle(context: Context) {
         runCatching { StocksWidgetReceiver.restyle(context, Store.get(context)) }
         runCatching { TransitWidget().updateAll(context) }
+        runCatching { LockWidgetProvider.updateAll(context, Store.get(context)) }
     }
 
     fun photoIds(context: Context): IntArray =

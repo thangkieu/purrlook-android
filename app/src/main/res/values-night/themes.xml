@@ -5,5 +5,5 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <color name="purrlook_background">#121517</color>
+    <color name="purrlook_background">#121416</color>
 </resources>

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,13 +23,16 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -153,7 +158,7 @@ fun StocksScreen() {
         AlertDialog(
             onDismissRequest = { naming = null },
             title = { Text(if (w.name.isEmpty()) "New list" else "Rename list") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Vietnam") }) },
+            text = { OutlinedTextField(colors = fieldColors(), shape = FieldShape, value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Vietnam") }) },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     val clean = name.trim()
@@ -195,26 +200,26 @@ private fun ListCard(
     onChange: ((Watchlist) -> Watchlist) -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Section(modifier = Modifier.animateContentSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Overline(list.name, Modifier.weight(1f))
-            Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "List options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Rename list") }, onClick = { menu = false; onRename() })
-                    if (onDelete != null) {
-                        DropdownMenuItem(text = { Text("Delete list", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
-                    }
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(list.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = "List options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Rename list") }, onClick = { menu = false; onRename() })
+                if (onDelete != null) {
+                    DropdownMenuItem(text = { Text("Delete list", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
                 }
             }
         }
+    }
+    Section(modifier = Modifier.animateContentSize().padding(top = 0.dp)) {
         when (list.symbols.size) {
             0 -> Hint("Nothing in this list yet. Add a ticker below.")
             1 -> Single(state, list.symbols.first(), onRemove = { onChange { it.copy(symbols = emptyList()) } })
             else -> list.symbols.forEachIndexed { i, symbol ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                if (i > 0) RowDivider()
                 TickerRow(
                     state, symbol,
                     canUp = i > 0,
@@ -322,39 +327,66 @@ private fun AddTicker(list: Watchlist, onAdd: (SearchHit) -> Unit) {
             emptyList()
         }
     }
-    Section("Add to ${list.name}") {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Add a ticker to ${list.name}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
+            colors = fieldColors(),
+            shape = RoundedCornerShape(16.dp),
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             singleLine = true,
-            shape = MaterialTheme.shapes.large,
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             placeholder = { Text("Name or code, like DBS or VOO") },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = {}),
         )
         error?.let { Hint(it) }
-        hits.forEach { hit ->
-            val added = hit.symbol in list.symbols
-            Row(
-                Modifier.fillMaxWidth().clickable(enabled = !added) { onAdd(hit); query = "" }.padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        val typed = query.trim().uppercase()
+        val showTyped = query.isNotBlank() && hits.none { it.symbol.equals(typed, ignoreCase = true) }
+        if (hits.isNotEmpty() || showTyped) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(hit.symbol, style = MaterialTheme.typography.titleSmall)
-                    Hint(listOf(hit.name, hit.exchange).filter { it.isNotBlank() }.joinToString(" · "))
+                hits.forEachIndexed { i, hit ->
+                    if (i > 0) RowDivider()
+                    val added = hit.symbol in list.symbols
+                    HitRow(
+                        title = hit.symbol,
+                        subtitle = listOf(hit.name, hit.exchange).filter { it.isNotBlank() }.joinToString(" · "),
+                        added = added,
+                    ) { onAdd(hit); query = "" }
                 }
-                Text(if (added) "Added" else "Add", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                if (showTyped) {
+                    if (hits.isNotEmpty()) RowDivider()
+                    HitRow(title = typed, subtitle = "Add as typed", added = false) {
+                        onAdd(SearchHit(typed, "", Format.market(typed)))
+                        query = ""
+                    }
+                }
             }
         }
-        if (query.isNotBlank() && hits.none { it.symbol.equals(query.trim(), ignoreCase = true) }) {
-            TextButton(onClick = {
-                val symbol = query.trim().uppercase()
-                onAdd(SearchHit(symbol, "", Format.market(symbol)))
-                query = ""
-            }) { Text("Add “${query.trim().uppercase()}” as typed") }
+        Hint("Type a name or code. London ends in .L, SGX in .SI and Vietnam (HOSE) in .VN, like FPT.VN. US tickers are as on IBKR, like VOO.")
+    }
+}
+
+/** One search result: the code in bold, the name under it and a teal plus, as on the design page. */
+@Composable
+private fun HitRow(title: String, subtitle: String, added: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = !added, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (subtitle.isNotBlank()) Hint(subtitle)
         }
-        Hint("London tickers end in .L, SGX in .SI and Vietnam (HOSE) in .VN, like FPT.VN. US tickers are as on IBKR, like VOO.")
+        if (added) {
+            Text("Added", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Icon(Icons.Filled.Add, contentDescription = "Add $title", tint = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 

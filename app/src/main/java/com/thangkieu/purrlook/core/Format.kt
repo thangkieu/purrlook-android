@@ -51,6 +51,15 @@ object Format {
         else -> "US"
     }
 
+    /** Where a ticker trades, in words, for the small card: "London", "Singapore", "Vietnam" or "US". */
+    fun place(symbol: String): String = when {
+        symbol.endsWith(".L") -> "London"
+        symbol.endsWith(".SI") -> "Singapore"
+        symbol.endsWith(".VN") || symbol.endsWith(".HN") -> "Vietnam"
+        symbol.contains('.') -> symbol.substringAfterLast('.')
+        else -> "US"
+    }
+
     fun clock(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String =
         DateTimeFormatter.ofPattern("h:mm a", locale).withZone(zone).format(Instant.ofEpochMilli(epochMillis))
 

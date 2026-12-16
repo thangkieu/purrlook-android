@@ -156,59 +156,76 @@ private class StockCards(private val context: Context, private val widgetId: Int
         val tint = Tint(context, state.themeMode)
         tint.card(views, R.id.card)
 
-        views.setTextViewText(R.id.list_name, list.name.uppercase())
+        views.setTextViewText(R.id.list_name, list.name)
         tint.text(views, R.id.list_name, Role.Accent)
+        tint.text(views, R.id.header_time, Role.Muted)
 
         val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
         val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110).takeIf { it > 0 } ?: 110
         val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110).takeIf { it > 0 } ?: 110
         val compact = widthDp < 200
+        val several = state.watchlists.size > 1
 
         var extra = 0
+        var timeOnTop = false
         when {
             list.symbols.isEmpty() -> {
+                views.setViewVisibility(R.id.header, View.VISIBLE)
+                views.setTextViewText(R.id.header_time, "")
                 views.setViewVisibility(R.id.single, View.GONE)
                 views.setViewVisibility(R.id.rows, View.GONE)
             }
             compact || list.symbols.size == 1 -> {
-                single(views, tint, list.symbols.first(), widthDp, heightDp, compact)
+                // The design's small card has no list name; show it only when there are lists to swipe between.
+                views.setViewVisibility(R.id.header, if (several) View.VISIBLE else View.GONE)
+                views.setTextViewText(R.id.header_time, "")
+                single(views, tint, list.symbols.first(), widthDp, heightDp, compact, several)
                 extra = list.symbols.size - 1
             }
             else -> {
+                views.setViewVisibility(R.id.header, View.VISIBLE)
                 views.setViewVisibility(R.id.single, View.GONE)
                 views.setViewVisibility(R.id.rows, View.VISIBLE)
                 views.removeAllViews(R.id.rows)
-                // Header and footer take about 60dp; each row about 26dp.
-                val fit = ((heightDp - 64) / 26).coerceIn(1, 10)
+                timeOnTop = state.quotesUpdatedAt > 0
+                views.setTextViewText(R.id.header_time, if (timeOnTop) "Delayed · " + Format.clock(state.quotesUpdatedAt) else "")
+                // The top line and the footer take about 66dp; each row about 24dp.
+                val fit = ((heightDp - 66) / 24).coerceIn(1, 10)
                 list.symbols.take(fit).forEach { views.addView(R.id.rows, row(tint, it)) }
                 extra = list.symbols.size - fit
             }
         }
 
-        views.setTextViewText(R.id.footer, footer(list, position, extra))
+        val foot = footer(list, position, extra, timeOnTop)
+        views.setTextViewText(R.id.footer, foot)
+        views.setViewVisibility(R.id.footer, if (foot.isEmpty()) View.GONE else View.VISIBLE)
         tint.text(views, R.id.footer, Role.Muted)
         views.setOnClickFillInIntent(R.id.card, Intent().putExtra(StocksWidgetReceiver.EXTRA_LIST, list.id))
         return views
     }
 
-    private fun single(views: RemoteViews, tint: Tint, symbol: String, widthDp: Int, heightDp: Int, compact: Boolean) {
+    private fun single(views: RemoteViews, tint: Tint, symbol: String, widthDp: Int, heightDp: Int, compact: Boolean, header: Boolean) {
         views.setViewVisibility(R.id.single, View.VISIBLE)
         views.setViewVisibility(R.id.rows, View.GONE)
         val q = state.quotes[symbol]
         views.setTextViewText(R.id.symbol, Format.shortSymbol(symbol))
         tint.text(views, R.id.symbol, Role.Text)
-        val name = state.displayName(symbol).ifBlank { Format.market(symbol) }
-        views.setTextViewText(R.id.name, name + (q?.currency?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""))
+        // "London · Vanguard S&P 500", like the design's "London · ETF".
+        val name = listOf(Format.place(symbol), state.displayName(symbol)).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+        views.setTextViewText(R.id.name, name)
         tint.text(views, R.id.name, Role.Muted)
         views.setTextViewText(R.id.price, q?.let { Format.price(it.price, it.currency) } ?: "–")
         tint.text(views, R.id.price, Role.Text)
         views.setTextViewText(R.id.change, Format.percent(q?.changePercent))
         tint.text(views, R.id.change, changeRole(q?.changePercent))
 
-        // The chart fills what's left under the price: roughly the card minus 120dp of text.
+        // A wide card puts today's chart beside the price; a small one puts it under, when there's room.
         val density = context.resources.displayMetrics.density
-        val chartWdp = (widthDp - 52).coerceAtLeast(0)
-        val chartHdp = (heightDp - (if (compact) 128 else 120)).coerceAtLeast(0)
+        val textHdp = 112 + (if (header) 18 else 0)
+        val sideWdp = (widthDp - 36 - 150 - 14).coerceAtLeast(0)
+        val side = !compact && sideWdp >= 60
+        val chartWdp = if (side) sideWdp else (widthDp - 36).coerceAtLeast(0)
+        val chartHdp = if (side) 96 else (heightDp - textHdp - 46).coerceAtLeast(0)
         val bmp = q?.points?.let {
             ChartBitmap.draw(
                 it, q.previousClose,
@@ -217,11 +234,14 @@ private class StockCards(private val context: Context, private val widgetId: Int
                 density,
             )
         }
+        val target = if (side) R.id.chart_side else R.id.chart
+        val other = if (side) R.id.chart else R.id.chart_side
+        views.setViewVisibility(other, View.GONE)
         if (bmp != null && chartHdp >= 24) {
-            views.setViewVisibility(R.id.chart, View.VISIBLE)
-            views.setImageViewBitmap(R.id.chart, bmp)
+            views.setViewVisibility(target, View.VISIBLE)
+            views.setImageViewBitmap(target, bmp)
         } else {
-            views.setViewVisibility(R.id.chart, View.GONE)
+            views.setViewVisibility(target, View.GONE)
         }
     }
 
@@ -230,6 +250,9 @@ private class StockCards(private val context: Context, private val widgetId: Int
         val q = state.quotes[symbol]
         r.setTextViewText(R.id.row_symbol, Format.shortSymbol(symbol))
         tint.text(r, R.id.row_symbol, Role.Text)
+        r.setTextViewText(R.id.row_tag, Format.market(symbol))
+        tint.text(r, R.id.row_tag, Role.Muted)
+        tint.tag(r, R.id.row_tag)
         r.setTextViewText(R.id.row_price, q?.let { Format.price(it.price, it.currency) } ?: "–")
         tint.text(r, R.id.row_price, Role.Text)
         r.setTextViewText(R.id.row_change, Format.percent(q?.changePercent))
@@ -237,13 +260,13 @@ private class StockCards(private val context: Context, private val widgetId: Int
         return r
     }
 
-    private fun footer(list: Watchlist, position: Int, extra: Int): String {
+    private fun footer(list: Watchlist, position: Int, extra: Int, timeOnTop: Boolean): String {
         val parts = mutableListOf<String>()
         when {
             list.symbols.isEmpty() -> parts += "No tickers in this list yet"
             state.stocksError != null && state.quotesUpdatedAt == 0L -> parts += state.stocksError!!
             state.quotesUpdatedAt == 0L -> parts += "Open Purrlook to load prices"
-            else -> parts += "Delayed · " + Format.clock(state.quotesUpdatedAt)
+            !timeOnTop -> parts += "Delayed · " + Format.clock(state.quotesUpdatedAt)
         }
         if (extra > 0) parts += "+$extra more"
         if (state.watchlists.size > 1) parts += "${position + 1} of ${state.watchlists.size}"

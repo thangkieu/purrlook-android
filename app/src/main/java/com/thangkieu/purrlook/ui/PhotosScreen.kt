@@ -18,6 +18,16 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -82,8 +92,8 @@ fun PhotosScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenTitle("Photos", "${s.albums.sumOf { it.photos.size }} photos in ${s.albums.size} albums")
-        Section("Albums") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 s.albums.forEach { a ->
                     Pill(
                         selected = a.id == album?.id,
@@ -101,14 +111,14 @@ fun PhotosScreen() {
             }
         }
         if (album != null) {
-            Section(album.name) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PhotoGrid(album, importing, onAdd = {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }, onHold = { removing = it })
                 Hint("Add opens Android's photo picker, so Purrlook only sees the photos you choose. It keeps a smaller copy of each one. Hold a photo to remove it.")
             }
         }
-        Section("Slideshow") {
+        Section("Slideshow", Modifier.padding(top = 6.dp)) {
             Toggle("Slide by itself", "While the home screen is showing, about every 12 seconds", s.slideAuto) { v ->
                 scope.launch { Store.update(context) { it.copy(slideAuto = v) } }
             }
@@ -127,7 +137,7 @@ fun PhotosScreen() {
         AlertDialog(
             onDismissRequest = { naming = null },
             title = { Text(if (a.name.isEmpty()) "New album" else "Rename album") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Family") }) },
+            text = { OutlinedTextField(colors = fieldColors(), shape = FieldShape, value = name, onValueChange = { name = it }, singleLine = true, placeholder = { Text("Family") }) },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     val clean = name.trim()
@@ -200,9 +210,25 @@ private fun PhotoGrid(album: Album, importing: Boolean, onAdd: () -> Unit, onHol
     cells.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             row.forEach { name ->
+                val edge = MaterialTheme.colorScheme.outline
                 Box(
-                    Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                    Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp))
+                        .then(
+                            if (name == null) {
+                                Modifier.drawBehind {
+                                    val w = 2.dp.toPx()
+                                    drawRoundRect(
+                                        edge,
+                                        topLeft = Offset(w / 2, w / 2),
+                                        size = Size(size.width - w, size.height - w),
+                                        cornerRadius = CornerRadius(10.dp.toPx()),
+                                        style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                                    )
+                                }
+                            } else {
+                                Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                            },
+                        )
                         .combinedClickable(
                             onClick = { if (name == null) onAdd() },
                             onLongClick = { if (name != null) onHold(name) },
@@ -210,7 +236,10 @@ private fun PhotoGrid(album: Album, importing: Boolean, onAdd: () -> Unit, onHol
                     contentAlignment = Alignment.Center,
                 ) {
                     if (name == null) {
-                        Text(if (importing) "Adding…" else "+ Add", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (!importing) Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(if (importing) "Adding…" else "Add", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        }
                     } else {
                         Thumb(name)
                     }
@@ -234,9 +263,9 @@ private fun Thumb(name: String) {
 
 @Composable
 internal fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Hint(subtitle)
         }
         Switch(checked = checked, onCheckedChange = onChange)

@@ -2,10 +2,12 @@
 <!-- Widget colours. values-night has the dark ones; the launcher picks them when Purrlook's theme is System. -->
 <resources>
     <color name="w_card">#FFFFFFFF</color>
-    <color name="w_text">#FF10222B</color>
-    <color name="w_muted">#FF50636C</color>
+    <color name="w_text">#FF17191C</color>
+    <color name="w_muted">#FF5B6066</color>
     <color name="w_up">#FF1D5FD1</color>
     <color name="w_down">#FFB44A00</color>
     <color name="w_accent">#FF0E6E66</color>
-    <color name="w_chip">#FFE4F0EE</color>
+    <color name="w_chip">#FFE2ECEA</color>
+    <color name="w_tag">#FFEEF1F0</color>
+    <color name="w_line">#FFE3E6E5</color>
 </resources>

@@ -79,4 +79,11 @@ class FormatTest {
         assertEquals("Home", state.placeFor(9)?.name)
         assertEquals("Favourites", state.albumFor(6)?.name)
     }
+
+    @Test fun placeNamesWhereATickerTrades() {
+        assertEquals("London", Format.place("VUAA.L"))
+        assertEquals("Singapore", Format.place("D05.SI"))
+        assertEquals("Vietnam", Format.place("FPT.VN"))
+        assertEquals("US", Format.place("VOO"))
+    }
 }

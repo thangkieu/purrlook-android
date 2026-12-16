@@ -34,6 +34,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.BusService
@@ -104,7 +105,7 @@ private fun TransitContent(state: AppState, place: Place?) {
             .fillMaxSize()
             .background(Look.background)
             .cornerRadius(24.dp)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .clickable(actionStartActivity(openApp(context, 2))),
     ) {
         if (place == null) {
@@ -114,7 +115,7 @@ private fun TransitContent(state: AppState, place: Place?) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 place.name,
-                style = TextStyle(color = Look.text, fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(),
             )
@@ -131,7 +132,7 @@ private fun ColumnScope.SmallTransit(state: AppState, place: Place) {
     val rows = busRows(state, place).take(3)
     rows.forEach { row ->
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(row.service.no, style = TextStyle(color = Look.text, fontSize = 14.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.width(44.dp), maxLines = 1)
+            Text("Bus " + row.service.no, style = TextStyle(color = Look.text, fontSize = 14.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.defaultWeight(), maxLines = 1)
             Text(busTimes(row.service, now, 1), style = TextStyle(color = Look.text, fontSize = 14.sp), maxLines = 1)
         }
     }
@@ -147,22 +148,26 @@ private fun ColumnScope.WideTransit(state: AppState, place: Place) {
     val tall = LocalSize.current.height >= 200.dp
     Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
         Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-            Text("BUSES · LIVE", style = TextStyle(color = Look.muted, fontSize = 10.sp, fontWeight = FontWeight.Medium))
+            Text("BUSES · LIVE", style = TextStyle(color = Look.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium))
+            Spacer(GlanceModifier.height(3.dp))
             val rows = busRows(state, place).take(if (tall) 9 else 4)
             val manyStops = place.stops.size > 1
             rows.forEach { row ->
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(row.service.no, style = TextStyle(color = Look.text, fontSize = 14.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.width(44.dp), maxLines = 1)
-                    Text(busTimes(row.service, now, 2), style = TextStyle(color = Look.text, fontSize = 13.sp), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+                    Text(busTimes(row.service, now, 2), style = TextStyle(color = Look.text, fontSize = 13.sp, textAlign = TextAlign.End), maxLines = 1, modifier = GlanceModifier.defaultWeight())
                     if (manyStops) Text(row.stopName, style = TextStyle(color = Look.muted, fontSize = 10.sp), maxLines = 1, modifier = GlanceModifier.width(64.dp))
                 }
             }
             if (rows.isEmpty()) EmptyBuses(state, place)
         }
         if (place.lines.isNotEmpty()) {
-            Spacer(GlanceModifier.width(10.dp))
+            Spacer(GlanceModifier.width(12.dp))
+            Spacer(GlanceModifier.width(1.dp).fillMaxHeight().background(Look.line))
+            Spacer(GlanceModifier.width(12.dp))
             Column(modifier = GlanceModifier.width(104.dp).fillMaxHeight()) {
-                Text("MRT · ALERTS", style = TextStyle(color = Look.muted, fontSize = 10.sp, fontWeight = FontWeight.Medium))
+                Text("MRT · ALERTS", style = TextStyle(color = Look.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium))
+                Spacer(GlanceModifier.height(3.dp))
                 LineAlerts(state, place, compact = false)
             }
         }

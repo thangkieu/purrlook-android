@@ -16,13 +16,15 @@ import androidx.glance.color.ColorProvider as DayNight
 
 /** One widget colour, light and dark, plus the resource the launcher switches by itself when the theme is System. */
 enum class Role(val light: Color, val dark: Color, val res: Int) {
-    Card(Color(0xFFFFFFFF), Color(0xFF152224), R.color.w_card),
-    Text(Color(0xFF10222B), Color(0xFFE6ECEE), R.color.w_text),
-    Muted(Color(0xFF50636C), Color(0xFFB4C2C8), R.color.w_muted),
+    Card(Color(0xFFFFFFFF), Color(0xFF1E2124), R.color.w_card),
+    Text(Color(0xFF17191C), Color(0xFFECEDEA), R.color.w_text),
+    Muted(Color(0xFF5B6066), Color(0xFFA3A9AE), R.color.w_muted),
     Up(Color(0xFF1D5FD1), Color(0xFF8AB4FF), R.color.w_up),
     Down(Color(0xFFB44A00), Color(0xFFFFA266), R.color.w_down),
-    Accent(Color(0xFF0E6E66), Color(0xFF87C3BC), R.color.w_accent),
-    Chip(Color(0xFFE4F0EE), Color(0xFF233436), R.color.w_chip);
+    Accent(Color(0xFF0E6E66), Color(0xFF6FC2B8), R.color.w_accent),
+    Chip(Color(0xFFE2ECEA), Color(0xFF1D3A37), R.color.w_chip),
+    Tag(Color(0xFFEEF1F0), Color(0xFF2C3035), R.color.w_tag),
+    Line(Color(0xFFE3E6E5), Color(0xFF2C3035), R.color.w_line);
 
     fun pick(dark: Boolean) = if (dark) this.dark else light
 }
@@ -42,6 +44,7 @@ class Palette(private val mode: ThemeMode) {
     val accent = of(Role.Accent)
     val chip = of(Role.Chip)
     val alert = down
+    val line = of(Role.Line)
 }
 
 val LocalPalette = staticCompositionLocalOf { Palette(ThemeMode.System) }
@@ -56,6 +59,7 @@ object Look {
     val accent: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.accent
     val chip: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.chip
     val alert: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.alert
+    val line: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.line
 }
 
 /**
@@ -80,6 +84,16 @@ class Tint(private val context: Context, private val mode: ThemeMode) {
             ThemeMode.System -> R.drawable.w_card
             ThemeMode.Light -> R.drawable.w_card_light
             ThemeMode.Dark -> R.drawable.w_card_dark
+        }
+        views.setInt(id, "setBackgroundResource", bg)
+    }
+
+    /** The small grey exchange tag beside a ticker, like LSE or SGX. */
+    fun tag(views: RemoteViews, id: Int) {
+        val bg = when (mode) {
+            ThemeMode.System -> R.drawable.w_tag
+            ThemeMode.Light -> R.drawable.w_tag_light
+            ThemeMode.Dark -> R.drawable.w_tag_dark
         }
         views.setInt(id, "setBackgroundResource", bg)
     }
