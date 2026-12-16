@@ -22,7 +22,7 @@ Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore.
 
 1. On your phone, open this repository's **Releases** page (signed in to GitHub) and download **purrlook.apk** from the newest release, called latest.
 2. Open the downloaded file. Android asks whether to allow installing apps from that source. Allow it, then tap **Install**.
-3. Long-press your home screen, tap **Widgets**, find **Purrlook**, and drag out Stocks, Photos, Trains and buses, Lịch âm or Lock screen.
+3. Long-press your home screen, tap **Widgets**, find **Purrlook**, and drag out Stocks, Photos, Transport, Lịch âm or Lock screen.
 
 Each new build is signed with the same key, so later versions install over the old one and keep your settings.
 
@@ -33,3 +33,7 @@ Each new build is signed with the same key, so later versions install over the o
 ```
 
 Needs JDK 17 and the Android SDK (API 35).
+
+## Copyright
+
+© 2026 thangkieu. All rights reserved. See LICENSE.

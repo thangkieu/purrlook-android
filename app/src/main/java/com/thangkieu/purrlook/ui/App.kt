@@ -43,6 +43,15 @@ import com.thangkieu.purrlook.lock.LockActivity
 import com.thangkieu.purrlook.lock.LockAdmin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.ThemeMode
@@ -133,8 +142,36 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
                 }
                 Hint("Purrlook $version · prices from Yahoo Finance's free feed, buses and alerts from LTA DataMall")
+                Credit(Modifier.fillMaxWidth().padding(top = 12.dp))
             }
         }
+    }
+}
+
+/** The same sign-off as thangkieu's other apps: "Made with ❤ by thangkieu" and the copyright line. */
+@Composable
+private fun Credit(modifier: Modifier = Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val credit = buildAnnotatedString {
+        append("Made with ")
+        withStyle(SpanStyle(color = MaterialTheme.colorScheme.error)) { append("❤") }
+        append(" by ")
+        withLink(
+            LinkAnnotation.Url(
+                "https://me.purrspective.uk",
+                TextLinkStyles(SpanStyle(fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)),
+            ),
+        ) { append("thangkieu") }
+    }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(credit, style = MaterialTheme.typography.labelMedium, color = muted, textAlign = TextAlign.Center)
+        Text(
+            "© 2026 thangkieu. All rights reserved.",
+            style = MaterialTheme.typography.labelSmall,
+            color = muted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
