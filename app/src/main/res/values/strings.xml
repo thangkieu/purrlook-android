@@ -7,12 +7,10 @@
     <string name="refresh">Refresh</string>
     <string name="chart">Today\'s price chart</string>
     <string name="widget_transit_label">Trains and buses</string>
-    <string name="widget_transit_description">Next buses at your stops, live, and MRT line alerts.</string>
+    <string name="widget_transit_description">Next buses at your stops, live, and alerts for the MRT lines you pick.</string>
     <string name="widget_photo_label">Photos</string>
-    <string name="widget_photo_description">A slideshow of photos you pick in Purrlook.</string>
+    <string name="widget_photo_description">Photos you pick in Purrlook. Swipe up or down to change photo.</string>
     <string name="photo_empty">Add photos in Purrlook</string>
-    <string name="photo_previous">Previous photo</string>
-    <string name="photo_next">Next photo</string>
     <string name="photo_description">Your photo</string>
     <string name="widget_lock_label">Lock screen</string>
     <string name="widget_lock_description">Tap to lock your screen. Set it up once in Purrlook.</string>

@@ -16,7 +16,7 @@ object Widgets {
     suspend fun redraw(context: Context) {
         runCatching { StocksWidgetReceiver.refreshCards(context) }
         runCatching { TransitWidget().updateAll(context) }
-        runCatching { PhotoWidgetProvider.updateAll(context) }
+        runCatching { PhotoWidgetProvider.refresh(context) }
     }
 
     /** After a theme change: recolour every widget. */

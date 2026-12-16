@@ -5,10 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
@@ -23,10 +25,10 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
-import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
+import androidx.glance.layout.RowScope
+import androidx.glance.layout.size
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -36,7 +38,9 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
+import com.thangkieu.purrlook.core.BusGrid
 import com.thangkieu.purrlook.core.BusService
 import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.Lta
@@ -47,9 +51,10 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Trains and buses at one place: next buses (live, as clock times) and MRT line alerts. */
+/** Trains and buses at one place: next buses (live, as clock times) and, if you picked lines, MRT line alerts. */
 class TransitWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE))
+    // Exact, so the grid knows the real size and fits as many buses as there is room for.
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val widgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(-1)
@@ -60,11 +65,6 @@ class TransitWidget : GlanceAppWidget() {
                 TransitContent(state, state.placeFor(widgetId))
             }
         }
-    }
-
-    companion object {
-        val SMALL = DpSize(110.dp, 110.dp)
-        val WIDE = DpSize(250.dp, 110.dp)
     }
 }
 
@@ -87,25 +87,15 @@ internal fun busTimes(service: BusService, now: Long, max: Int): String {
     return times.joinToString(" · ") { clock.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
 }
 
-internal data class BusRow(val stopName: String, val service: BusService)
-
-internal fun busRows(state: AppState, place: Place): List<BusRow> =
-    place.stops.flatMap { stop ->
-        state.arrivals[stop.code].orEmpty()
-            .filter { it.no !in stop.hidden }
-            .map { BusRow(stop.name, it) }
-    }
-
 @Composable
 private fun TransitContent(state: AppState, place: Place?) {
     val context = LocalContext.current
-    val wide = LocalSize.current.width >= TransitWidget.WIDE.width
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(Look.background)
             .cornerRadius(24.dp)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
             .clickable(actionStartActivity(openApp(context, 2))),
     ) {
         if (place == null) {
@@ -122,57 +112,78 @@ private fun TransitContent(state: AppState, place: Place?) {
             RefreshButton()
         }
         Spacer(GlanceModifier.height(4.dp))
-        if (wide) WideTransit(state, place) else SmallTransit(state, place)
+        Buses(state, place)
+        Spacer(GlanceModifier.defaultWeight())
+        // MRT alerts only when you picked lines for this place.
+        if (place.lines.isNotEmpty()) LineAlerts(state, place)
+        Footer(state)
     }
 }
 
+/** Buses in a grid: two columns once the widget is wide enough, each with a bus icon, its number and the next times. */
 @Composable
-private fun ColumnScope.SmallTransit(state: AppState, place: Place) {
+private fun Buses(state: AppState, place: Place) {
+    val size = LocalSize.current
     val now = System.currentTimeMillis()
-    val rows = busRows(state, place).take(3)
-    rows.forEach { row ->
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Bus " + row.service.no, style = TextStyle(color = Look.text, fontSize = 14.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.defaultWeight(), maxLines = 1)
-            Text(busTimes(row.service, now, 1), style = TextStyle(color = Look.text, fontSize = 14.sp), maxLines = 1)
-        }
+    val cols = if (size.width >= 200.dp) 2 else 1
+    // Inner width after the padding and the gap between columns.
+    val cellWidth = (size.width.value - 28 - (cols - 1) * 12) / cols
+    val times = if (cellWidth >= 132) 2 else 1
+    // Header 32dp, footer 16dp, alert line 18dp, padding 24dp; a row of buses takes about 22dp.
+    val used = 32 + 16 + 24 + (if (place.lines.isNotEmpty()) 18 else 0)
+    val maxLines = ((size.height.value - used) / 22).toInt().coerceIn(1, 9)
+    val groups = place.stops.map { stop ->
+        stop.name to state.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }
     }
-    if (rows.isEmpty()) EmptyBuses(state, place)
-    Spacer(GlanceModifier.defaultWeight())
-    LineAlerts(state, place, compact = true)
-    Footer(state)
-}
-
-@Composable
-private fun ColumnScope.WideTransit(state: AppState, place: Place) {
-    val now = System.currentTimeMillis()
-    val tall = LocalSize.current.height >= 200.dp
-    Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-        Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-            Text("BUSES · LIVE", style = TextStyle(color = Look.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium))
-            Spacer(GlanceModifier.height(3.dp))
-            val rows = busRows(state, place).take(if (tall) 9 else 4)
-            val manyStops = place.stops.size > 1
-            rows.forEach { row ->
-                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.service.no, style = TextStyle(color = Look.text, fontSize = 14.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.width(44.dp), maxLines = 1)
-                    Text(busTimes(row.service, now, 2), style = TextStyle(color = Look.text, fontSize = 13.sp, textAlign = TextAlign.End), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-                    if (manyStops) Text(row.stopName, style = TextStyle(color = Look.muted, fontSize = 10.sp), maxLines = 1, modifier = GlanceModifier.width(64.dp))
+    val lines = BusGrid.plan(groups, cols, maxLines, headings = place.stops.size > 1)
+    if (lines.isEmpty()) {
+        EmptyBuses(state, place)
+        return
+    }
+    Column(modifier = GlanceModifier.fillMaxWidth()) {
+        lines.forEach { line ->
+            when (line) {
+                is BusGrid.Heading -> Text(
+                    line.stop,
+                    style = TextStyle(color = Look.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    modifier = GlanceModifier.padding(top = 2.dp),
+                )
+                is BusGrid.Cells -> Row(modifier = GlanceModifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                    line.items.forEachIndexed { i, bus ->
+                        if (i > 0) Spacer(GlanceModifier.width(12.dp))
+                        BusCell(bus, now, times)
+                    }
+                    // Keep a lone bus in the left column.
+                    if (line.items.size < cols) {
+                        Spacer(GlanceModifier.width(12.dp))
+                        Spacer(GlanceModifier.defaultWeight())
+                    }
                 }
             }
-            if (rows.isEmpty()) EmptyBuses(state, place)
-        }
-        if (place.lines.isNotEmpty()) {
-            Spacer(GlanceModifier.width(12.dp))
-            Spacer(GlanceModifier.width(1.dp).fillMaxHeight().background(Look.line))
-            Spacer(GlanceModifier.width(12.dp))
-            Column(modifier = GlanceModifier.width(104.dp).fillMaxHeight()) {
-                Text("MRT · ALERTS", style = TextStyle(color = Look.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium))
-                Spacer(GlanceModifier.height(3.dp))
-                LineAlerts(state, place, compact = false)
-            }
         }
     }
-    Footer(state)
+}
+
+@Composable
+private fun RowScope.BusCell(bus: BusService, now: Long, times: Int) {
+    Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_bus),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(Look.accent),
+            modifier = GlanceModifier.size(14.dp),
+        )
+        Spacer(GlanceModifier.width(4.dp))
+        Text(bus.no, style = TextStyle(color = Look.text, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        Spacer(GlanceModifier.width(6.dp))
+        Text(
+            busTimes(bus, now, times),
+            style = TextStyle(color = Look.text, fontSize = 13.sp, textAlign = TextAlign.End),
+            maxLines = 1,
+            modifier = GlanceModifier.defaultWeight(),
+        )
+    }
 }
 
 @Composable
@@ -187,19 +198,16 @@ private fun EmptyBuses(state: AppState, place: Place) {
 }
 
 @Composable
-private fun LineAlerts(state: AppState, place: Place, compact: Boolean) {
-    if (place.lines.isEmpty()) return
+private fun LineAlerts(state: AppState, place: Place) {
     val hit = Lta.affects(state.lineStatus, place.lines)
-    if (state.lineStatus == null) {
-        Text("Alerts not loaded", style = TextStyle(color = Look.muted, fontSize = 12.sp), maxLines = 1)
-    } else if (hit.isEmpty()) {
-        Text("No line alerts", style = TextStyle(color = Look.muted, fontSize = 12.sp), maxLines = 1)
-    } else if (compact) {
-        Text("Alert: " + hit.joinToString(", "), style = TextStyle(color = Look.alert, fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-    } else {
-        hit.forEach { line ->
-            Text("${Lta.LINES[line] ?: line}: disrupted", style = TextStyle(color = Look.alert, fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 2)
-        }
+    when {
+        state.lineStatus == null -> Text("MRT alerts not loaded", style = TextStyle(color = Look.muted, fontSize = 12.sp), maxLines = 1)
+        hit.isEmpty() -> Text("MRT: no alerts on your lines", style = TextStyle(color = Look.muted, fontSize = 12.sp), maxLines = 1)
+        else -> Text(
+            "MRT alert: " + hit.joinToString(", ") { Lta.LINES[it] ?: it },
+            style = TextStyle(color = Look.alert, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+        )
     }
 }
 

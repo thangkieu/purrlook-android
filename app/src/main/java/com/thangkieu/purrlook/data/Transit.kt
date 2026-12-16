@@ -41,7 +41,9 @@ object Transit {
             }.awaitAll()
         }
         var authProblem = false
-        val alerts = try {
+        // Train alerts only matter when some place watches a line.
+        val wantAlerts = state.places.any { it.lines.isNotEmpty() }
+        val alerts = if (!wantAlerts) null else try {
             Lta.parseAlerts(Http.get(Lta.ALERTS_URL, headers(key)))
         } catch (e: HttpException) {
             if (e.code == 401 || e.code == 403) authProblem = true
@@ -50,7 +52,7 @@ object Transit {
             null
         }
         val fresh = arrivals.mapNotNull { (c, s) -> s?.let { c to it } }.toMap()
-        val anyFailed = arrivals.any { it.second == null } || alerts == null
+        val anyFailed = arrivals.any { it.second == null } || (wantAlerts && alerts == null)
         Store.update(context) { st ->
             st.copy(
                 arrivals = st.arrivals.filterKeys { it in stops } + fresh,

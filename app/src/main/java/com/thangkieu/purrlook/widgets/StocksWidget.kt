@@ -51,8 +51,16 @@ class StocksWidgetReceiver : AppWidgetProvider() {
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
-        // The cards pick their layout from the widget's size, so a resize redraws them.
-        manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.stack)
+        // A resize moves the stack so its front card still fills the widget, and the cards pick a layout for the new size.
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                manager.updateAppWidget(appWidgetId, frame(context, appWidgetId, Store.get(context)))
+                manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.stack)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -100,6 +108,7 @@ class StocksWidgetReceiver : AppWidgetProvider() {
             service.data = Uri.parse(service.toUri(Intent.URI_INTENT_SCHEME))
             views.setRemoteAdapter(R.id.stack, service)
             views.setEmptyView(R.id.stack, R.id.empty)
+            StackSize.fill(AppWidgetManager.getInstance(context), id, views, R.id.stack)
 
             val open = Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_TAB, 0)

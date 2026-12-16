@@ -3,6 +3,7 @@
     android:description="@string/widget_photo_description"
     android:initialLayout="@layout/widget_photo"
     android:previewLayout="@layout/widget_photo"
+    android:autoAdvanceViewId="@id/stack_auto"
     android:configure="com.thangkieu.purrlook.widgets.WidgetConfigActivity"
     android:widgetFeatures="reconfigurable|configuration_optional"
     android:minWidth="110dp"

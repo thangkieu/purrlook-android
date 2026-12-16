@@ -2,10 +2,12 @@ package com.thangkieu.purrlook
 
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Album
+import com.thangkieu.purrlook.core.BusGrid
 import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.Geo
 import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.core.Slides
+import com.thangkieu.purrlook.core.StackFit
 import com.thangkieu.purrlook.core.Stop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -65,7 +67,45 @@ class FormatTest {
         val photos = (1..10).map { "p$it.jpg" }
         assertEquals(Slides.order(photos, true, 7), Slides.order(photos, true, 7))
         assertEquals(photos, Slides.order(photos, false, 7))
-        assertEquals("3 of 24 · Album: Favourites", Slides.caption(2, 24, "Favourites"))
+    }
+
+    @Test fun pageDotsShowAWindowThatMovesWithThePhoto() {
+        assertEquals(Slides.Dots(5, 2), Slides.dots(2, 5))
+        assertEquals(Slides.Dots(0, 0), Slides.dots(0, 0))
+        // 14 photos, 7 dots: the lit dot stays in the middle until the ends.
+        assertEquals(Slides.Dots(7, 0), Slides.dots(0, 14))
+        assertEquals(Slides.Dots(7, 3), Slides.dots(5, 14))
+        assertEquals(Slides.Dots(7, 6), Slides.dots(13, 14))
+        assertEquals(Slides.Dots(7, 5), Slides.dots(12, 14))
+    }
+
+    @Test fun stackCardFillsTheWidget() {
+        val m = StackFit.margins(200f, 180f, bleed = 0f)
+        // The stack is the widget's size less the margins.
+        val stackW = 200f - m.left - m.right
+        val stackH = 180f - m.top - m.bottom
+        // StackView's front card: 90% of the stack less a 4dp frame each side, left-aligned, a tenth of the height down.
+        assertEquals(200f, stackW * 0.9f - 8f, 0.01f)
+        assertEquals(180f, stackH * 0.9f - 8f, 0.01f)
+        assertEquals(0f, m.left + 4f, 0.01f)
+        assertEquals(0f, m.top + 0.1f * stackH + 4f, 0.01f)
+        assertEquals(-4f, m.bottom, 0.01f)
+    }
+
+    @Test fun busesFillTwoColumnsUnderEachStop() {
+        val groups = listOf("Stop A" to listOf("2", "12", "33"), "Stop B" to listOf("7", "14"), "Stop C" to emptyList())
+        val plain = BusGrid.plan(groups, cols = 2, maxLines = 10, headings = false)
+        assertEquals(
+            listOf(BusGrid.Cells(listOf("2", "12")), BusGrid.Cells(listOf("33")), BusGrid.Cells(listOf("7", "14"))),
+            plain,
+        )
+        val named = BusGrid.plan(groups, cols = 2, maxLines = 4, headings = true)
+        assertEquals(
+            listOf(BusGrid.Heading("Stop A"), BusGrid.Cells(listOf("2", "12")), BusGrid.Cells(listOf("33"))),
+            named,
+        )
+        assertEquals(3, BusGrid.shown(named))
+        assertEquals(1, BusGrid.plan(groups, cols = 1, maxLines = 1, headings = false).size)
     }
 
     @Test fun widgetsFallBackToTheFirstPlaceAndAlbum() {
