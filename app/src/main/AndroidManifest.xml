@@ -76,6 +76,22 @@
                 android:resource="@xml/widget_photo_info" />
         </receiver>
 
+        <!-- Lunar calendar. It redraws just after midnight, and when the date, time or time zone changes. -->
+        <receiver
+            android:name=".widgets.LunarWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_lunar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_lunar_info" />
+        </receiver>
+
         <activity
             android:name=".lock.LockActivity"
             android:exported="false"

@@ -25,6 +25,7 @@ object Widgets {
         runCatching { StocksWidgetReceiver.restyle(context, Store.get(context)) }
         runCatching { TransitWidget().updateAll(context) }
         runCatching { LockWidgetProvider.updateAll(context, Store.get(context)) }
+        runCatching { LunarWidget().updateAll(context) }
     }
 
     fun photoIds(context: Context): IntArray =

@@ -69,9 +69,11 @@ dependencies {
 
     implementation(libs.glance.appwidget)
     implementation(libs.datastore)
+    implementation(libs.datastore.preferences)
     implementation(libs.work.runtime)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
+    testImplementation(libs.icu4j)
 }

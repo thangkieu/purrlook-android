@@ -19,4 +19,6 @@
     <string name="lock_admin_description">Lets the Lock widget lock your screen. It can do nothing else.</string>
     <string name="stocks_previous">Previous list</string>
     <string name="stocks_next">Next list</string>
+    <string name="widget_lunar_label">Lịch âm</string>
+    <string name="widget_lunar_description">Ngày âm lịch hôm nay, lịch tuần hoặc tháng, Mùng 1, Rằm và ngày vía Phật trong 30 ngày tới.</string>
 </resources>
