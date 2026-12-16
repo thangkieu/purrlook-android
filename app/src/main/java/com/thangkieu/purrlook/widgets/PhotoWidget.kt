@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.random.Random
 
 /**
  * The photo slider. It uses Android's flipper view, one photo at a time: tap the photo and the next one
@@ -143,6 +144,7 @@ class PhotoWidgetService : RemoteViewsService() {
 private class PhotoFactory(private val context: Context, private val widgetId: Int) : RemoteViewsService.RemoteViewsFactory {
     private var photos: List<String> = emptyList()
     private var fill = true
+    private var box = 600 to 600
 
     override fun onCreate() {}
 
@@ -150,9 +152,20 @@ private class PhotoFactory(private val context: Context, private val widgetId: I
         val state = runBlocking { Store.get(context) }
         val a = state.albumFor(widgetId)
         fill = state.fillFor(widgetId)
-        // Shuffle once a day, so the order stays put while you look at it.
-        val seed = widgetId * 31L + System.currentTimeMillis() / 86_400_000L
-        photos = Slides.order(a?.photos.orEmpty(), state.shuffleFor(widgetId), seed)
+        // A new order each time the photos load, so Shuffle doesn't repeat the same sequence.
+        photos = Slides.order(a?.photos.orEmpty(), state.shuffleFor(widgetId), Random.nextLong())
+        box = widgetBox()
+    }
+
+    /** The widget's size in pixels, from what the launcher reports, so photos load no bigger than shown. */
+    private fun widgetBox(): Pair<Int, Int> {
+        val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
+        val density = context.resources.displayMetrics.density
+        val wDp = maxOf(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH), options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH))
+        val hDp = maxOf(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT), options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT))
+        val w = (if (wDp > 0) wDp else 300) * density
+        val h = (if (hDp > 0) hDp else 300) * density
+        return w.toInt() to h.toInt()
     }
 
     override fun onDestroy() {}
@@ -162,7 +175,7 @@ private class PhotoFactory(private val context: Context, private val widgetId: I
     override fun getViewAt(position: Int): RemoteViews {
         val views = RemoteViews(context.packageName, if (fill) R.layout.photo_item_fill else R.layout.photo_item_fit)
         val name = photos.getOrNull(position)
-        val bitmap = name?.let { Photos.load(context, it, 900) }
+        val bitmap = name?.let { Photos.loadForWidget(context, it, box.first, box.second, fill) }
         if (bitmap != null) views.setImageViewBitmap(R.id.photo, bitmap)
         views.setOnClickFillInIntent(R.id.photo, Intent())
         return views

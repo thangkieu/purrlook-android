@@ -10,6 +10,7 @@ import com.thangkieu.purrlook.core.Slides
 import com.thangkieu.purrlook.core.Stop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.util.Locale
@@ -78,6 +79,40 @@ class FormatTest {
         val photos = (1..10).map { "p$it.jpg" }
         assertEquals(Slides.order(photos, true, 7), Slides.order(photos, true, 7))
         assertEquals(photos, Slides.order(photos, false, 7))
+    }
+
+    @Test fun shuffleChangesWithTheSeed() {
+        // Each load of the widget gets a new seed, so the order must not be the same every time.
+        val photos = (1..10).map { "p$it.jpg" }
+        val orders = (1L..20L).map { Slides.order(photos, true, it) }.toSet()
+        assertTrue(orders.size > 1)
+        orders.forEach { assertEquals(photos.toSet(), it.toSet()) }
+    }
+
+    @Test fun widgetPhotosStaySmallEnoughToTakeTurns() {
+        // A 1600 x 1200 photo in a large widget: under the byte cap, so several fit in Android's 2 MB.
+        val (w, h) = Slides.fit(1600, 1200, 1000, 1000, fill = true)
+        assertTrue("$w x $h", w * h * 2 <= Slides.MAX_PHOTO_BYTES)
+        assertTrue(Slides.MAX_PHOTO_BYTES * 4 <= 2 * 1024 * 1024)
+        assertEquals(4.0 / 3, w.toDouble() / h, 0.01)
+        // A small widget needs no more than it shows: filling a 400 x 400 box crops a 4:3 photo to 533 x 400.
+        assertEquals(533 to 400, Slides.fit(1600, 1200, 400, 400, fill = true))
+        // Fitting keeps the whole photo inside the box.
+        assertEquals(400 to 300, Slides.fit(1600, 1200, 400, 400, fill = false))
+        // Never bigger than the photo itself.
+        assertEquals(200 to 150, Slides.fit(200, 150, 400, 400, fill = true))
+    }
+
+    @Test fun busWidgetShowsArrLikeTheApp() {
+        val zone = ZoneId.of("Asia/Singapore")
+        val now = java.time.ZonedDateTime.of(2026, 12, 17, 8, 0, 0, 0, zone).toInstant().toEpochMilli()
+        assertEquals("Arr · 8:07", Format.busClock(listOf(now + 20_000, now + 7 * 60_000), now, 2, zone))
+        assertEquals("8:04 · 8:12", Format.busClock(listOf(now + 4 * 60_000, now + 12 * 60_000, now + 20 * 60_000), now, 2, zone))
+        // Just gone, within the last minute: still "Arr", same as the app.
+        assertEquals("Arr", Format.busClock(listOf(now - 30_000), now, 2, zone))
+        assertEquals("–", Format.busClock(listOf(now - 5 * 60_000), now, 2, zone))
+        // Same wording as the app's Next buses for the same bus.
+        assertEquals(Format.minutesUntil(now + 20_000, now), Format.busClock(listOf(now + 20_000), now, 1, zone))
     }
 
     @Test fun pageDotsShowAWindowThatMovesWithThePhoto() {

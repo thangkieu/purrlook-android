@@ -69,6 +69,19 @@ object Format {
         return if (minutes <= 0) "Arr" else "$minutes min"
     }
 
+    /**
+     * Bus times for the widget: clock times, because a widget can't count down between updates,
+     * except a bus due within the minute, which shows "Arr" like the app's Next buses.
+     */
+    fun busClock(times: List<Long>, now: Long, max: Int, zone: ZoneId = ZoneId.systemDefault()): String {
+        val upcoming = times.filter { it > now - 60_000 }.take(max)
+        if (upcoming.isEmpty()) return "–"
+        val pattern = DateTimeFormatter.ofPattern("h:mm")
+        return upcoming.joinToString(" · ") { t ->
+            if (((t - now) / 60_000.0).toInt() <= 0) "Arr" else pattern.format(Instant.ofEpochMilli(t).atZone(zone))
+        }
+    }
+
     /** Arrivals still to come, as the widget shows them: "2 · 9 min" or "Arr · 7 min". */
     fun arrivalsShort(times: List<Long>, now: Long, max: Int = 2): String {
         val upcoming = times.filter { it > now - 60_000 }.take(max)

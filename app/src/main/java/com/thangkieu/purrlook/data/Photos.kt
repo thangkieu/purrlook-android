@@ -61,4 +61,28 @@ object Photos {
         if (scaled !== decoded) decoded.recycle()
         return scaled
     }
+
+    /**
+     * Loads a photo for a widget of [boxW] x [boxH] pixels, small enough that the whole album can take turns.
+     * Photos are stored as JPEG, which has no see-through parts, so 2 bytes a pixel is enough.
+     */
+    fun loadForWidget(context: Context, name: String, boxW: Int, boxH: Int, fill: Boolean): Bitmap? {
+        val f = file(context, name)
+        if (!f.exists()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, bounds)
+        val (w, h) = com.thangkieu.purrlook.core.Slides.fit(bounds.outWidth, bounds.outHeight, boxW, boxH, fill)
+        if (w <= 0 || h <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= w && bounds.outHeight / (sample * 2) >= h) sample *= 2
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        val decoded = BitmapFactory.decodeFile(f.path, options) ?: return null
+        if (decoded.width <= w && decoded.height <= h) return decoded
+        val scaled = Bitmap.createScaledBitmap(decoded, w, h, true)
+        if (scaled !== decoded) decoded.recycle()
+        return scaled
+    }
 }

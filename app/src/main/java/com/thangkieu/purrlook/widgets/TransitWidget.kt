@@ -46,9 +46,6 @@ import com.thangkieu.purrlook.core.Lta
 import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.work.Refresh
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** Trains and buses at one place: next buses (live, as clock times) and, if you picked lines, MRT line alerts. */
 class TransitWidget : GlanceAppWidget() {
@@ -82,14 +79,8 @@ class TransitWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 }
 
-private val clock = DateTimeFormatter.ofPattern("h:mm")
-
-/** Bus times as clock times, because a widget can't count down minutes between updates. */
-internal fun busTimes(service: BusService, now: Long, max: Int): String {
-    val times = service.arrivals.filter { it > now - 60_000 }.take(max)
-    if (times.isEmpty()) return "–"
-    return times.joinToString(" · ") { clock.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
-}
+/** Bus times as clock times, with "Arr" for a bus due within the minute, the same rule as the app. */
+internal fun busTimes(service: BusService, now: Long, max: Int): String = Format.busClock(service.arrivals, now, max)
 
 @Composable
 private fun TransitContent(state: AppState, place: Place?) {

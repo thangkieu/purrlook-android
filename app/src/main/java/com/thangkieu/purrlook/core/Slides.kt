@@ -5,6 +5,28 @@ import kotlin.random.Random
 object Slides {
     fun order(photos: List<String>, shuffle: Boolean, seed: Long): List<String> = if (shuffle) photos.shuffled(Random(seed)) else photos
 
+    /** The most a widget photo may take in memory. Android keeps only about 2 MB of a slider's photos at once,
+     *  so a bigger photo pushes the others out and they never get shown. */
+    const val MAX_PHOTO_BYTES = 480 * 1024
+
+    /**
+     * How big to draw a [srcW] x [srcH] photo in a [boxW] x [boxH] widget, in pixels.
+     * Filling crops, so the photo must cover the box; fitting keeps all of it inside. Never bigger than the
+     * photo itself, and never more than [maxBytes] at [bytesPerPixel].
+     */
+    fun fit(srcW: Int, srcH: Int, boxW: Int, boxH: Int, fill: Boolean, maxBytes: Int = MAX_PHOTO_BYTES, bytesPerPixel: Int = 2): Pair<Int, Int> {
+        if (srcW <= 0 || srcH <= 0) return 0 to 0
+        val bw = boxW.coerceAtLeast(1).toDouble()
+        val bh = boxH.coerceAtLeast(1).toDouble()
+        var scale = if (fill) maxOf(bw / srcW, bh / srcH) else minOf(bw / srcW, bh / srcH)
+        scale = minOf(scale, 1.0)
+        val bytes = srcW * scale * srcH * scale * bytesPerPixel
+        if (bytes > maxBytes) scale *= kotlin.math.sqrt(maxBytes / bytes)
+        val w = (srcW * scale).toInt().coerceAtLeast(1)
+        val h = (srcH * scale).toInt().coerceAtLeast(1)
+        return w to h
+    }
+
     /** Page dots: how many to show and which one is lit. A long album shows a window of [max] dots that moves with you. */
     data class Dots(val shown: Int, val lit: Int)
 
