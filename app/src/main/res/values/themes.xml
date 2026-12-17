@@ -22,7 +22,7 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
     <!-- No open or close animation for the see-through screens, so the phone draws no frame of its own. -->
-    <style name="Purrlook.NoAnimation">
+    <style name="Purrlook.NoAnimation" parent="@android:style/Animation.Activity">
         <item name="android:activityOpenEnterAnimation">@null</item>
         <item name="android:activityOpenExitAnimation">@null</item>
         <item name="android:activityCloseEnterAnimation">@null</item>
