@@ -10,13 +10,13 @@
     android:autoStart="true"
     android:flipInterval="600">
 
-    <View
+    <FrameLayout
         android:id="@+id/arr_on"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@drawable/w_arr_row" />
 
-    <View
+    <FrameLayout
         android:id="@+id/arr_off"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
