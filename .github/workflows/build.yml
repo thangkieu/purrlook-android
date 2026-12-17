@@ -92,6 +92,7 @@ jobs:
             adb logcat -c
             adb shell am instrument -w com.thangkieu.purrlook.test/androidx.test.runner.AndroidJUnitRunner > widget-test.txt 2>&1 || true
             adb logcat -d -s PhotoWidgetTapTest:I PhotoWidget:I AndroidRuntime:E > widget-test-log.txt || true
+            adb logcat -d | grep -iE "glance|BusWidgetTest|StockWidgetBusy|AppWidgetHostView|RemoteViews|widget" | grep -v "PhotoWidgetTapTest" | tail -120 >> widget-test-log.txt || true
             cat widget-test.txt
             cat widget-test-log.txt
             tail -5 monkey.txt

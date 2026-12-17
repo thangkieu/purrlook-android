@@ -127,7 +127,7 @@ class BusWidgetTest {
 
     @Test
     fun favouriteComesFirstAndArrBlinksTheWholeRow() {
-        assertTrue("buses drawn", waitFor("buses") { texts().containsAll(listOf("10", "66", "143")) })
+        assertTrue("buses drawn: ${texts()}", waitFor("buses") { texts().containsAll(listOf("10", "66", "143")) })
         val t = texts()
         Log.i(TAG, "texts=$t")
         assertTrue("66 is a favourite, so it comes before 10: $t", t.indexOf("66") < t.indexOf("10"))
@@ -144,7 +144,7 @@ class BusWidgetTest {
 
     @Test
     fun timesEndAtTheSameRightEdge() {
-        assertTrue("buses drawn", waitFor("buses") { texts().containsAll(listOf("10", "66", "143")) })
+        assertTrue("buses drawn: ${texts()}", waitFor("buses") { texts().containsAll(listOf("10", "66", "143")) })
         val edges = onMain {
             all().filterIsInstance<TextView>()
                 .filter { it.isShown && (it.text.endsWith("min") || it.text.startsWith("Arr")) }
@@ -167,7 +167,7 @@ class BusWidgetTest {
 
     @Test
     fun spinnerShowsWhileBusesRefresh() {
-        assertTrue("buses drawn", waitFor("buses") { texts().contains("10") })
+        assertTrue("buses drawn: ${texts()}", waitFor("buses") { texts().contains("10") })
         fun spinners() = onMain { all().filterIsInstance<ProgressBar>().count { it.isShown } }
         assertEquals("no spinner at rest", 0, spinners())
         runBlocking { Refresh.busy(ctx, Kind.Buses) }
@@ -178,7 +178,7 @@ class BusWidgetTest {
 
     @Test
     fun tapOnARowHighlightsIt() {
-        assertTrue("both buses drawn", waitFor("buses") { texts().containsAll(listOf("10", "66")) })
+        assertTrue("both buses drawn: ${texts()}", waitFor("buses") { texts().containsAll(listOf("10", "66")) })
         val clicked = onMain {
             val v = rowOf("10")
             Log.i(TAG, "row view: $v")
