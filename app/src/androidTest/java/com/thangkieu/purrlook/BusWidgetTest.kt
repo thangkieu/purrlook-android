@@ -162,8 +162,9 @@ class BusWidgetTest {
         val red = colours.getValue("Arr")
         assertEquals("66 is arriving, so its number is red like Arr", red, colours.getValue("66"))
         assertTrue("10 isn't arriving, so its number isn't red", colours.getValue("10") != red)
-        val rest = colours.entries.first { it.key.startsWith(" · ") }
-        assertTrue("the time after Arr isn't red: ${rest.key}", rest.value != red)
+        // A narrow widget shows one time, so "Arr" may stand alone; when more follows it isn't red.
+        val rest = colours.entries.firstOrNull { it.key.startsWith(" · ") }
+        if (rest != null) assertTrue("the time after Arr isn't red: ${rest.key}", rest.value != red)
         fun bold(label: String) = onMain {
             val tv = all().filterIsInstance<TextView>().first { it.isShown && it.text.toString() == label }
             val sp = tv.text as? Spanned
@@ -172,7 +173,7 @@ class BusWidgetTest {
             styles || looks || tv.typeface?.isBold == true || (tv.paint.typeface?.weight ?: 400) >= 600
         }
         assertTrue("Arr is bold", bold("Arr"))
-        assertTrue("the time after Arr isn't bold", !bold(rest.key))
+        if (rest != null) assertTrue("the time after Arr isn't bold", !bold(rest.key))
         assertTrue("other buses' times aren't bold", !bold(colours.keys.first { it.endsWith("min") && !it.startsWith(" · ") }))
     }
 
@@ -181,7 +182,8 @@ class BusWidgetTest {
         assertTrue("buses drawn: ${texts()}", waitFor("buses") { texts().containsAll(listOf("10", "66", "143")) })
         val edges = onMain {
             all().filterIsInstance<TextView>()
-                .filter { it.isShown && it.text.endsWith("min") }
+                // The last text on each row: "Arr" alone when the widget shows one time, else "… min".
+                .filter { it.isShown && (it.text.endsWith("min") || it.text.toString() == "Arr") }
                 .map { tv ->
                     val at = IntArray(2).also { tv.getLocationInWindow(it) }
                     val right = at[0] + tv.totalPaddingLeft + (tv.layout?.getLineRight(0) ?: 0f)
