@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The faint end of the light red band (light look).
+<!-- The faint end of an arriving bus row's band, for the light look. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="#4DFDE0DC" />
     <corners android:radius="8dp" />
