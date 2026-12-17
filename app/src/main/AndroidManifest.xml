@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- To find the home screen app, so the photo widget can let it read the photos. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Only while a Purrlook screen is open: "Find stops near me" and ↻ on a Near me widget, both
@@ -149,6 +157,18 @@
             android:name=".widgets.NearMeService"
             android:exported="false"
             android:foregroundServiceType="location|shortService" />
+
+        <!-- Lets the home screen read the photos it shows in the photo widget. Not open to other apps:
+             each photo is granted to the home screen app by name. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
 
         <service
             android:name=".widgets.PhotoWidgetService"

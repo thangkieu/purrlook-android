@@ -85,4 +85,20 @@ object Photos {
         if (scaled !== decoded) decoded.recycle()
         return scaled
     }
+
+    /** The home screen apps on this phone: they draw the widgets, so they need to read the widget's photos. */
+    fun homeApps(context: Context): List<String> {
+        val home = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
+        @Suppress("DEPRECATION")
+        return context.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.distinct()
+    }
+
+    /** A link to one photo that only the given apps may read, or null if the photo is gone. */
+    fun shareWith(context: Context, name: String, apps: List<String>): Uri? {
+        val f = file(context, name)
+        if (!f.exists()) return null
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".photos", f)
+        apps.forEach { context.grantUriPermission(it, uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        return uri
+    }
 }

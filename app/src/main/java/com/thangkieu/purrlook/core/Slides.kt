@@ -5,6 +5,9 @@ import kotlin.random.Random
 object Slides {
     fun order(photos: List<String>, shuffle: Boolean, seed: Long): List<String> = if (shuffle) photos.shuffled(Random(seed)) else photos
 
+    /** The photos a widget takes turns through: each photo once, since the widget tells them apart by name. */
+    fun forWidget(photos: List<String>, shuffle: Boolean, seed: Long): List<String> = order(photos.distinct(), shuffle, seed)
+
     /** The most a widget photo may take in memory. Android keeps only about 2 MB of a slider's photos at once,
      *  so a bigger photo pushes the others out and they never get shown. */
     const val MAX_PHOTO_BYTES = 480 * 1024

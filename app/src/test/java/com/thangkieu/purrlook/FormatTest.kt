@@ -89,6 +89,14 @@ class FormatTest {
         orders.forEach { assertEquals(photos.toSet(), it.toSet()) }
     }
 
+    @Test fun widgetTakesEachPhotoOnce() {
+        // A photo listed twice would give two slides the same name, and the widget would mix them up.
+        val photos = listOf("a.jpg", "b.jpg", "a.jpg", "c.jpg")
+        assertEquals(listOf("a.jpg", "b.jpg", "c.jpg"), Slides.forWidget(photos, false, 1))
+        assertEquals(setOf("a.jpg", "b.jpg", "c.jpg"), Slides.forWidget(photos, true, 1).toSet())
+        assertEquals(3, Slides.forWidget(photos, true, 1).size)
+    }
+
     @Test fun widgetPhotosStaySmallEnoughToTakeTurns() {
         // A 1600 x 1200 photo in a large widget: under the byte cap, so several fit in Android's 2 MB.
         val (w, h) = Slides.fit(1600, 1200, 1000, 1000, fill = true)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the app's own photo copies can be shared, and only with the home screen, to draw the photo widget. -->
+<paths>
+    <files-path name="photos" path="photos/" />
+</paths>
