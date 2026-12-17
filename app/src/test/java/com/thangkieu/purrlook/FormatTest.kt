@@ -63,6 +63,19 @@ class FormatTest {
         assertEquals(listOf("01012"), Geo.search(stops, "01012").map { it.code })
     }
 
+    @Test fun nearbySheetTakesSixStopsWithin500mNearestFirst() {
+        // Stops roughly 100 m apart going north from the start point (0.0009 degrees is about 100 m).
+        val stops = (1..9).map { Stop(code = "s$it", name = "Stop $it", lat = 1.3 + it * 0.0009, lon = 103.8) }
+        val got = Geo.walk(stops.shuffled(java.util.Random(4)), 1.3, 103.8)
+        assertEquals(listOf("s1", "s2", "s3", "s4", "s5"), got.map { it.first.code })
+        assertTrue(got.zipWithNext().all { (a, b) -> a.second <= b.second })
+        assertTrue(got.all { it.second <= 500 })
+        // Nothing within 500 m: the closest stop still shows, with its distance.
+        val far = Geo.walk(listOf(Stop(code = "x", name = "Far", lat = 1.31, lon = 103.8)), 1.3, 103.8)
+        assertEquals(listOf("x"), far.map { it.first.code })
+        assertTrue(far[0].second > 1000)
+    }
+
     @Test fun nearMeKeepsCloseStopsAndAlwaysTheClosest() {
         val stops = listOf(
             Stop("28009", "Jurong East Int", "", 1.3334, 103.7422),

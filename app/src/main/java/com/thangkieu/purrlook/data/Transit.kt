@@ -104,6 +104,10 @@ object Transit {
         all
     }
 
+    /** One stop's next buses, for the "Buses near me" sheet. Nothing is saved. */
+    suspend fun arrivalsAt(key: String, code: String): List<BusService> =
+        Lta.parseBusArrival(Http.get(Lta.busArrivalUrl(code), headers(key)))
+
     /** Checks a key by asking for one stop's buses. */
     suspend fun checkKey(key: String): Boolean = try {
         Http.get(Lta.busArrivalUrl("83139"), headers(key))

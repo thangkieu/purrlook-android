@@ -33,6 +33,13 @@ object Geo {
         return near.filterIndexed { i, (_, m) -> i == 0 || m <= radius }.map { it.first }
     }
 
+    /**
+     * The stops for the "Buses near me" sheet: up to [count] within [radius] metres, nearest first,
+     * with how far each is. The closest stop always shows, even when it's further away.
+     */
+    fun walk(stops: List<Stop>, lat: Double, lon: Double, count: Int = 6, radius: Int = 500): List<Pair<Stop, Int>> =
+        nearest(stops, lat, lon, count).filterIndexed { i, (_, m) -> i == 0 || m <= radius }
+
     /** Stops whose code, name or road matches what you typed. */
     fun search(stops: List<Stop>, query: String, count: Int = 12): List<Stop> {
         val q = query.trim().lowercase()

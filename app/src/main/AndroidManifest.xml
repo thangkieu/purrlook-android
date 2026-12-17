@@ -124,6 +124,14 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Purrlook.Sheet" />
 
+        <!-- The location button on a bus widget: buses near you in a sheet over the home screen. -->
+        <activity
+            android:name=".widgets.NearbyActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Purrlook.Sheet" />
+
         <activity
             android:name=".widgets.NearMeActivity"
             android:exported="false"

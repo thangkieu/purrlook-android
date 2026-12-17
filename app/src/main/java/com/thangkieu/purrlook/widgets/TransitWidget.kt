@@ -113,6 +113,11 @@ private fun TransitContent(state: AppState, place: Place?, now: Long) {
                 maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(),
             )
+            // A saved place gets a button for buses near where you are now. Near me already is that.
+            if (place.id != AppState.NEAR_ME) {
+                NearbyButton(place.id)
+                Spacer(GlanceModifier.width(6.dp))
+            }
             RefreshButton(nearMe = place.id == AppState.NEAR_ME)
         }
         Spacer(GlanceModifier.height(4.dp))
@@ -230,4 +235,24 @@ private fun Footer(state: AppState, place: Place) {
     }
     val warn = (near && state.nearNote != null && !state.nearNote.endsWith("…")) || (!(near && state.nearNote != null) && state.transitError != null)
     Text(text, style = TextStyle(color = if (warn) Look.alert else Look.muted, fontSize = 11.sp), maxLines = 1)
+}
+
+/** Opens the "Buses near me" sheet. Same 30dp circle and 18dp icon as ↻. */
+@Composable
+private fun NearbyButton(placeId: String) {
+    val context = LocalContext.current
+    val open = android.content.Intent(context, NearbyActivity::class.java)
+        .putExtra(NearbyActivity.EXTRA_PLACE, placeId)
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
+    androidx.glance.layout.Box(
+        modifier = GlanceModifier.size(30.dp).cornerRadius(15.dp).background(Look.chip).clickable(actionStartActivity(open)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_near),
+            contentDescription = "Buses near me",
+            colorFilter = ColorFilter.tint(Look.accent),
+            modifier = GlanceModifier.size(18.dp),
+        )
+    }
 }
