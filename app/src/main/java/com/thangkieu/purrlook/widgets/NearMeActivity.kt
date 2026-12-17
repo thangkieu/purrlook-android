@@ -21,6 +21,8 @@ class NearMeActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        skipTransition(opening = true)
+        skipTransition(opening = false)
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return
         if (Here.allowed(this)) locate() else ask.launch(Here.permissions)
@@ -52,5 +54,10 @@ class NearMeActivity : ComponentActivity() {
             note(text)
             finish()
         }
+    }
+
+    override fun finish() {
+        super.finish()
+        if (android.os.Build.VERSION.SDK_INT < 34) skipTransition(opening = false)
     }
 }

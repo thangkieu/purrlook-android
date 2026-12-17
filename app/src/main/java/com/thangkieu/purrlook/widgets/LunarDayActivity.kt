@@ -54,6 +54,8 @@ import java.time.ZoneId
  */
 class LunarDayActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        skipTransition(opening = true)
+        skipTransition(opening = false)
         super.onCreate(savedInstanceState)
         val today = LocalDate.now(ZoneId.systemDefault()).toEpochDay()
         val first = intent.getLongExtra(EXTRA_DAY, today)
@@ -64,6 +66,11 @@ class LunarDayActivity : ComponentActivity() {
                 DaySheet(first, today, dark, onClose = { finish() })
             }
         }
+    }
+
+    override fun finish() {
+        super.finish()
+        if (android.os.Build.VERSION.SDK_INT < 34) skipTransition(opening = false)
     }
 
     companion object {

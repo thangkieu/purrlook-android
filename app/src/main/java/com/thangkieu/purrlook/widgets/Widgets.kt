@@ -32,6 +32,22 @@ object Widgets {
         AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, PhotoWidgetProvider::class.java))
 }
 
+/**
+ * No open or close animation for a see-through screen started from a widget. Some phones animate the
+ * opening as a frame filled with the screen's background, which shows as a black box over the home screen.
+ */
+@Suppress("DEPRECATION")
+internal fun android.app.Activity.skipTransition(opening: Boolean) {
+    if (android.os.Build.VERSION.SDK_INT >= 34) {
+        overrideActivityTransition(
+            if (opening) android.app.Activity.OVERRIDE_TRANSITION_OPEN else android.app.Activity.OVERRIDE_TRANSITION_CLOSE,
+            0, 0, android.graphics.Color.TRANSPARENT,
+        )
+    } else {
+        overridePendingTransition(0, 0)
+    }
+}
+
 /** Forgets the album, place and style kept for widgets that were removed. */
 internal fun forget(context: Context, ids: IntArray) {
     if (ids.isEmpty()) return
