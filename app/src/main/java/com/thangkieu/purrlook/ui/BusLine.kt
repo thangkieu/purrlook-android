@@ -19,9 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,27 +39,39 @@ import androidx.compose.ui.unit.sp
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.BusService
 import com.thangkieu.purrlook.core.Format
-import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
 
-/** How often an arriving bus's row switches its light red band on and off. */
-const val BLINK_MS = 600L
+/** One full breath of an arriving bus's band: faint, full, faint again. */
+const val PULSE_MS = 2400L
 
-/** Amber of a starred bus. */
-val FavAmber = Color(0xFFD99400)
+/** How much of the band stays at its faintest. */
+const val PULSE_FLOOR = 0.3f
 
-/** True while a blinking row shows its light red band. Every row uses the clock, so all of them blink together. */
+/** Rose pink of a favourite's heart, so it doesn't read as the red of "Arr". */
 @Composable
-fun blinkLit(on: Boolean): Boolean {
-    var lit by remember { mutableStateOf(true) }
+fun favPink(): Color = if (isDarkSurface()) Color(0xFFFF7FA8) else Color(0xFFD6336C)
+
+/** The red of an arriving bus's number and its "Arr": the same as on the bus widget. */
+@Composable
+fun arrText(): Color = if (isDarkSurface()) Color(0xFFFF9A8F) else Color(0xFFB42318)
+
+/**
+ * How strong an arriving row's band is right now, from [PULSE_FLOOR] to 1, easing in and out. Every row
+ * goes by the clock, so they all breathe together.
+ */
+@Composable
+fun arrPulse(on: Boolean): Float {
+    var p by remember { mutableFloatStateOf(1f) }
     LaunchedEffect(on) {
         if (!on) return@LaunchedEffect
         while (true) {
-            val t = System.currentTimeMillis()
-            lit = (t / BLINK_MS) % 2 == 0L
-            delay(BLINK_MS - t % BLINK_MS)
+            withFrameMillis { }
+            val phase = (System.currentTimeMillis() % PULSE_MS).toFloat() / PULSE_MS
+            p = PULSE_FLOOR + (1f - PULSE_FLOOR) * (0.5f - 0.5f * cos(2 * PI.toFloat() * phase))
         }
     }
-    return on && lit
+    return if (on) p else 0f
 }
 
 @Composable
@@ -73,9 +86,10 @@ fun busIconGreen(): Color = if (isDarkSurface()) Color(0xFF81C784) else Color(0x
 fun arrRed(): Color = if (isDarkSurface()) Color(0xFF5C2B27) else Color(0xFFFDE0DC)
 
 /**
- * One bus in a list: ☆/★, the bus, its number, then up to three times, each in its own column on the right.
+ * One bus in a list: a heart to make it a favourite, the bus, its number, then up to three times, each in its own column on the right.
  * Tap the row to give it a light background, so its times are easy to follow across a long list.
- * While a bus is arriving ("Arr") the whole row blinks light red.
+ * While a bus is arriving its number and "Arr" turn red, only "Arr" is bold, and the row's light red band
+ * fades gently in and out. No other time is bold.
  */
 @Composable
 fun BusLine(
@@ -94,17 +108,14 @@ fun BusLine(
     val doubleDeck = bus.nextType(now) == "DD"
     val times = bus.arrivals.filter { it > now - 60_000 }.take(3)
     val anyArr = times.any { ((it - now) / 60_000.0).toInt() <= 0 }
-    val lit = blinkLit(anyArr)
+    val pulse = arrPulse(anyArr)
     val markColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-    val band by animateColorAsState(
-        when {
-            lit -> arrRed()
-            marked -> markColor
-            else -> markColor.copy(alpha = 0f)
-        },
+    val markBand by animateColorAsState(
+        if (marked) markColor else markColor.copy(alpha = 0f),
         animationSpec = tween(150),
-        label = "arr band",
+        label = "mark band",
     )
+    val band = if (anyArr) arrRed().copy(alpha = pulse) else markBand
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -122,10 +133,11 @@ fun BusLine(
                 .clip(RoundedCornerShape(18.dp))
                 .clickable(role = Role.Button, onClickLabel = if (fav) "Remove ${bus.no} from favourites" else "Add ${bus.no} to favourites", onClick = onFav),
         ) {
-            Text(
-                if (fav) "★" else "☆",
-                fontSize = 18.sp,
-                color = if (fav) FavAmber else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            Icon(
+                painterResource(if (fav) R.drawable.ic_heart else R.drawable.ic_heart_outline),
+                contentDescription = null,
+                tint = if (fav) favPink() else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp),
             )
         }
         Icon(
@@ -135,7 +147,14 @@ fun BusLine(
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(8.dp))
-        Text(bus.no, style = numberStyle, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(
+            bus.no,
+            style = numberStyle,
+            fontWeight = FontWeight.Bold,
+            color = if (anyArr) arrText() else Color.Unspecified,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
         repeat(3) { k ->
             val t = times.getOrNull(k)
             val text = when {
@@ -143,12 +162,17 @@ fun BusLine(
                 k == 0 -> "–"
                 else -> ""
             }
-            val base = if (k == 0) MaterialTheme.colorScheme.onSurface else laterColor
+            val isArr = text == "Arr"
+            val base = when {
+                isArr -> arrText()
+                k == 0 -> MaterialTheme.colorScheme.onSurface
+                else -> laterColor
+            }
             Text(
                 text,
                 modifier = Modifier.width(timeWidth),
                 textAlign = TextAlign.End,
-                fontWeight = if (k == 0 || text == "Arr") FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (isArr) FontWeight.Bold else FontWeight.Normal,
                 color = base,
                 maxLines = 1,
                 style = timeStyle.copy(fontFeatureSettings = "tnum"),

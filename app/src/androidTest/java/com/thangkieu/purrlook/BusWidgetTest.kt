@@ -1,5 +1,10 @@
 package com.thangkieu.purrlook
 
+import android.graphics.Typeface
+import android.text.Spanned
+import android.text.style.StyleSpan
+import android.text.style.TextAppearanceSpan
+import android.widget.ImageView
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
@@ -131,15 +136,44 @@ class BusWidgetTest {
         val t = texts()
         Log.i(TAG, "texts=$t")
         assertTrue("66 is a favourite, so it comes before 10: $t", t.indexOf("66") < t.indexOf("10"))
-        assertTrue("favourite star shown: $t", "★" in t)
+        val hearts = onMain { all().filterIsInstance<ImageView>().count { it.isShown && it.contentDescription == "Favourite" } }
+        assertEquals("one heart, for favourite 66", 1, hearts)
         val flips = onMain { all().filterIsInstance<ViewFlipper>() }
         assertEquals("one blinking band, for the arriving bus only", 1, flips.size)
         val flip = flips.single()
         val (flipWidth, rowWidth) = onMain { flip.width to rowOf("66")!!.width }
         Log.i(TAG, "band width=$flipWidth row width=$rowWidth")
         assertTrue("band spans the row: $flipWidth vs $rowWidth", rowWidth > 0 && flipWidth >= rowWidth - 2)
+        val faint = onMain { flip.getChildAt(1).background != null }
+        assertTrue("the band's other side is a faint band, not nothing", faint)
+        val fades = onMain { flip.inAnimation != null && flip.outAnimation != null }
+        assertTrue("the band fades between its two sides", fades)
         val first = onMain { flip.displayedChild }
-        assertTrue("band switched", waitFor("a flip", 3000) { onMain { flip.displayedChild } != first })
+        assertTrue("band switched", waitFor("a flip", 4000) { onMain { flip.displayedChild } != first })
+    }
+
+    @Test
+    fun arrivingBusHasRedNumberAndArrOnly() {
+        assertTrue("buses drawn: ${texts()}", waitFor("buses") { texts().containsAll(listOf("10", "66", "Arr")) })
+        val colours = onMain {
+            all().filterIsInstance<TextView>().filter { it.isShown }.associate { it.text.toString() to it.currentTextColor }
+        }
+        Log.i(TAG, "text colours=${colours.mapValues { Integer.toHexString(it.value) }}")
+        val red = colours.getValue("Arr")
+        assertEquals("66 is arriving, so its number is red like Arr", red, colours.getValue("66"))
+        assertTrue("10 isn't arriving, so its number isn't red", colours.getValue("10") != red)
+        val rest = colours.entries.first { it.key.startsWith(" · ") }
+        assertTrue("the time after Arr isn't red: ${rest.key}", rest.value != red)
+        fun bold(label: String) = onMain {
+            val tv = all().filterIsInstance<TextView>().first { it.isShown && it.text.toString() == label }
+            val sp = tv.text as? Spanned
+            val styles = sp?.getSpans(0, sp.length, StyleSpan::class.java)?.any { it.style and Typeface.BOLD != 0 } == true
+            val looks = sp?.getSpans(0, sp.length, TextAppearanceSpan::class.java)?.any { it.textFontWeight >= 600 || (it.textStyle and Typeface.BOLD) != 0 } == true
+            styles || looks || tv.typeface?.isBold == true || (tv.paint.typeface?.weight ?: 400) >= 600
+        }
+        assertTrue("Arr is bold", bold("Arr"))
+        assertTrue("the time after Arr isn't bold", !bold(rest.key))
+        assertTrue("other buses' times aren't bold", !bold(colours.keys.first { it.endsWith("min") && !it.startsWith(" · ") }))
     }
 
     @Test
@@ -147,7 +181,7 @@ class BusWidgetTest {
         assertTrue("buses drawn: ${texts()}", waitFor("buses") { texts().containsAll(listOf("10", "66", "143")) })
         val edges = onMain {
             all().filterIsInstance<TextView>()
-                .filter { it.isShown && (it.text.endsWith("min") || it.text.startsWith("Arr")) }
+                .filter { it.isShown && it.text.endsWith("min") }
                 .map { tv ->
                     val at = IntArray(2).also { tv.getLocationInWindow(it) }
                     val right = at[0] + tv.totalPaddingLeft + (tv.layout?.getLineRight(0) ?: 0f)

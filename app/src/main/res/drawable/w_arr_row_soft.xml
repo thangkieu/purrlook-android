@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The faint end of an arriving bus row's band: the row fades between this and the full band. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/w_arr_soft" />
+    <corners android:radius="8dp" />
+</shape>

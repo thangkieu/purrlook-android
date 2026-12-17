@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Behind a bus row whose bus is arriving: the launcher switches between a light red band and nothing
-  every 600 ms, so the whole row blinks. A widget can't animate any other way.
+  Behind a bus row whose bus is arriving: the launcher crossfades between the full light red band and a
+  faint one every 1.2 s, so the row breathes gently. A widget can't animate any other way.
 -->
 <ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/arr_flip"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:autoStart="true"
-    android:flipInterval="600">
+    android:flipInterval="1200"
+    android:inAnimation="@anim/arr_fade_in"
+    android:outAnimation="@anim/arr_fade_out">
 
     <FrameLayout
         android:id="@+id/arr_on"
@@ -19,5 +21,6 @@
     <FrameLayout
         android:id="@+id/arr_off"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        android:background="@drawable/w_arr_row_soft" />
 </ViewFlipper>

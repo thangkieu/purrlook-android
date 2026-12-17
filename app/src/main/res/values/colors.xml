@@ -16,5 +16,7 @@
     <color name="w_card_frost_edge">#99FFFFFF</color>
     <color name="w_arr">#FFFDE0DC</color>
     <color name="w_mark">#FFD3ECE6</color>
-    <color name="w_fav">#FFD99400</color>
+    <color name="w_arr_soft">#4DFDE0DC</color>
+    <color name="w_arr_text">#FFB42318</color>
+    <color name="w_fav">#FFD6336C</color>
 </resources>

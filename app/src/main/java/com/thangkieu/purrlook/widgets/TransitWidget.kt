@@ -197,16 +197,18 @@ private fun Buses(state: AppState, place: Place, now: Long, widgetId: Int) {
 private data class WidgetBus(val stop: String, val bus: BusService)
 
 /**
- * One bus: icon, number, a small ★ for a favourite, then its times at the right edge. Tap the row to give
- * it a light band, tap again to clear. While the bus is arriving ("Arr") the whole row blinks light red:
- * Glance can't animate, so behind the row sits a small classic view that the launcher flips on and off.
+ * One bus: icon, number, a small heart for a favourite, then its times at the right edge. Tap the row to
+ * give it a light band, tap again to clear. While the bus is arriving the number and "Arr" turn red, only
+ * "Arr" is bold, and the row's light red band fades gently in and out: Glance can't animate, so behind the
+ * row sits a small classic view that the launcher crossfades.
  */
 @Composable
 private fun BusCell(bus: BusService, now: Long, times: Int, fav: Boolean, key: String, marked: Boolean, look: ThemeMode) {
     val context = LocalContext.current
     var cell = GlanceModifier.fillMaxWidth().height(30.dp).cornerRadius(8.dp)
     if (marked) cell = cell.background(Look.mark)
-    val arriving = Format.afterArr(bus.arrivals, now, times) != null
+    val afterArr = Format.afterArr(bus.arrivals, now, times)
+    val arriving = afterArr != null
     Box(modifier = cell.clickable(actionRunCallback<MarkBusCallback>(actionParametersOf(MarkBusCallback.KEY to key)))) {
         if (arriving) AndroidRemoteViews(arrRowViews(context, look), modifier = GlanceModifier.fillMaxSize())
         Row(
@@ -221,34 +223,51 @@ private fun BusCell(bus: BusService, now: Long, times: Int, fav: Boolean, key: S
                 modifier = GlanceModifier.size(20.dp),
             )
             Spacer(GlanceModifier.width(6.dp))
-            Text(bus.no, style = TextStyle(color = Look.text, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            Text(
+                bus.no,
+                style = TextStyle(color = if (arriving) Look.arrText else Look.text, fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
             if (fav) {
-                Spacer(GlanceModifier.width(2.dp))
-                Text("★", style = TextStyle(color = Look.fav, fontSize = 12.sp), maxLines = 1)
+                Spacer(GlanceModifier.width(3.dp))
+                Image(
+                    provider = ImageProvider(R.drawable.ic_heart),
+                    contentDescription = "Favourite",
+                    colorFilter = ColorFilter.tint(Look.fav),
+                    modifier = GlanceModifier.size(12.dp),
+                )
             }
             Spacer(GlanceModifier.width(6.dp))
             // Every row's times end at the same right edge.
-            Text(
-                busTimes(bus, now, times),
-                style = TextStyle(
-                    color = Look.text,
-                    fontSize = 15.sp,
-                    fontWeight = if (arriving) FontWeight.Bold else FontWeight.Normal,
-                    textAlign = TextAlign.End,
-                ),
-                maxLines = 1,
-                modifier = GlanceModifier.defaultWeight(),
-            )
+            if (afterArr == null) {
+                Text(
+                    busTimes(bus, now, times),
+                    style = TextStyle(color = Look.text, fontSize = 15.sp, textAlign = TextAlign.End),
+                    maxLines = 1,
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+            } else {
+                Row(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.End, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Arr", style = TextStyle(color = Look.arrText, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    if (afterArr.isNotEmpty()) Text(afterArr, style = TextStyle(color = Look.text, fontSize = 15.sp), maxLines = 1)
+                }
+            }
         }
     }
 }
 
-/** The blinking band. On System its colour is the layout's own, which follows the phone's light or dark theme. */
+/** The gently fading band. On System its colours are the layout's own, which follow the phone's light or dark theme. */
 private fun arrRowViews(context: Context, look: ThemeMode): RemoteViews {
     val views = RemoteViews(context.packageName, R.layout.widget_arr_row)
     when (look) {
-        ThemeMode.Light -> views.setInt(R.id.arr_on, "setBackgroundResource", R.drawable.w_arr_row_light)
-        ThemeMode.Dark -> views.setInt(R.id.arr_on, "setBackgroundResource", R.drawable.w_arr_row_dark)
+        ThemeMode.Light -> {
+            views.setInt(R.id.arr_on, "setBackgroundResource", R.drawable.w_arr_row_light)
+            views.setInt(R.id.arr_off, "setBackgroundResource", R.drawable.w_arr_row_soft_light)
+        }
+        ThemeMode.Dark -> {
+            views.setInt(R.id.arr_on, "setBackgroundResource", R.drawable.w_arr_row_dark)
+            views.setInt(R.id.arr_off, "setBackgroundResource", R.drawable.w_arr_row_soft_dark)
+        }
         ThemeMode.System -> Unit
     }
     return views
