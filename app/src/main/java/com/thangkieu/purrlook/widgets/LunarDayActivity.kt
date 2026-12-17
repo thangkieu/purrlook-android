@@ -1,5 +1,6 @@
 package com.thangkieu.purrlook.widgets
 
+import com.thangkieu.purrlook.ui.ScrollSheet
 import com.thangkieu.purrlook.ui.sheetScroll
 import android.os.Bundle
 import android.content.Intent
@@ -105,7 +106,7 @@ private fun DaySheet(first: Long, today: Long, dark: Boolean, phone: Boolean, hi
     }
     val red = if (dark) Color(0xFFFF6B5E) else Color(0xFFD7261E)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         val date = LocalDate.ofEpochDay(day)
         val lunar = PhoneLunar.lunarOf(day)
         val mark = Lunar.markOn(PhoneLunar, day)

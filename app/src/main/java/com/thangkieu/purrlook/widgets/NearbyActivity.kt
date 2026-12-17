@@ -1,5 +1,6 @@
 package com.thangkieu.purrlook.widgets
 
+import com.thangkieu.purrlook.ui.ScrollSheet
 import com.thangkieu.purrlook.ui.sheetScroll
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -203,7 +204,7 @@ class NearbyActivity : ComponentActivity() {
             }
         }
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
             // About three quarters of the screen at most, so the home screen still shows above it.
             val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.75f).dp
             Column(

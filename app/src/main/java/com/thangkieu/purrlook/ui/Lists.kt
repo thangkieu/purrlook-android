@@ -313,7 +313,7 @@ fun PurrSheet(
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { onClose() } }
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    val body: @Composable ColumnScope.() -> Unit = {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -328,6 +328,9 @@ fun PurrSheet(
             content(close)
         }
     }
+    val color = MaterialTheme.colorScheme.surfaceContainerLow
+    if (scroll) ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = color, content = body)
+    else ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = color, content = body)
 }
 
 /** The main button at the foot of a sheet, full width. [danger] paints it red. */
