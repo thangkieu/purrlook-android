@@ -78,6 +78,9 @@ class PhotoWidgetTapTest {
         inst.runOnMainSync { host.deleteAppWidgetId(id); host.stopListening() }
     }
 
+    /** Purrlook redraws its widgets 0.8 s after any change while the app is open; let that finish first. */
+    private fun settle() = Thread.sleep(2500)
+
     private fun <T> onMain(read: () -> T): T {
         var out: T? = null
         inst.runOnMainSync { out = read() }
@@ -133,6 +136,7 @@ class PhotoWidgetTapTest {
             PhotoWidgetProvider.refresh(ctx)
         }
         waitFor("the other album") { count() == 2 }
+        settle()
         assertEquals("photos after switching album", 2, count())
         val now = shown()
         assertEquals("tap after switching album", (now + 1) % 2, tap())
@@ -150,6 +154,7 @@ class PhotoWidgetTapTest {
             PhotoWidgetProvider.refresh(ctx)
         }
         waitFor("6 photos") { count() == 6 }
+        settle()
         assertEquals("photos after adding", 6, count())
         val now = shown()
         assertEquals("tap after adding photos", (now + 1) % 6, tap())
