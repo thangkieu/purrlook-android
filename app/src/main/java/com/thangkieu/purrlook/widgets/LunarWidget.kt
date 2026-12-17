@@ -15,6 +15,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.ColorFilter
+import com.thangkieu.purrlook.data.PhoneCalendar
+import com.thangkieu.purrlook.work.CalendarWatch
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -139,7 +141,7 @@ private class Ink(mode: ThemeMode) {
 }
 
 /** Today, its lunar date and the days to keep, worked out once per drawing. */
-private class Today(val src: LunarSource) {
+private class Today(val src: LunarSource, val phone: Map<Long, List<Int>> = emptyMap()) {
     val date: LocalDate = LocalDate.now(ZoneId.systemDefault())
     val n: Long = date.toEpochDay()
     val lunar: LunarDate? = src.lunarOf(n)
@@ -169,10 +171,15 @@ class LunarWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val first = Store.get(context)
+        // Phone events on: redraw when the phone's calendar changes.
+        runCatching { CalendarWatch.schedule(context) }
         provideContent {
             val state by Store.data(context).collectAsState(initial = first)
             val prefs = currentState<Preferences>()
-            LunarContent(Ink(state.themeMode), prefs[OFFSET] ?: 0, prefs[WEEK] ?: 0, prefs[SEL])
+            val offset = prefs[OFFSET] ?: 0
+            val week = prefs[WEEK] ?: 0
+            val phone = if (state.phoneEvents) phoneDots(context, offset, week, state.hiddenCalendars) else emptyMap()
+            LunarContent(Ink(state.themeMode), offset, week, prefs[SEL], phone)
         }
     }
 }
@@ -214,6 +221,17 @@ class LunarWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 /** Redraws the lunar widgets just after each local midnight. Not a wake-up alarm: it waits until the phone is in use. */
+/** Event colours for every date any layout can show with this month and week offset. */
+private fun phoneDots(context: Context, offset: Int, week: Int, hidden: List<Long>): Map<Long, List<Int>> {
+    if (!PhoneCalendar.allowed(context)) return emptyMap()
+    val today = LocalDate.now(ZoneId.systemDefault())
+    val month = today.withDayOfMonth(1).plusMonths(offset.toLong())
+    val weekStart = today.plusWeeks(week.toLong())
+    val from = minOf(month.minusDays(7), weekStart.minusDays(7), today.minusDays(7)).toEpochDay()
+    val to = maxOf(month.plusMonths(1).plusDays(7), weekStart.plusDays(21), today.plusDays(21)).toEpochDay()
+    return runCatching { PhoneCalendar.dotsCached(context, from, to, hidden) }.getOrDefault(emptyMap())
+}
+
 private object Midnight {
     const val ACTION = "com.thangkieu.purrlook.LUNAR_MIDNIGHT"
 
@@ -282,12 +300,12 @@ class LunarPick : ActionCallback {
 // ---- Drawing ----
 
 @Composable
-private fun LunarContent(k: Ink, offset: Int, week: Int, sel: Long?) {
+private fun LunarContent(k: Ink, offset: Int, week: Int, sel: Long?, phone: Map<Long, List<Int>>) {
     val size = LocalSize.current
     val w = size.width.value
     val h = size.height.value
     val pad = if (w < 150 || h < 130) 16f else 20f
-    val t = Today(PhoneLunar)
+    val t = Today(PhoneLunar, phone)
     Box(
         GlanceModifier.fillMaxSize().background(k.ground).cornerRadius(24.dp).padding(pad.dp),
     ) {
@@ -585,8 +603,10 @@ private fun Heads(k: Ink) {
 }
 
 /**
- * One date: the solar number only. Today is filled red; a Buddhist day has a red dot and a bold date,
- * Mùng 1 and Rằm a light-red dot. When the cell is too short for a dot, the date turns red instead.
+ * One date. Today is filled red. Dots sit along the bottom of the date's box, up to 3: a lunar day first
+ * (red for a Buddhist day, light red for Mùng 1 and Rằm), then phone events in their calendar's colour.
+ * The number stays in the middle of the box whether there are dots or not. When the cell is too short
+ * for dots, a lunar day turns the date red instead.
  */
 @Composable
 private fun DayCell(date: LocalDate?, t: Today, k: Ink, cellW: Float, cellH: Float, picked: Boolean, tap: Boolean, modifier: GlanceModifier) {
@@ -599,14 +619,16 @@ private fun DayCell(date: LocalDate?, t: Today, k: Ink, cellW: Float, cellH: Flo
     val mark = Lunar.markOn(t.src, n)
     val l = t.src.lunarOf(n)
     val withDot = cellH >= 30f
+    val events = t.phone[n].orEmpty()
     val desc = buildString {
         append(Lunar.weekdayLong(date.dayOfWeek)).append(", ").append(Lunar.dayMonthYear(date))
         l?.let { append(", ").append(Lunar.dayName(it.day)).append(' ').append(Lunar.monthName(it)).append(" âm lịch") }
         mark?.let { append(", ").append(it.name) }
+        if (events.isNotEmpty()) append(", có sự kiện")
         if (today) append(", hôm nay") else if (picked) append(", đang xem")
     }
     var m = modifier.semantics { contentDescription = desc }
-    // A tap opens a sheet with that day's lunar date and festivals.
+    // A tap opens a sheet with that day's lunar date, festivals and phone events.
     if (tap) m = m.clickable(actionStartActivity<LunarDayActivity>(actionParametersOf(DAY to n)))
     val boxW = minOf(cellW - 4f, 40f).coerceAtLeast(20f)
     val boxH = minOf(cellH - 4f, 42f).coerceAtLeast(18f)
@@ -616,32 +638,38 @@ private fun DayCell(date: LocalDate?, t: Today, k: Ink, cellW: Float, cellH: Flo
         else -> k.ink
     }
     val bold = today || mark?.major == true
-    Box(m, contentAlignment = Alignment.Center) {
-        val inner: @Composable () -> Unit = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                T(date.dayOfMonth.toString(), 15, color, if (bold) FontWeight.Bold else FontWeight.Normal, align = TextAlign.Center)
-                if (withDot) {
-                    // Every date keeps the dot's room, so dates with and without a dot sit on one line.
-                    Spacer(GlanceModifier.height(3.dp))
-                    Box(
-                        GlanceModifier.size(5.dp).cornerRadius(2.5.dp)
-                            .background(if (today) k.onAccent else if (mark?.major == true) k.accent else k.dot)
-                            .visibility(if (mark != null) Visibility.Visible else Visibility.Invisible),
-                    ) {}
+    // Lunar dot first, then phone events, 3 at most.
+    val dots: List<ColorProvider> = if (!withDot) emptyList() else buildList {
+        if (mark != null) add(if (today) k.onAccent else if (mark.major) k.accent else k.dot)
+        events.forEach { c -> add(if (today) k.onAccent else ColorProvider(Color(c))) }
+    }.take(PhoneCalendar.MAX_DOTS)
+    val dotSize = if (boxH >= 34f) 5f else 4f
+    val face: @Composable () -> Unit = {
+        // The number centred in the box.
+        Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            T(date.dayOfMonth.toString(), 15, color, if (bold) FontWeight.Bold else FontWeight.Normal, align = TextAlign.Center)
+        }
+        // Dots along the bottom edge, not pushing the number up.
+        if (dots.isNotEmpty()) {
+            Box(GlanceModifier.fillMaxSize().padding(bottom = (if (boxH >= 34f) 4f else 2f).dp), contentAlignment = Alignment.BottomCenter) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    dots.forEachIndexed { i, c ->
+                        if (i > 0) Spacer(GlanceModifier.width(2.dp))
+                        Box(GlanceModifier.size(dotSize.dp).cornerRadius((dotSize / 2).dp).background(c)) {}
+                    }
                 }
             }
         }
+    }
+    Box(m, contentAlignment = Alignment.Center) {
         when {
-            today -> Box(
-                GlanceModifier.size(boxW.dp, boxH.dp).cornerRadius(8.dp).background(k.accent),
-                contentAlignment = Alignment.Center,
-            ) { inner() }
+            today -> Box(GlanceModifier.size(boxW.dp, boxH.dp).cornerRadius(8.dp).background(k.accent)) { face() }
             picked -> Box(
                 GlanceModifier.size(boxW.dp, boxH.dp).cornerRadius(10.dp).background(k.ink).padding(2.dp),
             ) {
-                Box(GlanceModifier.fillMaxSize().cornerRadius(8.dp).background(k.ground), contentAlignment = Alignment.Center) { inner() }
+                Box(GlanceModifier.fillMaxSize().cornerRadius(8.dp).background(k.ground)) { face() }
             }
-            else -> inner()
+            else -> Box(GlanceModifier.size(boxW.dp, boxH.dp)) { face() }
         }
     }
 }

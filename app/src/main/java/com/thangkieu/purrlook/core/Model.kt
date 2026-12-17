@@ -46,6 +46,16 @@ data class AppState(
     val widgetPlace: Map<Int, String> = emptyMap(),
     /** How each widget looks, by widget id, set on the widget's setup screen. Missing means the app-wide defaults. */
     val widgetStyle: Map<Int, WidgetStyle> = emptyMap(),
+
+    /** Favourite bus numbers, in the order you starred them. A favourite counts at every stop. */
+    val favBuses: List<String> = emptyList(),
+    /** The bus row you tapped on each bus widget, as stop code|bus number. Tap again to clear. */
+    val busMark: Map<Int, String> = emptyMap(),
+
+    /** Lịch âm shows events from the phone's calendars. Off until you turn it on in the widget's setup. */
+    val phoneEvents: Boolean = false,
+    /** Phone calendars you unticked, by calendar id. */
+    val hiddenCalendars: List<Long> = emptyList(),
 ) {
     /** Every ticker in any list, each once. */
     val symbols: List<String> get() = watchlists.flatMap { it.symbols }.distinct()
@@ -84,6 +94,7 @@ data class AppState(
         widgetAlbum = widgetAlbum - ids.toSet(),
         widgetPlace = widgetPlace - ids.toSet(),
         widgetStyle = widgetStyle - ids.toSet(),
+        busMark = busMark - ids.toSet(),
     )
 
     companion object {

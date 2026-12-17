@@ -1,6 +1,7 @@
 package com.thangkieu.purrlook.widgets
 
 import android.content.Context
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -14,7 +15,12 @@ import androidx.glance.ImageProvider
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -41,7 +47,9 @@ import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.BusGrid
 import com.thangkieu.purrlook.core.BusService
+import com.thangkieu.purrlook.core.Favs
 import com.thangkieu.purrlook.core.Format
+import com.thangkieu.purrlook.core.ThemeMode
 import com.thangkieu.purrlook.core.Lta
 import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.data.Store
@@ -61,7 +69,7 @@ class TransitWidget : GlanceAppWidget() {
             val state by Store.data(context).collectAsState(initial = first)
             val now by BusTicker.now.collectAsState()
             CompositionLocalProvider(LocalPalette provides Palette(state.lookFor(widgetId), state.backdropFor(widgetId))) {
-                TransitContent(state, state.placeFor(widgetId), now)
+                TransitContent(state, state.placeFor(widgetId), now, widgetId)
             }
         }
     }
@@ -92,7 +100,7 @@ class TransitWidgetReceiver : GlanceAppWidgetReceiver() {
 internal fun busTimes(service: BusService, now: Long, max: Int): String = Format.arrivalsShort(service.arrivals, now, max)
 
 @Composable
-private fun TransitContent(state: AppState, place: Place?, now: Long) {
+private fun TransitContent(state: AppState, place: Place?, now: Long, widgetId: Int) {
     val context = LocalContext.current
     Column(
         modifier = GlanceModifier
@@ -121,7 +129,7 @@ private fun TransitContent(state: AppState, place: Place?, now: Long) {
             RefreshButton(nearMe = place.id == AppState.NEAR_ME)
         }
         Spacer(GlanceModifier.height(4.dp))
-        Buses(state, place, now)
+        Buses(state, place, now, widgetId)
         Spacer(GlanceModifier.defaultWeight())
         // MRT alerts only when you picked lines for this place.
         if (place.lines.isNotEmpty()) LineAlerts(state, place)
@@ -134,7 +142,7 @@ private fun TransitContent(state: AppState, place: Place?, now: Long) {
  * column with its buses under it, and a stop with few buses leaves room for the next stop below.
  */
 @Composable
-private fun Buses(state: AppState, place: Place, now: Long) {
+private fun Buses(state: AppState, place: Place, now: Long, widgetId: Int) {
     val size = LocalSize.current
     val cols = if (size.width >= 200.dp) 2 else 1
     // Inner width after the padding and the gap between columns.
@@ -143,9 +151,12 @@ private fun Buses(state: AppState, place: Place, now: Long) {
     // Header 32dp, footer 16dp, alert line 18dp, padding 24dp; a bus or a stop name takes about 32dp with its gap.
     val used = 32 + 16 + 24 + (if (place.lines.isNotEmpty()) 18 else 0)
     val maxLines = ((size.height.value - used) / 32).toInt().coerceIn(1, 9)
+    // Favourites first at each stop, in the order you starred them.
     val groups = place.stops.map { stop ->
-        stop.name to state.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }
+        stop.name to Favs.order(state.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }, state.favBuses)
+            .map { WidgetBus(stop.code, it) }
     }
+    val marked = state.busMark[widgetId]
     val columns = BusGrid.columns(groups, cols, maxLines, headings = place.stops.size > 1)
     if (BusGrid.shown(columns) == 0) {
         EmptyBuses(state, place)
@@ -164,7 +175,15 @@ private fun Buses(state: AppState, place: Place, now: Long) {
                             // Space above a stop that sits under another one.
                             modifier = GlanceModifier.padding(top = if (i == 0) 0.dp else 10.dp, bottom = 2.dp),
                         )
-                        is BusGrid.Bus -> BusCell(line.item, now, times)
+                        is BusGrid.Bus -> BusCell(
+                            line.item.bus,
+                            now,
+                            times,
+                            fav = line.item.bus.no in state.favBuses,
+                            key = Favs.rowKey(line.item.stop, line.item.bus.no),
+                            marked = marked == Favs.rowKey(line.item.stop, line.item.bus.no),
+                            look = state.lookFor(widgetId),
+                        )
                     }
                 }
             }
@@ -172,10 +191,23 @@ private fun Buses(state: AppState, place: Place, now: Long) {
     }
 }
 
+/** One bus on the widget, with the stop it is at, so a tap can highlight that row only. */
+private data class WidgetBus(val stop: String, val bus: BusService)
+
+/**
+ * One bus: icon, number, a small ★ for a favourite, then its times on the right. Tap the row to give it
+ * a light band, tap again to clear. "Arr" blinks green: Glance can't animate, so it is a small classic view
+ * that the launcher flips between a green and a plain "Arr".
+ */
 @Composable
-private fun BusCell(bus: BusService, now: Long, times: Int) {
+private fun BusCell(bus: BusService, now: Long, times: Int, fav: Boolean, key: String, marked: Boolean, look: ThemeMode) {
+    val context = LocalContext.current
+    var row = GlanceModifier.fillMaxWidth().height(30.dp).cornerRadius(8.dp)
+    if (marked) row = row.background(Look.mark)
     Row(
-        modifier = GlanceModifier.fillMaxWidth().height(30.dp).padding(vertical = 3.dp),
+        modifier = row
+            .clickable(actionRunCallback<MarkBusCallback>(actionParametersOf(MarkBusCallback.KEY to key)))
+            .padding(horizontal = 4.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val doubleDeck = bus.nextType(now) == "DD"
@@ -187,13 +219,53 @@ private fun BusCell(bus: BusService, now: Long, times: Int) {
         )
         Spacer(GlanceModifier.width(6.dp))
         Text(bus.no, style = TextStyle(color = Look.text, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        if (fav) {
+            Spacer(GlanceModifier.width(2.dp))
+            Text("★", style = TextStyle(color = Look.fav, fontSize = 12.sp), maxLines = 1)
+        }
         Spacer(GlanceModifier.width(6.dp))
-        Text(
-            busTimes(bus, now, times),
-            style = TextStyle(color = Look.text, fontSize = 15.sp, textAlign = TextAlign.End),
-            maxLines = 1,
-            modifier = GlanceModifier.defaultWeight(),
-        )
+        val afterArr = Format.afterArr(bus.arrivals, now, times)
+        if (afterArr == null) {
+            Text(
+                busTimes(bus, now, times),
+                style = TextStyle(color = Look.text, fontSize = 15.sp, textAlign = TextAlign.End),
+                maxLines = 1,
+                modifier = GlanceModifier.defaultWeight(),
+            )
+        } else {
+            Spacer(GlanceModifier.defaultWeight())
+            AndroidRemoteViews(arrViews(context, look))
+            if (afterArr.isNotEmpty()) {
+                Text(afterArr, style = TextStyle(color = Look.text, fontSize = 15.sp), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** The blinking "Arr". On System its colours stay the layout's own, which follow the phone's light or dark theme. */
+private fun arrViews(context: Context, look: ThemeMode): RemoteViews {
+    val views = RemoteViews(context.packageName, R.layout.widget_arr)
+    if (look != ThemeMode.System) {
+        val tint = Tint(context, look)
+        tint.text(views, R.id.arr_on, Role.Arr)
+        tint.text(views, R.id.arr_off, Role.Text)
+    }
+    return views
+}
+
+/** A tap on a bus row: highlight it on this widget, or clear it when it was already highlighted. */
+class MarkBusCallback : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val key = parameters[KEY] ?: return
+        val id = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(glanceId) }.getOrNull() ?: return
+        Store.update(context) { st ->
+            st.copy(busMark = if (st.busMark[id] == key) st.busMark - id else st.busMark + (id to key))
+        }
+        TransitWidget().update(context, glanceId)
+    }
+
+    companion object {
+        val KEY = ActionParameters.Key<String>("bus_row")
     }
 }
 

@@ -92,4 +92,13 @@ object Format {
         }
         return if (parts.last() == "Arr") parts.joinToString(" · ") else parts.joinToString(" · ") + " min"
     }
+
+    /**
+     * The same text split for a blinking "Arr": null when the next bus isn't due within the minute,
+     * otherwise what follows that "Arr", such as " · 7 min" (empty when nothing follows).
+     */
+    fun afterArr(times: List<Long>, now: Long, max: Int = 2): String? {
+        val text = arrivalsShort(times, now, max)
+        return if (text.startsWith("Arr")) text.removePrefix("Arr") else null
+    }
 }

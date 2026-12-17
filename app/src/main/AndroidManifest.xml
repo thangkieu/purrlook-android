@@ -19,6 +19,9 @@
     <!-- ↻ on a Near me widget reads the spot in a service the tap starts, so no screen flashes. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Lịch âm can show events already on the phone, only after you turn it on in the widget's
+         settings. Read only: Purrlook never adds or changes events. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <application
         android:name=".PurrlookApplication"
@@ -115,6 +118,17 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@style/Theme.Purrlook.Lock" />
+
+        <!-- Lịch âm widget settings: phone calendar events on or off, and which calendars. -->
+        <activity
+            android:name=".widgets.LunarSetupActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <!-- A tap on a date in the Lịch âm widget: a bottom sheet over the home screen. -->
         <activity

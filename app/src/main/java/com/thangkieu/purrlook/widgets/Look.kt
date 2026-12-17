@@ -26,7 +26,13 @@ enum class Role(val light: Color, val dark: Color, val res: Int) {
     Chip(Color(0xFFE2ECEA), Color(0xFF1D3A37), R.color.w_chip),
     Tag(Color(0xFFEEF1F0), Color(0xFF2C3035), R.color.w_tag),
     Line(Color(0xFFE3E6E5), Color(0xFF2C3035), R.color.w_line),
-    Bus(Color(0xFF4CAF50), Color(0xFF81C784), R.color.w_bus);
+    Bus(Color(0xFF4CAF50), Color(0xFF81C784), R.color.w_bus),
+    /** "Arr" while it blinks green. */
+    Arr(Color(0xFF2E7D32), Color(0xFF81C784), R.color.w_arr),
+    /** The light band behind a bus row you tapped. */
+    Mark(Color(0xFFD3ECE6), Color(0xFF2B4A45), R.color.w_mark),
+    /** The ★ of a favourite bus. */
+    Fav(Color(0xFFD99400), Color(0xFFFFC24D), R.color.w_fav);
 
     fun pick(dark: Boolean) = if (dark) this.dark else light
 }
@@ -66,6 +72,8 @@ class Palette(private val mode: ThemeMode, backdrop: Backdrop = Backdrop.Solid) 
     val alert = down
     val line = of(Role.Line)
     val bus = of(Role.Bus)
+    val mark = of(Role.Mark)
+    val fav = of(Role.Fav)
 }
 
 val LocalPalette = staticCompositionLocalOf { Palette(ThemeMode.System) }
@@ -82,6 +90,8 @@ object Look {
     val alert: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.alert
     val line: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.line
     val bus: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.bus
+    val mark: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.mark
+    val fav: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.fav
 }
 
 /**

@@ -3,6 +3,8 @@ package com.thangkieu.purrlook
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Album
 import com.thangkieu.purrlook.core.BusGrid
+import com.thangkieu.purrlook.core.BusService
+import com.thangkieu.purrlook.core.Favs
 import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.Geo
 import com.thangkieu.purrlook.core.Place
@@ -203,5 +205,21 @@ class FormatTest {
         assertEquals("Singapore", Format.place("D05.SI"))
         assertEquals("Vietnam", Format.place("FPT.VN"))
         assertEquals("US", Format.place("VOO"))
+    }
+
+    @Test fun favouritesComeFirstInTheOrderStarred() {
+        val list = listOf("10", "14", "66", "167", "851").map { BusService(it) }
+        assertEquals(listOf("167", "66", "10", "14", "851"), Favs.order(list, listOf("167", "66")).map { it.no })
+        // A favourite that doesn't stop here changes nothing.
+        assertEquals(listOf("10", "14", "66", "167", "851"), Favs.order(list, listOf("999")).map { it.no })
+        assertEquals(listOf("66", "167"), Favs.toggle(listOf("66"), "167"))
+        assertEquals(listOf("167"), Favs.toggle(listOf("66", "167"), "66"))
+    }
+
+    @Test fun arrSplitsOffForTheBlink() {
+        val now = 1_000_000_000L
+        assertEquals(" · 7 min", Format.afterArr(listOf(now + 10_000, now + 7 * 60_000), now))
+        assertEquals("", Format.afterArr(listOf(now + 10_000), now))
+        assertNull(Format.afterArr(listOf(now + 2 * 60_000, now + 9 * 60_000), now))
     }
 }

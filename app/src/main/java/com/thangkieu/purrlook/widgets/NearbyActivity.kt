@@ -53,18 +53,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.BusService
+import com.thangkieu.purrlook.core.Favs
 import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.Geo
 import com.thangkieu.purrlook.core.Stop
 import com.thangkieu.purrlook.data.Here
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.data.Transit
+import com.thangkieu.purrlook.ui.BusLine
 import com.thangkieu.purrlook.ui.PurrlookTheme
 import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.Job
@@ -91,6 +94,8 @@ class NearbyActivity : ComponentActivity() {
     private var fetching by mutableStateOf(false)
     private var updatedAt by mutableLongStateOf(0L)
     private var key = ""
+    /** The bus row you tapped, as stop code|bus number. */
+    private var marked by mutableStateOf<String?>(null)
     private var loadJob: Job? = null
 
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -231,6 +236,7 @@ class NearbyActivity : ComponentActivity() {
                             placeName = place?.name,
                             saved = place?.stops?.any { it.code == stop.code } == true,
                             onAdd = { if (place != null) addStop(place.id, stop) },
+                            favs = state.favBuses,
                         )
                     }
                 }
@@ -276,10 +282,11 @@ class NearbyActivity : ComponentActivity() {
         placeName: String?,
         saved: Boolean,
         onAdd: () -> Unit,
+        favs: List<String>,
     ) {
         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
@@ -300,12 +307,28 @@ class NearbyActivity : ComponentActivity() {
                         }
                     }
                 }
-                val shown = buses.orEmpty().filter { b -> b.arrivals.any { it > now - 60_000 } }
+                val shown = Favs.order(buses.orEmpty().filter { b -> b.arrivals.any { it > now - 60_000 } }, favs)
                 when {
                     buses == null && failed -> Hint("Couldn't load buses for this stop")
                     buses == null -> Hint("Loading…")
                     shown.isEmpty() -> Hint("No buses right now")
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { shown.forEach { BusRow(it, now) } }
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        shown.forEach { bus ->
+                            val key = Favs.rowKey(stop.code, bus.no)
+                            BusLine(
+                                bus = bus,
+                                now = now,
+                                fav = bus.no in favs,
+                                onFav = { toggleFav(bus.no) },
+                                marked = marked == key,
+                                onTap = { marked = if (marked == key) null else key },
+                                timeWidth = 68.dp,
+                                numberStyle = MaterialTheme.typography.titleMedium,
+                                timeStyle = MaterialTheme.typography.bodyLarge,
+                                laterColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -313,43 +336,14 @@ class NearbyActivity : ComponentActivity() {
 
     @Composable
     private fun Hint(text: String) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, end = 8.dp))
     }
 
-    /**
-     * One bus, laid out like the app's Next buses: up to three times, each in full ("1 min") in its own
-     * column on the right. The next bus keeps full colour; the later ones are dimmer.
-     */
-    @Composable
-    private fun BusRow(bus: BusService, now: Long) {
-        val doubleDeck = bus.nextType(now) == "DD"
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(end = 8.dp)) {
-            Icon(
-                painterResource(if (doubleDeck) R.drawable.ic_bus_dd else R.drawable.ic_bus),
-                contentDescription = if (doubleDeck) "Double decker" else null,
-                // The widget's bus green, lighter on a dark sheet.
-                tint = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF81C784) else Color(0xFF4CAF50),
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(bus.no, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
-            val times = bus.arrivals.filter { it > now - 60_000 }.take(3)
-            repeat(3) { k ->
-                val t = times.getOrNull(k)
-                Text(
-                    when {
-                        t != null -> Format.minutesUntil(t, now)
-                        k == 0 -> "–"
-                        else -> ""
-                    },
-                    modifier = Modifier.width(68.dp),
-                    textAlign = TextAlign.End,
-                    fontWeight = if (k == 0) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (k == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-                )
-            }
+    private fun toggleFav(no: String) {
+        lifecycleScope.launch {
+            Store.update(this@NearbyActivity) { st -> st.copy(favBuses = Favs.toggle(st.favBuses, no)) }
+            // The bus widget shows favourites first too.
+            runCatching { TransitWidget().updateAll(this@NearbyActivity) }
         }
     }
 

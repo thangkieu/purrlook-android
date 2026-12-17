@@ -2,6 +2,18 @@ package com.thangkieu.purrlook.widgets
 
 import com.thangkieu.purrlook.ui.sheetScroll
 import android.os.Bundle
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import com.thangkieu.purrlook.data.PhoneCalendar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -60,11 +72,13 @@ class LunarDayActivity : ComponentActivity() {
         seeThroughBars()
         val today = LocalDate.now(ZoneId.systemDefault()).toEpochDay()
         val first = intent.getLongExtra(EXTRA_DAY, today)
-        val mode = runCatching { runBlocking { Store.get(this@LunarDayActivity) } }.getOrDefault(AppState()).themeMode
+        val state = runCatching { runBlocking { Store.get(this@LunarDayActivity) } }.getOrDefault(AppState())
+        val mode = state.themeMode
+        val phone = state.phoneEvents && PhoneCalendar.allowed(this)
         setContent {
             val dark = mode.isDark(isSystemInDarkTheme())
             PurrlookTheme(dark) {
-                DaySheet(first, today, dark, onClose = { finish() })
+                DaySheet(first, today, dark, phone, state.hiddenCalendars, onClose = { finish() })
             }
         }
     }
@@ -82,8 +96,13 @@ class LunarDayActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DaySheet(first: Long, today: Long, dark: Boolean, onClose: () -> Unit) {
+private fun DaySheet(first: Long, today: Long, dark: Boolean, phone: Boolean, hidden: List<Long>, onClose: () -> Unit) {
     var day by remember { mutableLongStateOf(first) }
+    val context = LocalContext.current
+    // That day's events from the phone's calendars, read off the main thread.
+    val events by produceState<List<PhoneCalendar.Event>?>(initialValue = null, day, phone) {
+        value = if (!phone) emptyList() else withContext(Dispatchers.IO) { PhoneCalendar.events(context, day, day, hidden) }
+    }
     val red = if (dark) Color(0xFFFF6B5E) else Color(0xFFD7261E)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -138,6 +157,28 @@ private fun DaySheet(first: Long, today: Long, dark: Boolean, onClose: () -> Uni
                     }
                 }
             }
+            if (phone) {
+                Text("Lịch điện thoại", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+                ) {
+                    val list = events
+                    when {
+                        list == null -> Text("Đang tải…", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
+                        list.isEmpty() -> Text("Không có sự kiện", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
+                        else -> Column {
+                            list.forEachIndexed { i, e ->
+                                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                EventRow(e, day) {
+                                    runCatching { context.startActivity(PhoneCalendar.openIntent(e).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (next.isNotEmpty()) {
                 Text("Sắp tới", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
                 Surface(
@@ -153,6 +194,38 @@ private fun DaySheet(first: Long, today: Long, dark: Boolean, onClose: () -> Uni
                     }
                 }
             }
+        }
+    }
+}
+
+/** One phone event: its calendar's colour, the time (or "Cả ngày"), the title and the calendar's name. A tap opens it in the calendar app. */
+@Composable
+private fun EventRow(e: PhoneCalendar.Event, day: Long, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val time = remember(e, day) {
+        val fmt = android.text.format.DateFormat.getTimeFormat(context)
+        when {
+            e.allDay || (e.firstDay < day && e.lastDay > day) -> "Cả ngày"
+            e.firstDay < day -> "đến " + fmt.format(java.util.Date(e.end))
+            e.lastDay > day -> "từ " + fmt.format(java.util.Date(e.begin))
+            else -> fmt.format(java.util.Date(e.begin)) + " – " + fmt.format(java.util.Date(e.end))
+        }
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Mở trong lịch", onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(Color(e.color)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOf(time, e.calendar).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

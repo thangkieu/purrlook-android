@@ -73,6 +73,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.thangkieu.purrlook.core.AppState
+import com.thangkieu.purrlook.core.Favs
 import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.Geo
 import com.thangkieu.purrlook.core.Lta
@@ -531,7 +532,11 @@ private fun LinesSection(place: Place, onChange: ((Place) -> Place) -> Unit) {
 
 @Composable
 private fun LivePreview(s: AppState, place: Place) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // The row you tapped, as stop code|bus number. Tap it again to clear.
+    var marked by rememberSaveable(place.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(15_000)
@@ -548,38 +553,22 @@ private fun LivePreview(s: AppState, place: Place) {
                     Spacer(Modifier.width(8.dp))
                     Hint(stop.code)
                 }
-                val services = s.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }
+                val services = Favs.order(s.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }, s.favBuses)
                 if (services.isEmpty()) Hint(if (s.transitUpdatedAt == 0L) "Not loaded yet" else "No buses right now")
                 services.forEach { bus ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // The same light green bus as on the widget.
-                        Icon(
-                            painterResource(R.drawable.ic_bus),
-                            contentDescription = null,
-                            tint = Color(if (LocalDark.current) 0xFF81C784 else 0xFF4CAF50),
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(bus.no, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        // Up to three times, each in its own column, lined up on the right.
-                        val times = bus.arrivals.filter { it > now - 60_000 }.take(3)
-                        repeat(3) { k ->
-                            val t = times.getOrNull(k)
-                            Text(
-                                when {
-                                    t != null -> Format.minutesUntil(t, now)
-                                    k == 0 -> "–"
-                                    else -> ""
-                                },
-                                modifier = Modifier.width(64.dp),
-                                textAlign = TextAlign.End,
-                                fontWeight = if (k == 0) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (k == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                            )
-                        }
-                    }
+                    val key = Favs.rowKey(stop.code, bus.no)
+                    BusLine(
+                        bus = bus,
+                        now = now,
+                        fav = bus.no in s.favBuses,
+                        onFav = { scope.launch { Store.update(context) { st -> st.copy(favBuses = Favs.toggle(st.favBuses, bus.no)) } } },
+                        marked = marked == key,
+                        onTap = { marked = if (marked == key) null else key },
+                        timeWidth = 64.dp,
+                        numberStyle = MaterialTheme.typography.bodyLarge,
+                        timeStyle = MaterialTheme.typography.bodyMedium,
+                        laterColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
