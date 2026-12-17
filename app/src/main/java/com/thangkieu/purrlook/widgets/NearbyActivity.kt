@@ -1,5 +1,6 @@
 package com.thangkieu.purrlook.widgets
 
+import com.thangkieu.purrlook.ui.sheetScroll
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -202,7 +202,7 @@ class NearbyActivity : ComponentActivity() {
             // About three quarters of the screen at most, so the home screen still shows above it.
             val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.75f).dp
             Column(
-                Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                Modifier.fillMaxWidth().heightIn(max = maxHeight).sheetScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

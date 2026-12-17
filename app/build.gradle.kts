@@ -80,4 +80,8 @@ dependencies {
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    // Compose UI tests on the emulator (the bottom sheet swipe test). The test screen comes with debug builds only.
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

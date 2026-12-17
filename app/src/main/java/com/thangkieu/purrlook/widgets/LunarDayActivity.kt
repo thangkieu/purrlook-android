@@ -1,5 +1,6 @@
 package com.thangkieu.purrlook.widgets
 
+import com.thangkieu.purrlook.ui.sheetScroll
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -92,7 +92,7 @@ private fun DaySheet(first: Long, today: Long, dark: Boolean, onClose: () -> Uni
         val mark = Lunar.markOn(PhoneLunar, day)
         val next = remember(day) { Lunar.upcoming(PhoneLunar, day + 1, 60).take(3) }
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 12.dp, bottom = 24.dp),
+            Modifier.fillMaxWidth().sheetScroll(rememberScrollState()).padding(start = 24.dp, end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

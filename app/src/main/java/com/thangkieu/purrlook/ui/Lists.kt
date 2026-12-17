@@ -317,7 +317,7 @@ fun PurrSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .then(if (scroll) Modifier.sheetScroll(rememberScrollState()) else Modifier)
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
