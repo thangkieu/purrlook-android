@@ -97,6 +97,15 @@ class FormatTest {
         assertEquals(3, Slides.forWidget(photos, true, 1).size)
     }
 
+    @Test fun tapMovesToTheNextPhotoAndGoesRound() {
+        assertEquals(1, Slides.nextIndex(0, 4))
+        assertEquals(3, Slides.nextIndex(2, 4))
+        assertEquals(0, Slides.nextIndex(3, 4))
+        // After the album shrinks, a photo number past the end still lands on a real photo.
+        assertEquals(0, Slides.nextIndex(5, 2))
+        assertEquals(0, Slides.nextIndex(0, 0))
+    }
+
     @Test fun widgetPhotosStaySmallEnoughToTakeTurns() {
         // A 1600 x 1200 photo in a large widget: under the byte cap, so several fit in Android's 2 MB.
         val (w, h) = Slides.fit(1600, 1200, 1000, 1000, fill = true)

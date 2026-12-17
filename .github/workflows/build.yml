@@ -91,7 +91,7 @@ jobs:
             adb shell appwidget grantbind --package com.thangkieu.purrlook --user 0 || true
             adb logcat -c
             adb shell am instrument -w com.thangkieu.purrlook.test/androidx.test.runner.AndroidJUnitRunner > widget-test.txt 2>&1 || true
-            adb logcat -d -s PhotoWidgetTapTest:I AndroidRuntime:E > widget-test-log.txt || true
+            adb logcat -d -s PhotoWidgetTapTest:I PhotoWidget:I AndroidRuntime:E > widget-test-log.txt || true
             cat widget-test.txt
             cat widget-test-log.txt
             tail -5 monkey.txt

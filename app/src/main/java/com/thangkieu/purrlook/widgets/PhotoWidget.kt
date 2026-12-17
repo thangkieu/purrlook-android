@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.thangkieu.purrlook.R
@@ -43,10 +44,16 @@ class PhotoWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (intent.action == ACTION_NEXT && id != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            // Only the flipper moves; the rest of the widget stays as it is.
-            val layout = drawn(context).getInt(id.toString(), R.layout.widget_photo)
+            // Only the flipper moves; the rest of the widget stays as it is. The widget is told which photo
+            // to show, not just "next", because Android keeps a widget's last update and drops "next" from it.
+            val prefs = drawn(context)
+            val layout = prefs.getInt(id.toString(), R.layout.widget_photo)
+            val count = prefs.getInt(countKey(id), 0)
+            val shown = Slides.nextIndex(prefs.getInt(shownKey(id), 0), count)
+            prefs.edit().putInt(shownKey(id), shown).apply()
+            Log.i(TAG, "tap on widget $id: photo $shown of $count")
             val views = RemoteViews(context.packageName, layout)
-            views.showNext(R.id.flipper)
+            views.setDisplayedChild(R.id.flipper, shown)
             AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(id, views)
             return
         }
@@ -59,7 +66,7 @@ class PhotoWidgetProvider : AppWidgetProvider() {
             try {
                 Store.update(context) { st -> st.withoutWidgets(appWidgetIds.toList()) }
                 val drawn = drawn(context).edit()
-                appWidgetIds.forEach { drawn.remove(it.toString()) }
+                appWidgetIds.forEach { drawn.remove(it.toString()).remove(countKey(it)).remove(shownKey(it)) }
                 drawn.apply()
             } finally {
                 pending.finish()
@@ -69,6 +76,10 @@ class PhotoWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_NEXT = "com.thangkieu.purrlook.PHOTO_NEXT"
+        private const val TAG = "PhotoWidget"
+
+        private fun countKey(id: Int) = "$id.count"
+        private fun shownKey(id: Int) = "$id.shown"
 
         private fun layoutFor(state: AppState, id: Int) = if (state.autoFor(id)) R.layout.widget_photo_auto else R.layout.widget_photo
 
@@ -99,14 +110,20 @@ class PhotoWidgetProvider : AppWidgetProvider() {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             // Each widget needs its own intent data, or Android hands every widget the same list.
             service.data = Uri.parse(service.toUri(Intent.URI_INTENT_SCHEME))
+            val count: Int
             if (Build.VERSION.SDK_INT >= 31) {
                 // The photos travel with the widget update itself, so a new album or new photos show at once
                 // and every photo keeps its tap. The home screen reads each photo straight from Purrlook.
-                views.setRemoteAdapter(R.id.flipper, items(context, id, state))
+                val (items, n) = items(context, id, state)
+                views.setRemoteAdapter(R.id.flipper, items)
+                count = n
             } else {
                 @Suppress("DEPRECATION")
                 views.setRemoteAdapter(R.id.flipper, service)
+                count = state.albumFor(id)?.photos.orEmpty().distinct().size
             }
+            // A fresh draw starts at the first photo of the new order.
+            views.setDisplayedChild(R.id.flipper, 0)
             views.setEmptyView(R.id.flipper, R.id.empty)
             // Tapping a photo shows the next one. Photos in a list can only share one tap action,
             // so the template is the "next" broadcast and each photo fills in nothing.
@@ -132,24 +149,30 @@ class PhotoWidgetProvider : AppWidgetProvider() {
                 @Suppress("DEPRECATION")
                 manager.notifyAppWidgetViewDataChanged(id, R.id.flipper)
             }
-            drawn(context).edit().putInt(id.toString(), layoutFor(state, id)).apply()
+            drawn(context).edit()
+                .putInt(id.toString(), layoutFor(state, id))
+                .putInt(countKey(id), count)
+                .putInt(shownKey(id), 0)
+                .apply()
         }
 
         /** Every photo of the widget's album, in the order it shows them, each opening the next on a tap. */
         @androidx.annotation.RequiresApi(31)
-        private fun items(context: Context, id: Int, state: AppState): RemoteViews.RemoteCollectionItems {
+        private fun items(context: Context, id: Int, state: AppState): Pair<RemoteViews.RemoteCollectionItems, Int> {
             val names = Slides.forWidget(state.albumFor(id)?.photos.orEmpty(), state.shuffleFor(id), Random.nextLong())
             val layout = if (state.fillFor(id)) R.layout.photo_item_fill else R.layout.photo_item_fit
             val homes = Photos.homeApps(context)
             val builder = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2)
+            var count = 0
             names.forEach { name ->
                 val uri = Photos.shareWith(context, name, homes) ?: return@forEach
                 val item = RemoteViews(context.packageName, layout)
                 item.setImageViewUri(R.id.photo, uri)
                 item.setOnClickFillInIntent(R.id.photo, Intent())
                 builder.addItem(name.hashCode().toLong(), item)
+                count++
             }
-            return builder.build()
+            return builder.build() to count
         }
     }
 }

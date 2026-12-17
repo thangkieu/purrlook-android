@@ -40,4 +40,7 @@ object Slides {
         val start = (p - max / 2).coerceIn(0, count - max)
         return Dots(max, p - start)
     }
+
+    /** The photo after [shown] in a widget of [count] photos, back to the first after the last. */
+    fun nextIndex(shown: Int, count: Int): Int = if (count <= 0) 0 else (shown.coerceAtLeast(0) + 1) % count
 }
