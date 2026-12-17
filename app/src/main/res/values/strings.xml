@@ -21,4 +21,5 @@
     <string name="stocks_next">Next list</string>
     <string name="widget_lunar_label">Lịch âm</string>
     <string name="widget_lunar_description">Ngày âm lịch hôm nay, lịch tuần hoặc tháng, Mùng 1, Rằm và ngày vía Phật trong 30 ngày tới.</string>
+    <string name="refreshing">Refreshing</string>
 </resources>

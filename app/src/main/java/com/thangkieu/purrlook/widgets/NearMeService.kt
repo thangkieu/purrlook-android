@@ -13,6 +13,7 @@ import androidx.glance.appwidget.updateAll
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.data.Here
 import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.work.Kind
 import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,14 +43,16 @@ class NearMeService : Service() {
                 note("Location is off for Purrlook. Tap ↻ to allow it.")
             } else {
                 note("Finding stops near you…")
+                runCatching { Refresh.busy(applicationContext, Kind.Buses) }
                 val here = runCatching { Here.now(this@NearMeService) }.getOrNull()
                 if (here == null) {
+                    runCatching { Refresh.done(applicationContext, Kind.Buses) }
                     note("Couldn't get your location. Is location on?")
                 } else {
                     Store.update(this@NearMeService) {
                         it.copy(nearLat = here.latitude, nearLon = here.longitude, nearAt = System.currentTimeMillis())
                     }
-                    Refresh.now(applicationContext)
+                    Refresh.now(applicationContext, Kind.Buses)
                 }
             }
             ServiceCompat.stopForeground(this@NearMeService, ServiceCompat.STOP_FOREGROUND_REMOVE)

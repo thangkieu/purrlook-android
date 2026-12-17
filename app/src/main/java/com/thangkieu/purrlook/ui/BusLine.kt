@@ -1,5 +1,7 @@
 package com.thangkieu.purrlook.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -38,13 +40,13 @@ import com.thangkieu.purrlook.core.BusService
 import com.thangkieu.purrlook.core.Format
 import kotlinx.coroutines.delay
 
-/** How often "Arr" switches between green and its usual colour. */
+/** How often an arriving bus's row switches its light red band on and off. */
 const val BLINK_MS = 600L
 
 /** Amber of a starred bus. */
 val FavAmber = Color(0xFFD99400)
 
-/** True while a blinking "Arr" is green. Every row uses the clock, so all of them blink together. */
+/** True while a blinking row shows its light red band. Every row uses the clock, so all of them blink together. */
 @Composable
 fun blinkLit(on: Boolean): Boolean {
     var lit by remember { mutableStateOf(true) }
@@ -66,14 +68,14 @@ private fun isDarkSurface() = MaterialTheme.colorScheme.surface.luminance() < 0.
 @Composable
 fun busIconGreen(): Color = if (isDarkSurface()) Color(0xFF81C784) else Color(0xFF4CAF50)
 
-/** Green for a blinking "Arr": a little darker than the icon on a light screen so it reads as text. */
+/** The light red band of an arriving bus's row: the same colours as on the bus widget. */
 @Composable
-fun arrGreen(): Color = if (isDarkSurface()) Color(0xFF81C784) else Color(0xFF2E7D32)
+fun arrRed(): Color = if (isDarkSurface()) Color(0xFF5C2B27) else Color(0xFFFDE0DC)
 
 /**
  * One bus in a list: ☆/★, the bus, its number, then up to three times, each in its own column on the right.
  * Tap the row to give it a light background, so its times are easy to follow across a long list.
- * An "Arr" blinks green.
+ * While a bus is arriving ("Arr") the whole row blinks light red.
  */
 @Composable
 fun BusLine(
@@ -93,12 +95,22 @@ fun BusLine(
     val times = bus.arrivals.filter { it > now - 60_000 }.take(3)
     val anyArr = times.any { ((it - now) / 60_000.0).toInt() <= 0 }
     val lit = blinkLit(anyArr)
+    val markColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+    val band by animateColorAsState(
+        when {
+            lit -> arrRed()
+            marked -> markColor
+            else -> markColor.copy(alpha = 0f)
+        },
+        animationSpec = tween(150),
+        label = "arr band",
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(if (marked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent)
+            .background(band)
             .clickable(onClickLabel = if (marked) "Remove highlight" else "Highlight", onClick = onTap)
             .heightIn(min = 36.dp)
             .padding(end = 8.dp),
@@ -137,7 +149,7 @@ fun BusLine(
                 modifier = Modifier.width(timeWidth),
                 textAlign = TextAlign.End,
                 fontWeight = if (k == 0 || text == "Arr") FontWeight.SemiBold else FontWeight.Normal,
-                color = if (text == "Arr" && lit) arrGreen() else base,
+                color = base,
                 maxLines = 1,
                 style = timeStyle.copy(fontFeatureSettings = "tnum"),
             )

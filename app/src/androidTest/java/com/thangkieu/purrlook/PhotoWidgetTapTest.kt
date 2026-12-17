@@ -17,6 +17,9 @@ import com.thangkieu.purrlook.core.WidgetStyle
 import com.thangkieu.purrlook.data.Photos
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.widgets.PhotoWidgetProvider
+import com.thangkieu.purrlook.widgets.Widgets
+import com.thangkieu.purrlook.work.Kind
+import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -159,6 +162,26 @@ class PhotoWidgetTapTest {
         val now = shown()
         assertEquals("tap after adding photos", (now + 1) % 6, tap())
         assertEquals("second tap after adding photos", (now + 2) % 6, tap())
+    }
+
+    /** Jay's report: refreshing another widget changed the photo. A stock or bus refresh now leaves it alone. */
+    @Test
+    fun otherRefreshesLeaveThePhotoOnShow() {
+        waitFor("4 photos") { count() == 4 }
+        settle()
+        assertEquals("after tap 1", 1, tap())
+        assertEquals("after tap 2", 2, tap())
+        runBlocking {
+            Refresh.busy(ctx, Kind.Stocks)
+            Refresh.busy(ctx, Kind.Buses)
+            // New prices and buses saved while the app is open, then the redraw a refresh ends with.
+            Store.update(ctx) { it.copy(quotesUpdatedAt = System.currentTimeMillis(), transitUpdatedAt = System.currentTimeMillis()) }
+            Refresh.done(ctx, Kind.All)
+            Widgets.redraw(ctx, Kind.All)
+        }
+        settle()
+        assertEquals("photo kept after refreshes", 2, shown())
+        assertEquals("taps still move on", 3, tap())
     }
 
     companion object {

@@ -16,6 +16,7 @@ import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.Watchlist
 import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.work.Kind
 import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ class StocksWidgetReceiver : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         Refresh.schedule(context)
-        Refresh.now(context)
+        Refresh.now(context, Kind.Stocks)
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -58,7 +59,7 @@ class StocksWidgetReceiver : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         when {
-            intent.action == ACTION_REFRESH -> Refresh.now(context)
+            intent.action == ACTION_REFRESH -> async { Refresh.tap(context, Kind.Stocks) }
             (intent.action == ACTION_NEXT || intent.action == ACTION_PREVIOUS) && id != AppWidgetManager.INVALID_APPWIDGET_ID -> async {
                 val state = Store.get(context)
                 val lists = state.watchlists
@@ -179,6 +180,11 @@ private class StockCard(private val context: Context, private val state: AppStat
         views.setOnClickPendingIntent(R.id.previous, StocksWidgetReceiver.broadcast(context, widgetId, StocksWidgetReceiver.ACTION_PREVIOUS, 2))
         views.setOnClickPendingIntent(R.id.next, StocksWidgetReceiver.broadcast(context, widgetId, StocksWidgetReceiver.ACTION_NEXT, 1))
         tint.chip(views, R.id.refresh)
+        // While a refresh you started runs, a spinner stands in for the arrow.
+        val busy = state.busy(Kind.Stocks.key)
+        views.setViewVisibility(R.id.refresh, if (busy) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.refresh_busy, if (busy) View.VISIBLE else View.GONE)
+        tint.chipBack(views, R.id.refresh_busy)
         tint.chip(views, R.id.previous)
         tint.chip(views, R.id.next)
         val arrows = if (lists.size > 1) View.VISIBLE else View.GONE
@@ -214,11 +220,11 @@ private class StockCard(private val context: Context, private val state: AppStat
         val singleCard = shape == StockShape.Single
         // The design's small card has no list name; show it only when there are lists to switch between.
         val headerShown = !singleCard || several
-        // "Delayed · time" stays in one place for every list on this widget: on top beside the list name
+        // "Updated · time" stays in one place for every list on this widget: on top beside the list name
         // when the widget is wide enough for both, otherwise in the footer.
         val timeOnTop = headerShown && !compact && state.quotesUpdatedAt > 0
         views.setViewVisibility(R.id.header, if (headerShown) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.header_time, if (timeOnTop) "Delayed · " + Format.clock(state.quotesUpdatedAt) else "")
+        views.setTextViewText(R.id.header_time, if (timeOnTop) "Updated · " + Format.clock(state.quotesUpdatedAt) else "")
         when {
             list.symbols.isEmpty() -> {
                 views.setViewVisibility(R.id.single, View.GONE)
@@ -385,7 +391,7 @@ private class StockCard(private val context: Context, private val state: AppStat
             list.symbols.isEmpty() -> parts += "No tickers in this list yet"
             state.stocksError != null && state.quotesUpdatedAt == 0L -> parts += state.stocksError!!
             state.quotesUpdatedAt == 0L -> parts += "Open Purrlook to load prices"
-            !timeOnTop -> parts += "Delayed · " + Format.clock(state.quotesUpdatedAt)
+            !timeOnTop -> parts += "Updated · " + Format.clock(state.quotesUpdatedAt)
         }
         if (extra > 0) parts += "+$extra more"
         if (state.watchlists.size > 1) parts += "${position + 1} of ${state.watchlists.size}"

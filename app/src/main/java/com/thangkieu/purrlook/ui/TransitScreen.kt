@@ -82,6 +82,7 @@ import com.thangkieu.purrlook.core.Stop
 import com.thangkieu.purrlook.data.Here
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.data.Transit
+import com.thangkieu.purrlook.work.Kind
 import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -256,7 +257,7 @@ private fun KeyEditor(s: AppState, onSaved: () -> Unit) {
                 checking = false
                 if (ok) {
                     // The sheet closes now, so the first bus times load in the background.
-                    Refresh.now(context)
+                    Refresh.now(context, Kind.Buses)
                     onSaved()
                 }
             }

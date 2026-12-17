@@ -74,9 +74,17 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     // Whatever you change in the app shows on the widgets straight away.
     LaunchedEffect(Unit) {
-        Store.data(context).drop(1).collectLatest {
+        // Photo widgets redraw only when an album or a photo setting changed, so a new price or bus
+        // time doesn't move them to another photo.
+        var photos = Store.get(context).photoLook()
+        Store.data(context).drop(1).collectLatest { st ->
             delay(800)
             Widgets.redraw(context)
+            val now = st.photoLook()
+            if (now != photos) {
+                photos = now
+                Widgets.redrawPhotos(context)
+            }
         }
     }
     CompositionLocalProvider(LocalOpenSettings provides { settings = true }, LocalSnackbar provides snackbar) {

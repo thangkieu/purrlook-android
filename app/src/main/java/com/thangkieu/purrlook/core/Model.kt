@@ -56,7 +56,17 @@ data class AppState(
     val phoneEvents: Boolean = false,
     /** Phone calendars you unticked, by calendar id. */
     val hiddenCalendars: List<Long> = emptyList(),
+
+    /** When ↻ was tapped, by "stocks" or "buses", while that refresh runs. The widgets show a spinner meanwhile. */
+    val refreshing: Map<String, Long> = emptyMap(),
 ) {
+    /** True while a refresh of [key] that you started with ↻ is still running, for up to a minute. */
+    fun busy(key: String, now: Long = System.currentTimeMillis()): Boolean =
+        refreshing[key]?.let { now - it in 0 until 60_000 } == true
+
+    /** What the photo widgets show. When none of it changed, they're left alone, so the photo on show stays put. */
+    fun photoLook(): List<Any?> = listOf(albums, slideAuto, shuffle, fill, widgetAlbum, widgetStyle, themeMode)
+
     /** Every ticker in any list, each once. */
     val symbols: List<String> get() = watchlists.flatMap { it.symbols }.distinct()
 

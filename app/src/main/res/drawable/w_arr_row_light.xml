@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The light red band of a bus row while its bus is arriving ("Arr"). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFDE0DC" />
+    <corners android:radius="8dp" />
+</shape>

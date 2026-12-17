@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Behind a bus row whose bus is arriving: the launcher switches between a light red band and nothing
+  every 600 ms, so the whole row blinks. A widget can't animate any other way.
+-->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/arr_flip"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:autoStart="true"
+    android:flipInterval="600">
+
+    <View
+        android:id="@+id/arr_on"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/w_arr_row" />
+
+    <View
+        android:id="@+id/arr_off"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</ViewFlipper>

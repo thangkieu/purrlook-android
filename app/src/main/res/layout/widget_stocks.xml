@@ -250,5 +250,17 @@
             android:contentDescription="@string/refresh"
             android:padding="6dp"
             android:src="@drawable/ic_refresh" />
+
+        <!-- Shown in place of refresh while a refresh you started runs. -->
+        <ProgressBar
+            android:id="@+id/refresh_busy"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/w_chip_bg"
+            android:contentDescription="@string/refreshing"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/w_accent"
+            android:padding="6dp"
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

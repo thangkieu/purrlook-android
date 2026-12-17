@@ -30,6 +30,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.size
@@ -53,6 +54,7 @@ import com.thangkieu.purrlook.core.ThemeMode
 import com.thangkieu.purrlook.core.Lta
 import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.work.Kind
 import com.thangkieu.purrlook.work.Refresh
 
 /** Trains and buses at one place: next buses (live, minutes until each arrives) and, if you picked lines, MRT line alerts. */
@@ -81,7 +83,7 @@ class TransitWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         Refresh.schedule(context)
-        Refresh.now(context)
+        Refresh.now(context, Kind.Buses)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -126,7 +128,7 @@ private fun TransitContent(state: AppState, place: Place?, now: Long, widgetId: 
                 NearbyButton(place.id)
                 Spacer(GlanceModifier.width(6.dp))
             }
-            RefreshButton(nearMe = place.id == AppState.NEAR_ME)
+            RefreshButton(nearMe = place.id == AppState.NEAR_ME, busy = state.busy(Kind.Buses.key))
         }
         Spacer(GlanceModifier.height(4.dp))
         Buses(state, place, now, widgetId)
@@ -195,60 +197,59 @@ private fun Buses(state: AppState, place: Place, now: Long, widgetId: Int) {
 private data class WidgetBus(val stop: String, val bus: BusService)
 
 /**
- * One bus: icon, number, a small ★ for a favourite, then its times on the right. Tap the row to give it
- * a light band, tap again to clear. "Arr" blinks green: Glance can't animate, so it is a small classic view
- * that the launcher flips between a green and a plain "Arr".
+ * One bus: icon, number, a small ★ for a favourite, then its times at the right edge. Tap the row to give
+ * it a light band, tap again to clear. While the bus is arriving ("Arr") the whole row blinks light red:
+ * Glance can't animate, so behind the row sits a small classic view that the launcher flips on and off.
  */
 @Composable
 private fun BusCell(bus: BusService, now: Long, times: Int, fav: Boolean, key: String, marked: Boolean, look: ThemeMode) {
     val context = LocalContext.current
-    var row = GlanceModifier.fillMaxWidth().height(30.dp).cornerRadius(8.dp)
-    if (marked) row = row.background(Look.mark)
-    Row(
-        modifier = row
-            .clickable(actionRunCallback<MarkBusCallback>(actionParametersOf(MarkBusCallback.KEY to key)))
-            .padding(horizontal = 4.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val doubleDeck = bus.nextType(now) == "DD"
-        Image(
-            provider = ImageProvider(if (doubleDeck) R.drawable.ic_bus_dd else R.drawable.ic_bus),
-            contentDescription = if (doubleDeck) "Double decker" else null,
-            colorFilter = ColorFilter.tint(Look.bus),
-            modifier = GlanceModifier.size(20.dp),
-        )
-        Spacer(GlanceModifier.width(6.dp))
-        Text(bus.no, style = TextStyle(color = Look.text, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-        if (fav) {
-            Spacer(GlanceModifier.width(2.dp))
-            Text("★", style = TextStyle(color = Look.fav, fontSize = 12.sp), maxLines = 1)
-        }
-        Spacer(GlanceModifier.width(6.dp))
-        val afterArr = Format.afterArr(bus.arrivals, now, times)
-        if (afterArr == null) {
+    var cell = GlanceModifier.fillMaxWidth().height(30.dp).cornerRadius(8.dp)
+    if (marked) cell = cell.background(Look.mark)
+    val arriving = Format.afterArr(bus.arrivals, now, times) != null
+    Box(modifier = cell.clickable(actionRunCallback<MarkBusCallback>(actionParametersOf(MarkBusCallback.KEY to key)))) {
+        if (arriving) AndroidRemoteViews(arrRowViews(context, look), modifier = GlanceModifier.fillMaxSize())
+        Row(
+            modifier = GlanceModifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val doubleDeck = bus.nextType(now) == "DD"
+            Image(
+                provider = ImageProvider(if (doubleDeck) R.drawable.ic_bus_dd else R.drawable.ic_bus),
+                contentDescription = if (doubleDeck) "Double decker" else null,
+                colorFilter = ColorFilter.tint(Look.bus),
+                modifier = GlanceModifier.size(20.dp),
+            )
+            Spacer(GlanceModifier.width(6.dp))
+            Text(bus.no, style = TextStyle(color = Look.text, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            if (fav) {
+                Spacer(GlanceModifier.width(2.dp))
+                Text("★", style = TextStyle(color = Look.fav, fontSize = 12.sp), maxLines = 1)
+            }
+            Spacer(GlanceModifier.width(6.dp))
+            // Every row's times end at the same right edge.
             Text(
                 busTimes(bus, now, times),
-                style = TextStyle(color = Look.text, fontSize = 15.sp, textAlign = TextAlign.End),
+                style = TextStyle(
+                    color = Look.text,
+                    fontSize = 15.sp,
+                    fontWeight = if (arriving) FontWeight.Bold else FontWeight.Normal,
+                    textAlign = TextAlign.End,
+                ),
                 maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(),
             )
-        } else {
-            Spacer(GlanceModifier.defaultWeight())
-            AndroidRemoteViews(arrViews(context, look))
-            if (afterArr.isNotEmpty()) {
-                Text(afterArr, style = TextStyle(color = Look.text, fontSize = 15.sp), maxLines = 1)
-            }
         }
     }
 }
 
-/** The blinking "Arr". On System its colours stay the layout's own, which follow the phone's light or dark theme. */
-private fun arrViews(context: Context, look: ThemeMode): RemoteViews {
-    val views = RemoteViews(context.packageName, R.layout.widget_arr)
-    if (look != ThemeMode.System) {
-        val tint = Tint(context, look)
-        tint.text(views, R.id.arr_on, Role.Arr)
-        tint.text(views, R.id.arr_off, Role.Text)
+/** The blinking band. On System its colour is the layout's own, which follows the phone's light or dark theme. */
+private fun arrRowViews(context: Context, look: ThemeMode): RemoteViews {
+    val views = RemoteViews(context.packageName, R.layout.widget_arr_row)
+    when (look) {
+        ThemeMode.Light -> views.setInt(R.id.arr_on, "setBackgroundResource", R.drawable.w_arr_row_light)
+        ThemeMode.Dark -> views.setInt(R.id.arr_on, "setBackgroundResource", R.drawable.w_arr_row_dark)
+        ThemeMode.System -> Unit
     }
     return views
 }

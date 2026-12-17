@@ -27,8 +27,8 @@ enum class Role(val light: Color, val dark: Color, val res: Int) {
     Tag(Color(0xFFEEF1F0), Color(0xFF2C3035), R.color.w_tag),
     Line(Color(0xFFE3E6E5), Color(0xFF2C3035), R.color.w_line),
     Bus(Color(0xFF4CAF50), Color(0xFF81C784), R.color.w_bus),
-    /** "Arr" while it blinks green. */
-    Arr(Color(0xFF2E7D32), Color(0xFF81C784), R.color.w_arr),
+    /** The light red band that blinks behind a bus row while its bus is arriving. */
+    Arr(Color(0xFFFDE0DC), Color(0xFF5C2B27), R.color.w_arr),
     /** The light band behind a bus row you tapped. */
     Mark(Color(0xFFD3ECE6), Color(0xFF2B4A45), R.color.w_mark),
     /** The ★ of a favourite bus. */
@@ -143,13 +143,18 @@ class Tint(private val context: Context, private val mode: ThemeMode, private va
     }
 
     fun chip(views: RemoteViews, id: Int) {
+        chipBack(views, id)
+        // On System the icon's own colour resource switches with the phone; otherwise tint it outright.
+        if (mode != ThemeMode.System) views.setInt(id, "setColorFilter", Role.Accent.pick(dark).toArgb())
+    }
+
+    /** Only the round chip behind a view, for one that isn't an image, such as the refresh spinner. */
+    fun chipBack(views: RemoteViews, id: Int) {
         val bg = when (mode) {
             ThemeMode.System -> R.drawable.w_chip_bg
             ThemeMode.Light -> R.drawable.w_chip_light
             ThemeMode.Dark -> R.drawable.w_chip_dark
         }
         views.setInt(id, "setBackgroundResource", bg)
-        // On System the icon's own colour resource switches with the phone; otherwise tint it outright.
-        if (mode != ThemeMode.System) views.setInt(id, "setColorFilter", Role.Accent.pick(dark).toArgb())
     }
 }

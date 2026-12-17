@@ -70,6 +70,7 @@ import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.data.Transit
 import com.thangkieu.purrlook.ui.BusLine
 import com.thangkieu.purrlook.ui.PurrlookTheme
+import com.thangkieu.purrlook.work.Kind
 import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -183,7 +184,7 @@ class NearbyActivity : ComponentActivity() {
                     if (p.id == placeId && p.stops.none { it.code == stop.code }) p.copy(stops = p.stops + stop) else p
                 })
             }
-            Refresh.now(applicationContext)
+            Refresh.now(applicationContext, Kind.Buses)
         }
     }
 

@@ -7,6 +7,7 @@ import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.lifecycleScope
 import com.thangkieu.purrlook.data.Here
 import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.work.Kind
 import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.launch
 
@@ -40,7 +41,7 @@ class NearMeActivity : ComponentActivity() {
             Store.update(this@NearMeActivity) {
                 it.copy(nearLat = here.latitude, nearLon = here.longitude, nearAt = System.currentTimeMillis())
             }
-            Refresh.now(applicationContext)
+            Refresh.now(applicationContext, Kind.Buses)
             finish()
         }
     }

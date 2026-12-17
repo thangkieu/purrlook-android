@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.action.actionStartService
@@ -30,9 +31,11 @@ internal fun openApp(context: Context, tab: Int) =
 /**
  * [nearMe]: the tap also reads where the phone is. Once location is allowed that runs in [NearMeService],
  * with no screen; until then [NearMeActivity] opens so Android can ask.
+ * [busy]: a refresh you started is running, so the arrow turns into a spinner. A widget can't show
+ * Material 3's newer shape-morphing loading indicator, so this is Android's own spinner in the same colour.
  */
 @Composable
-internal fun RefreshButton(nearMe: Boolean = false) {
+internal fun RefreshButton(nearMe: Boolean = false, busy: Boolean = false) {
     val context = LocalContext.current
     val tap = if (nearMe && Here.allowed(context)) {
         actionStartService(Intent(context, NearMeService::class.java), isForegroundService = true)
@@ -46,11 +49,15 @@ internal fun RefreshButton(nearMe: Boolean = false) {
         contentAlignment = Alignment.Center,
     ) {
         // Same 30dp circle and 18dp icon as the stock widget's buttons.
-        Image(
-            provider = ImageProvider(R.drawable.ic_refresh),
-            contentDescription = context.getString(R.string.refresh),
-            colorFilter = ColorFilter.tint(Look.accent),
-            modifier = GlanceModifier.size(18.dp),
-        )
+        if (busy) {
+            CircularProgressIndicator(color = Look.accent, modifier = GlanceModifier.size(18.dp))
+        } else {
+            Image(
+                provider = ImageProvider(R.drawable.ic_refresh),
+                contentDescription = context.getString(R.string.refresh),
+                colorFilter = ColorFilter.tint(Look.accent),
+                modifier = GlanceModifier.size(18.dp),
+            )
+        }
     }
 }

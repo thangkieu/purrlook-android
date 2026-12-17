@@ -10,16 +10,26 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.updateAll
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.lock.LockWidgetProvider
+import com.thangkieu.purrlook.work.Kind
 import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.launch
 
 object Widgets {
-    /** Redraws every Purrlook widget on the home screen with the newest saved data. */
-    suspend fun redraw(context: Context) {
-        runCatching { StocksWidgetReceiver.refreshCards(context) }
-        BusTicker.touch()
-        runCatching { TransitWidget().updateAll(context) }
-        runCatching { BusTicker.schedule(context, Store.get(context)) }
+    /**
+     * Redraws the stock and bus widgets that [kind] covers with the newest saved data. Photo widgets are
+     * left out: redrawing one starts it again at its first photo, so they redraw only from [redrawPhotos].
+     */
+    suspend fun redraw(context: Context, kind: Kind = Kind.All) {
+        if (kind.stocks) runCatching { StocksWidgetReceiver.refreshCards(context) }
+        if (kind.buses) {
+            BusTicker.touch()
+            runCatching { TransitWidget().updateAll(context) }
+            runCatching { BusTicker.schedule(context, Store.get(context)) }
+        }
+    }
+
+    /** After a change to albums or photo settings: redraw the photo widgets too. */
+    suspend fun redrawPhotos(context: Context) {
         runCatching { PhotoWidgetProvider.refresh(context) }
     }
 
@@ -68,9 +78,9 @@ internal fun forget(context: Context, ids: IntArray) {
     }
 }
 
-/** The refresh button on a widget: fetch now instead of waiting for the next 15-minute update. */
+/** ↻ on a bus widget: fetch buses now instead of waiting for the next 15-minute update. */
 class RefreshCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        Refresh.now(context)
+        Refresh.tap(context, Kind.Buses)
     }
 }
