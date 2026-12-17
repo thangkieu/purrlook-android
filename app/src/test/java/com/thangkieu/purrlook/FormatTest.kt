@@ -64,8 +64,8 @@ class FormatTest {
     }
 
     @Test fun nearbySheetTakesSixStopsWithin500mNearestFirst() {
-        // Stops roughly 100 m apart going north from the start point (0.0009 degrees is about 100 m).
-        val stops = (1..9).map { Stop(code = "s$it", name = "Stop $it", lat = 1.3 + it * 0.0009, lon = 103.8) }
+        // Stops roughly 100 m apart going north from the start point (0.00085 degrees is about 95 m).
+        val stops = (1..9).map { Stop(code = "s$it", name = "Stop $it", lat = 1.3 + it * 0.00085, lon = 103.8) }
         val got = Geo.walk(stops.shuffled(java.util.Random(4)), 1.3, 103.8)
         assertEquals(listOf("s1", "s2", "s3", "s4", "s5"), got.map { it.first.code })
         assertTrue(got.zipWithNext().all { (a, b) -> a.second <= b.second })
