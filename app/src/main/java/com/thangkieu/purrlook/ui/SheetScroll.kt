@@ -25,17 +25,7 @@ import androidx.compose.ui.unit.Velocity
  */
 @Composable
 fun Modifier.sheetScroll(state: ScrollState): Modifier {
-    val guard = remember(state) { SheetScrollGuard(state) }
-    return this
-        .pointerInput(guard) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.changes.any { it.changedToDownIgnoreConsumed() }) guard.onDown()
-                }
-            }
-        }
-        .nestedScroll(guard)
+    return this // REPRO: the plain column as before, no guard
         .verticalScroll(state)
 }
 
