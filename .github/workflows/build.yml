@@ -21,7 +21,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Test and build
-        run: ./gradlew --stacktrace testDebugUnitTest assembleDebug
+        run: ./gradlew --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -33,6 +33,11 @@ jobs:
         with:
           name: purrlook-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload on-device test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: purrlook-test-apk
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
   smoke:
     # Installs the app on an Android emulator, opens it and taps around to catch crashes.
@@ -42,6 +47,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: purrlook-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: purrlook-test-apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -78,10 +86,19 @@ jobs:
             sleep 4
             adb exec-out screencap -p > screen.png
             adb logcat -d > logcat.txt
+            # Photo widget taps: a test puts the widget in a real widget host on the emulator and taps it.
+            adb install -r app-debug-androidTest.apk
+            adb shell appwidget grantbind --package com.thangkieu.purrlook --user 0 || true
+            adb logcat -c
+            adb shell am instrument -w com.thangkieu.purrlook.test/androidx.test.runner.AndroidJUnitRunner > widget-test.txt 2>&1 || true
+            adb logcat -d -s PhotoWidgetTapTest:I AndroidRuntime:E > widget-test-log.txt || true
+            cat widget-test.txt
+            cat widget-test-log.txt
             tail -5 monkey.txt
             if ! grep -q "Events injected: 600" monkey.txt; then echo "The tap test did not finish all 600 taps"; tail -40 live.txt; exit 1; fi
             if grep -q "ANR in com.thangkieu.purrlook" live.txt || grep -q "NOT RESPONDING: com.thangkieu.purrlook" monkey.txt; then echo "Purrlook stopped responding"; exit 1; fi
             if grep -q "FATAL EXCEPTION" logcat.txt || grep -q "CRASH:" monkey.txt; then grep -A 30 "FATAL EXCEPTION" logcat.txt | head -60; grep -A 20 "CRASH:" monkey.txt | head -40; exit 1; fi
+            if ! grep -q "^OK (" widget-test.txt; then echo "The photo widget tap test failed"; exit 1; fi
             echo "No crashes"
       - name: Upload smoke results
         if: always()
@@ -93,6 +110,8 @@ jobs:
             live.txt
             monkey.txt
             screen.png
+            widget-test.txt
+            widget-test-log.txt
 
   release:
     # Puts the newest APK that passed the emulator check on the Releases page, as purrlook.apk.
