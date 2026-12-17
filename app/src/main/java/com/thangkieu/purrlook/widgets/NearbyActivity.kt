@@ -6,10 +6,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -195,8 +199,10 @@ class NearbyActivity : ComponentActivity() {
         }
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+            // About three quarters of the screen at most, so the home screen still shows above it.
+            val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.75f).dp
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -208,9 +214,14 @@ class NearbyActivity : ComponentActivity() {
                         Icon(Icons.Filled.Refresh, contentDescription = "Find buses near me again")
                     }
                 }
-                if (phase == Phase.Locating || fetching) LinearProgressIndicator(Modifier.fillMaxWidth())
-                when (phase) {
-                    Phase.Ready -> stops.forEach { (stop, metres) ->
+                // The bar keeps its room when it's hidden, so the list doesn't jump each time buses reload.
+                Box(Modifier.fillMaxWidth().height(4.dp)) {
+                    if (phase == Phase.Locating || fetching) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                // Stops already on show stay while ↻ looks again, so the list doesn't go blank and come back.
+                val showList = stops.isNotEmpty() && (phase == Phase.Ready || phase == Phase.Locating)
+                if (showList) {
+                    stops.forEach { (stop, metres) ->
                         StopCard(
                             stop = stop,
                             metres = metres,
@@ -222,6 +233,9 @@ class NearbyActivity : ComponentActivity() {
                             onAdd = { if (place != null) addStop(place.id, stop) },
                         )
                     }
+                }
+                when (phase) {
+                    Phase.Ready -> Unit
                     Phase.NoPermission -> Message("Location is off for Purrlook, so I can't tell which stops are near you.") {
                         FilledTonalButton(onClick = { ask.launch(Here.permissions) }) { Text("Allow location") }
                     }
@@ -235,7 +249,7 @@ class NearbyActivity : ComponentActivity() {
     }
 
     private fun subtitle(): String = when (phase) {
-        Phase.Locating, Phase.Asking -> "Finding stops near you…"
+        Phase.Locating, Phase.Asking -> if (stops.isEmpty()) "Finding stops near you…" else "Looking again…"
         Phase.Ready -> {
             val count = if (stops.size == 1) "1 stop" else "${stops.size} stops"
             val far = if (stops.all { it.second <= 500 }) " within 500 m" else ""
@@ -291,7 +305,7 @@ class NearbyActivity : ComponentActivity() {
                     buses == null && failed -> Hint("Couldn't load buses for this stop")
                     buses == null -> Hint("Loading…")
                     shown.isEmpty() -> Hint("No buses right now")
-                    else -> shown.forEach { BusRow(it, now) }
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { shown.forEach { BusRow(it, now) } }
                 }
             }
         }
@@ -302,10 +316,14 @@ class NearbyActivity : ComponentActivity() {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
     }
 
+    /**
+     * One bus, laid out like the app's Next buses: up to three times, each in full ("1 min") in its own
+     * column on the right. The next bus keeps full colour; the later ones are dimmer.
+     */
     @Composable
     private fun BusRow(bus: BusService, now: Long) {
         val doubleDeck = bus.nextType(now) == "DD"
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(end = 8.dp)) {
             Icon(
                 painterResource(if (doubleDeck) R.drawable.ic_bus_dd else R.drawable.ic_bus),
                 contentDescription = if (doubleDeck) "Double decker" else null,
@@ -314,13 +332,24 @@ class NearbyActivity : ComponentActivity() {
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(8.dp))
-            Text(bus.no, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp))
-            Text(
-                Format.arrivalsShort(bus.arrivals, now, 3),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
-            )
+            Text(bus.no, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+            val times = bus.arrivals.filter { it > now - 60_000 }.take(3)
+            repeat(3) { k ->
+                val t = times.getOrNull(k)
+                Text(
+                    when {
+                        t != null -> Format.minutesUntil(t, now)
+                        k == 0 -> "–"
+                        else -> ""
+                    },
+                    modifier = Modifier.width(68.dp),
+                    textAlign = TextAlign.End,
+                    fontWeight = if (k == 0) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (k == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                )
+            }
         }
     }
 
