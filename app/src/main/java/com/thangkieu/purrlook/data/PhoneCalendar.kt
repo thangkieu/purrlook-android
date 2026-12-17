@@ -40,10 +40,13 @@ object PhoneCalendar {
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
     /** Calendars on the phone that are switched on in the phone's calendar app. */
-    fun calendars(context: Context): List<Cal> {
-        if (!allowed(context)) return emptyList()
+    fun calendars(context: Context): List<Cal> =
+        if (!allowed(context)) emptyList() else runCatching { calendarsOrThrow(context) }.getOrDefault(emptyList())
+
+    /** [calendars] without the safety net, so a test can tell a broken query from an empty calendar. */
+    internal fun calendarsOrThrow(context: Context): List<Cal> {
         val out = mutableListOf<Cal>()
-        runCatching {
+        run {
             context.contentResolver.query(
                 CalendarContract.Calendars.CONTENT_URI,
                 arrayOf(
@@ -65,8 +68,11 @@ object PhoneCalendar {
     }
 
     /** Events on the days [fromDay]..[toDay], soonest first, leaving out [hidden] calendars and ones you declined. */
-    fun events(context: Context, fromDay: Long, toDay: Long, hidden: Collection<Long>): List<Event> {
-        if (!allowed(context)) return emptyList()
+    fun events(context: Context, fromDay: Long, toDay: Long, hidden: Collection<Long>): List<Event> =
+        if (!allowed(context)) emptyList() else runCatching { eventsOrThrow(context, fromDay, toDay, hidden) }.getOrDefault(emptyList())
+
+    /** [events] without the safety net, so a test can tell a broken query from an empty calendar. */
+    internal fun eventsOrThrow(context: Context, fromDay: Long, toDay: Long, hidden: Collection<Long>): List<Event> {
         val zone = ZoneId.systemDefault()
         // A day either side: all-day events are kept in UTC, so they can start "yesterday" in local time.
         val begin = LocalDate.ofEpochDay(fromDay - 1).atStartOfDay(zone).toInstant().toEpochMilli()
@@ -82,7 +88,7 @@ object PhoneCalendar {
             if (hidden.isNotEmpty()) append(" AND ${CalendarContract.Instances.CALENDAR_ID} NOT IN (${hidden.joinToString(",")})")
         }
         val out = mutableListOf<Event>()
-        runCatching {
+        run {
             context.contentResolver.query(
                 uri,
                 arrayOf(

@@ -5,6 +5,7 @@ import com.thangkieu.purrlook.core.Album
 import com.thangkieu.purrlook.core.BusGrid
 import com.thangkieu.purrlook.core.BusService
 import com.thangkieu.purrlook.core.Favs
+import com.thangkieu.purrlook.data.PhoneCalendar
 import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.Geo
 import com.thangkieu.purrlook.core.Place
@@ -221,5 +222,16 @@ class FormatTest {
         assertEquals(" · 7 min", Format.afterArr(listOf(now + 10_000, now + 7 * 60_000), now))
         assertEquals("", Format.afterArr(listOf(now + 10_000), now))
         assertNull(Format.afterArr(listOf(now + 2 * 60_000, now + 9 * 60_000), now))
+    }
+
+    @Test fun eventDotsCoverEachDayUpToThree() {
+        fun e(first: Long, last: Long, color: Int) = PhoneCalendar.Event(0, "x", 0, 0, false, 1, "c", color, first, last)
+        val dots = PhoneCalendar.dots(listOf(e(10, 12, 1), e(11, 11, 2), e(11, 11, 3), e(11, 11, 4), e(20, 30, 5)), 9, 21)
+        assertEquals(listOf(1), dots[10])
+        assertEquals(listOf(1, 2, 3), dots[11])
+        assertEquals(listOf(1), dots[12])
+        assertEquals(listOf(5), dots[21])
+        assertNull(dots[22])
+        assertNull(dots[13])
     }
 }
