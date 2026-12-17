@@ -141,7 +141,15 @@ data class BusService(
     val arrivals: List<Long> = emptyList(),
     /** SEA seats available, SDA standing available, LSD limited standing. */
     val load: String = "",
-)
+    /** Bus type for each arrival, in the same order: SD single deck, DD double deck, BD bendy. */
+    val types: List<String> = emptyList(),
+) {
+    /** The type of the next bus still on show: DD for a double decker, or "" if LTA didn't say. */
+    fun nextType(now: Long): String {
+        val i = arrivals.indexOfFirst { it > now - 60_000 }
+        return if (i < 0) "" else types.getOrNull(i).orEmpty()
+    }
+}
 
 @Serializable
 data class LineStatus(

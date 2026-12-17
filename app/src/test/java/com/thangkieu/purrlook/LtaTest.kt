@@ -31,6 +31,16 @@ class LtaTest {
         assertEquals("SEA", b78.load)
     }
 
+    @Test fun readsDoubleDeckForTheNextBus() {
+        val services = Lta.parseBusArrival(arrival)
+        val b78 = services.first { it.no == "78" }
+        assertEquals(listOf("DD", ""), b78.types)
+        assertEquals("DD", b78.nextType(b78.arrivals[0] - 120_000))
+        // Once the double decker has gone, the next bus's type counts (LTA gave none here).
+        assertEquals("", b78.nextType(b78.arrivals[0] + 90_000))
+        assertEquals("", services.first { it.no == "66" }.nextType(0))
+    }
+
     @Test fun emptyStopGivesNoServices() {
         assertTrue(Lta.parseBusArrival("""{"BusStopCode":"99999","Services":[]}""").isEmpty())
     }

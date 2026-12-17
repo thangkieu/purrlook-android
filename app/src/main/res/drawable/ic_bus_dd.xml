@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plain double-decker bus with two rows of windows, drawn for Purrlook. Not an official logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M6,1h12a2,2 0,0 1,2,2v16a1.5,1.5 0,0 1,-1,1.41V22a1,1 0,0 1,-1,1h-1a1,1 0,0 1,-1,-1v-1.5H9V22a1,1 0,0 1,-1,1H7a1,1 0,0 1,-1,-1v-1.59A1.5,1.5 0,0 1,4,19V3A2,2 0,0 1,6,1zM6,3.5v4h12v-4zM6,10v4.5h12V10zM7.5,16a1.25,1.25 0,1 0,0.01 0zM16.5,16a1.25,1.25 0,1 0,0.01 0z" />
+</vector>

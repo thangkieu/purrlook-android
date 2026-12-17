@@ -47,7 +47,7 @@ import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.work.Refresh
 
-/** Trains and buses at one place: next buses (live, as clock times) and, if you picked lines, MRT line alerts. */
+/** Trains and buses at one place: next buses (live, minutes until each arrives) and, if you picked lines, MRT line alerts. */
 class TransitWidget : GlanceAppWidget() {
     // Exact, so the grid knows the real size and fits as many buses as there is room for.
     override val sizeMode = SizeMode.Exact
@@ -55,10 +55,13 @@ class TransitWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val widgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(-1)
         val first = Store.get(context)
+        BusTicker.now.value = maxOf(BusTicker.now.value, System.currentTimeMillis())
+        BusTicker.schedule(context, first)
         provideContent {
             val state by Store.data(context).collectAsState(initial = first)
+            val now by BusTicker.now.collectAsState()
             CompositionLocalProvider(LocalPalette provides Palette(state.lookFor(widgetId), state.backdropFor(widgetId))) {
-                TransitContent(state, state.placeFor(widgetId))
+                TransitContent(state, state.placeFor(widgetId), now)
             }
         }
     }
@@ -77,13 +80,19 @@ class TransitWidgetReceiver : GlanceAppWidgetReceiver() {
         super.onDeleted(context, appWidgetIds)
         forget(context, appWidgetIds)
     }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        // The last bus widget is gone: stop counting down.
+        BusTicker.schedule(context, AppState())
+    }
 }
 
-/** Bus times as clock times, with "Arr" for a bus due within the minute, the same rule as the app. */
-internal fun busTimes(service: BusService, now: Long, max: Int): String = Format.busClock(service.arrivals, now, max)
+/** Minutes until each bus, like "2 · 9 min", with "Arr" for a bus due within the minute, the same rule as the app. */
+internal fun busTimes(service: BusService, now: Long, max: Int): String = Format.arrivalsShort(service.arrivals, now, max)
 
 @Composable
-private fun TransitContent(state: AppState, place: Place?) {
+private fun TransitContent(state: AppState, place: Place?, now: Long) {
     val context = LocalContext.current
     Column(
         modifier = GlanceModifier
@@ -107,7 +116,7 @@ private fun TransitContent(state: AppState, place: Place?) {
             RefreshButton(nearMe = place.id == AppState.NEAR_ME)
         }
         Spacer(GlanceModifier.height(4.dp))
-        Buses(state, place)
+        Buses(state, place, now)
         Spacer(GlanceModifier.defaultWeight())
         // MRT alerts only when you picked lines for this place.
         if (place.lines.isNotEmpty()) LineAlerts(state, place)
@@ -120,9 +129,8 @@ private fun TransitContent(state: AppState, place: Place?) {
  * column with its buses under it, and a stop with few buses leaves room for the next stop below.
  */
 @Composable
-private fun Buses(state: AppState, place: Place) {
+private fun Buses(state: AppState, place: Place, now: Long) {
     val size = LocalSize.current
-    val now = System.currentTimeMillis()
     val cols = if (size.width >= 200.dp) 2 else 1
     // Inner width after the padding and the gap between columns.
     val cellWidth = (size.width.value - 28 - (cols - 1) * 16) / cols
@@ -165,9 +173,10 @@ private fun BusCell(bus: BusService, now: Long, times: Int) {
         modifier = GlanceModifier.fillMaxWidth().height(30.dp).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val doubleDeck = bus.nextType(now) == "DD"
         Image(
-            provider = ImageProvider(R.drawable.ic_bus),
-            contentDescription = null,
+            provider = ImageProvider(if (doubleDeck) R.drawable.ic_bus_dd else R.drawable.ic_bus),
+            contentDescription = if (doubleDeck) "Double decker" else null,
             colorFilter = ColorFilter.tint(Look.bus),
             modifier = GlanceModifier.size(20.dp),
         )

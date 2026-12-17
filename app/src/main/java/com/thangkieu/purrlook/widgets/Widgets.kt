@@ -17,7 +17,9 @@ object Widgets {
     /** Redraws every Purrlook widget on the home screen with the newest saved data. */
     suspend fun redraw(context: Context) {
         runCatching { StocksWidgetReceiver.refreshCards(context) }
+        BusTicker.touch()
         runCatching { TransitWidget().updateAll(context) }
+        runCatching { BusTicker.schedule(context, Store.get(context)) }
         runCatching { PhotoWidgetProvider.refresh(context) }
     }
 

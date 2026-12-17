@@ -75,6 +75,11 @@
                 android:resource="@xml/widget_transit_info" />
         </receiver>
 
+        <!-- Counts the bus widget's minutes down between data refreshes. Only Purrlook sends it. -->
+        <receiver
+            android:name=".widgets.BusTickReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".widgets.PhotoWidgetProvider"
             android:exported="true"

@@ -36,8 +36,15 @@ object Lta {
             val o = s as? JsonObject ?: return@mapNotNull null
             val no = o.str("ServiceNo") ?: return@mapNotNull null
             val next = listOf("NextBus", "NextBus2", "NextBus3").mapNotNull { o[it] as? JsonObject }
-            val times = next.mapNotNull { bus -> bus.str("EstimatedArrival")?.let(::parseTime) }
-            BusService(no = no, arrivals = times.sorted(), load = next.firstOrNull()?.str("Load") ?: "")
+            val buses = next.mapNotNull { bus ->
+                bus.str("EstimatedArrival")?.let(::parseTime)?.let { it to (bus.str("Type") ?: "") }
+            }.sortedBy { it.first }
+            BusService(
+                no = no,
+                arrivals = buses.map { it.first },
+                load = next.firstOrNull()?.str("Load") ?: "",
+                types = buses.map { it.second },
+            )
         }.sortedWith(compareBy({ serviceSortKey(it.no) }, { it.no }))
     }
 

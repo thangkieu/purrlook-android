@@ -120,16 +120,25 @@ class FormatTest {
         assertEquals(200 to 150, Slides.fit(200, 150, 400, 400, fill = true))
     }
 
-    @Test fun busWidgetShowsArrLikeTheApp() {
-        val zone = ZoneId.of("Asia/Singapore")
-        val now = java.time.ZonedDateTime.of(2026, 12, 17, 8, 0, 0, 0, zone).toInstant().toEpochMilli()
-        assertEquals("Arr · 8:07", Format.busClock(listOf(now + 20_000, now + 7 * 60_000), now, 2, zone))
-        assertEquals("8:04 · 8:12", Format.busClock(listOf(now + 4 * 60_000, now + 12 * 60_000, now + 20 * 60_000), now, 2, zone))
+    @Test fun busWidgetShowsMinutesWithArrLikeTheApp() {
+        val now = 1_000_000_000L
+        assertEquals("Arr · 7 min", Format.arrivalsShort(listOf(now + 20_000, now + 7 * 60_000), now))
         // Just gone, within the last minute: still "Arr", same as the app.
-        assertEquals("Arr", Format.busClock(listOf(now - 30_000), now, 2, zone))
-        assertEquals("–", Format.busClock(listOf(now - 5 * 60_000), now, 2, zone))
-        // Same wording as the app's Next buses for the same bus.
-        assertEquals(Format.minutesUntil(now + 20_000, now), Format.busClock(listOf(now + 20_000), now, 1, zone))
+        assertEquals("Arr", Format.arrivalsShort(listOf(now - 30_000), now))
+        assertEquals("1 min", Format.arrivalsShort(listOf(now + 60_000), now))
+        assertEquals(Format.minutesUntil(now + 4 * 60_000 + 5_000, now), Format.arrivalsShort(listOf(now + 4 * 60_000 + 5_000), now, 1))
+    }
+
+    @Test fun nextMinuteChangeIsWhenANumberOnShowDrops() {
+        val now = 1_000_000_000L
+        // 4 min 5 s away shows "4 min" until it is under 4 minutes: 5 s from now.
+        assertEquals(now + 5_001, Format.nextMinuteChange(listOf(now + 4 * 60_000 + 5_000), now))
+        // Due 20 s ago shows "Arr" and leaves the list 40 s from now.
+        assertEquals(now + 40_000, Format.nextMinuteChange(listOf(now - 20_000), now))
+        // The soonest change of all the buses counts.
+        assertEquals(now + 3_001, Format.nextMinuteChange(listOf(now + 9 * 60_000 + 30_000, now + 2 * 60_000 + 3_000), now))
+        assertNull(Format.nextMinuteChange(listOf(now - 5 * 60_000), now))
+        assertNull(Format.nextMinuteChange(emptyList(), now))
     }
 
     @Test fun pageDotsShowAWindowThatMovesWithThePhoto() {
