@@ -85,7 +85,8 @@ class PhotoWidgetTapTest {
         return out as T
     }
 
-    private fun flipper(): AdapterViewFlipper? = onMain { view.findViewById(R.id.flipper) }
+    /** Call only on the main thread. */
+    private fun flipper(): AdapterViewFlipper? = view.findViewById(R.id.flipper)
     private fun count(): Int = onMain { flipper()?.adapter?.count ?: -1 }
     private fun shown(): Int = onMain { flipper()?.displayedChild ?: -1 }
 
