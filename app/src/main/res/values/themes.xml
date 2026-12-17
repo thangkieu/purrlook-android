@@ -9,6 +9,8 @@
     <style name="Theme.Purrlook.Lock" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowAnimationStyle">@style/Purrlook.NoAnimation</item>
         <item name="android:colorBackground">@android:color/transparent</item>
+        <!-- The base theme leaves the status and navigation bars to the phone, which paints them black. -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
@@ -17,6 +19,8 @@
         <item name="android:windowAnimationStyle">@style/Purrlook.NoAnimation</item>
         <!-- The base theme's background is black, and some phones fill the opening frame with it. -->
         <item name="android:colorBackground">@android:color/transparent</item>
+        <!-- The base theme leaves the status and navigation bars to the phone, which paints them black. -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

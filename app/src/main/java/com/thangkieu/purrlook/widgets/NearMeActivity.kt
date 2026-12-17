@@ -24,6 +24,7 @@ class NearMeActivity : ComponentActivity() {
         skipTransition(opening = true)
         skipTransition(opening = false)
         super.onCreate(savedInstanceState)
+        seeThroughBars()
         if (savedInstanceState != null) return
         if (Here.allowed(this)) locate() else ask.launch(Here.permissions)
     }

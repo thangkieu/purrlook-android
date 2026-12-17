@@ -3,6 +3,7 @@ package com.thangkieu.purrlook.widgets
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import androidx.activity.enableEdgeToEdge
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
@@ -46,6 +47,15 @@ internal fun android.app.Activity.skipTransition(opening: Boolean) {
     } else {
         overridePendingTransition(0, 0)
     }
+}
+
+/**
+ * A see-through screen over the home screen draws under clear status and navigation bars. Left to the
+ * phone, those bars were painted black, which showed as a black band at the top that slid down with the sheet.
+ */
+internal fun androidx.activity.ComponentActivity.seeThroughBars() {
+    val clear = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+    enableEdgeToEdge(statusBarStyle = clear, navigationBarStyle = clear)
 }
 
 /** Forgets the album, place and style kept for widgets that were removed. */

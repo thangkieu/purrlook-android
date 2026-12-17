@@ -57,6 +57,7 @@ class LunarDayActivity : ComponentActivity() {
         skipTransition(opening = true)
         skipTransition(opening = false)
         super.onCreate(savedInstanceState)
+        seeThroughBars()
         val today = LocalDate.now(ZoneId.systemDefault()).toEpochDay()
         val first = intent.getLongExtra(EXTRA_DAY, today)
         val mode = runCatching { runBlocking { Store.get(this@LunarDayActivity) } }.getOrDefault(AppState()).themeMode
