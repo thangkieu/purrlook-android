@@ -22,6 +22,8 @@ import androidx.glance.LocalContext
 import com.thangkieu.purrlook.MainActivity
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.data.Here
+import com.thangkieu.purrlook.work.Kind
+import androidx.glance.action.actionParametersOf
 
 internal fun openApp(context: Context, tab: Int) =
     Intent(context, MainActivity::class.java)
@@ -35,14 +37,18 @@ internal fun openApp(context: Context, tab: Int) =
  * Material 3's newer shape-morphing loading indicator, so this is Android's own spinner in the same colour.
  */
 @Composable
-internal fun RefreshButton(nearMe: Boolean = false, busy: Boolean = false) {
+internal fun RefreshButton(nearMe: Boolean = false, busy: Boolean = false, kind: Kind = Kind.Buses) {
     val context = LocalContext.current
     val tap = if (nearMe && Here.allowed(context)) {
-        actionStartService(Intent(context, NearMeService::class.java), isForegroundService = true)
+        actionStartService(Intent(context, NearMeService::class.java).putExtra(NearMeService.EXTRA_KIND, kind.key), isForegroundService = true)
     } else if (nearMe) {
-        actionStartActivity(Intent(context, NearMeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        actionStartActivity(
+            Intent(context, NearMeActivity::class.java)
+                .putExtra(NearMeService.EXTRA_KIND, kind.key)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+        )
     } else {
-        actionRunCallback<RefreshCallback>()
+        actionRunCallback<RefreshCallback>(actionParametersOf(RefreshCallback.KIND to kind.key))
     }
     Box(
         modifier = GlanceModifier.size(30.dp).cornerRadius(15.dp).background(Look.chip).clickable(tap),

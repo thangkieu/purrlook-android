@@ -59,6 +59,9 @@ fun cardColor(dark: Boolean, backdrop: Backdrop): Color = when (backdrop) {
  */
 class Palette(private val mode: ThemeMode, backdrop: Backdrop = Backdrop.Solid) {
     private fun of(r: Role): ColorProvider = of(r.light, r.dark)
+    /** A colour of its own, light and dark, that follows this widget's look. */
+    fun pair(light: Color, dark: Color): ColorProvider = of(light, dark)
+
     private fun of(light: Color, dark: Color): ColorProvider = when (mode) {
         ThemeMode.System -> DayNight(day = light, night = dark)
         ThemeMode.Light -> ColorProvider(light)

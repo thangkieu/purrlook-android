@@ -17,6 +17,8 @@ import kotlinx.coroutines.launch
  * refresh then finds the closest stops and their buses. The first time, Android asks to allow location.
  */
 class NearMeActivity : ComponentActivity() {
+    private val kind get() = if (intent?.getStringExtra(NearMeService.EXTRA_KIND) == Kind.Weather.key) Kind.Weather else Kind.Buses
+
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.any { it }) locate() else stop("Location is off for Purrlook. Tap ↻ to allow it.")
     }
@@ -32,23 +34,28 @@ class NearMeActivity : ComponentActivity() {
 
     private fun locate() {
         lifecycleScope.launch {
-            note("Finding stops near you…")
+            note(if (kind == Kind.Weather) "Finding your area…" else "Finding stops near you…")
             val here = Here.now(this@NearMeActivity)
             if (here == null) {
                 stop("Couldn't get your location. Is location on?")
                 return@launch
             }
             Store.update(this@NearMeActivity) {
-                it.copy(nearLat = here.latitude, nearLon = here.longitude, nearAt = System.currentTimeMillis())
+                it.copy(nearLat = here.latitude, nearLon = here.longitude, nearAt = System.currentTimeMillis(), weatherNote = null)
             }
-            Refresh.now(applicationContext, Kind.Buses)
+            Refresh.now(applicationContext, kind)
             finish()
         }
     }
 
     private suspend fun note(text: String?) {
-        Store.update(this) { it.copy(nearNote = text) }
-        runCatching { TransitWidget().updateAll(this) }
+        if (kind == Kind.Weather) {
+            Store.update(this) { it.copy(weatherNote = text) }
+            runCatching { WeatherWidget().updateAll(this) }
+        } else {
+            Store.update(this) { it.copy(nearNote = text) }
+            runCatching { TransitWidget().updateAll(this) }
+        }
     }
 
     private fun stop(text: String) {

@@ -26,6 +26,7 @@ object Widgets {
             runCatching { TransitWidget().updateAll(context) }
             runCatching { BusTicker.schedule(context, Store.get(context)) }
         }
+        if (kind.weather) runCatching { WeatherWidget().updateAll(context) }
     }
 
     /** After a change to albums or photo settings: redraw the photo widgets too. */
@@ -40,6 +41,7 @@ object Widgets {
         runCatching { LockWidgetProvider.updateAll(context, Store.get(context)) }
         runCatching { LunarWidget().updateAll(context) }
         runCatching { TicTacWidget().updateAll(context) }
+        runCatching { WeatherWidget().updateAll(context) }
     }
 
     fun photoIds(context: Context): IntArray =
@@ -79,9 +81,13 @@ internal fun forget(context: Context, ids: IntArray) {
     }
 }
 
-/** ↻ on a bus widget: fetch buses now instead of waiting for the next 15-minute update. */
+/** ↻ on a bus or weather widget: fetch now instead of waiting for the next 15-minute update. */
 class RefreshCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        Refresh.tap(context, Kind.Buses)
+        Refresh.tap(context, Kind.of(parameters[KIND]).takeIf { it != Kind.All } ?: Kind.Buses)
+    }
+
+    companion object {
+        val KIND = ActionParameters.Key<String>("kind")
     }
 }

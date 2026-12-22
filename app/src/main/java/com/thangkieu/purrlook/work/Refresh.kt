@@ -16,6 +16,7 @@ import androidx.work.workDataOf
 import com.thangkieu.purrlook.data.Stocks
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.data.Transit
+import com.thangkieu.purrlook.data.WeatherData
 import com.thangkieu.purrlook.widgets.Widgets
 import java.util.concurrent.TimeUnit
 
@@ -23,10 +24,12 @@ import java.util.concurrent.TimeUnit
 enum class Kind(val key: String) {
     Stocks("stocks"),
     Buses("buses"),
+    Weather("weather"),
     All("all");
 
-    val stocks get() = this != Buses
-    val buses get() = this != Stocks
+    val stocks get() = this == Stocks || this == All
+    val buses get() = this == Buses || this == All
+    val weather get() = this == Weather || this == All
 
     companion object {
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: All
@@ -40,6 +43,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         try {
             if (kind.stocks) runCatching { Stocks.refresh(applicationContext) }
             if (kind.buses) runCatching { Transit.refresh(applicationContext) }
+            if (kind.weather) runCatching { WeatherData.refresh(applicationContext) }
         } finally {
             // Clear the spinner on ↻ even when a fetch failed.
             runCatching { Refresh.done(applicationContext, kind) }
@@ -61,7 +65,7 @@ object Refresh {
 
     /**
      * Every 15 minutes, the shortest Android allows. The phone may stretch this when it's saving battery.
-     * This one fetches stocks and buses but leaves the photo widgets alone.
+     * This one fetches stocks, buses and weather but leaves the photo widgets alone.
      */
     fun schedule(context: Context) {
         val request = PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES).setConstraints(online).build()
@@ -98,7 +102,7 @@ object Refresh {
     }
 
     private fun kinds(kind: Kind) = when (kind) {
-        Kind.All -> listOf(Kind.Stocks.key, Kind.Buses.key)
+        Kind.All -> listOf(Kind.Stocks.key, Kind.Buses.key, Kind.Weather.key)
         else -> listOf(kind.key)
     }
 

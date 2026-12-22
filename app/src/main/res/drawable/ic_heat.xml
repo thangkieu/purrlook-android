@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Heat stress: a thermometer, tinted by level. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp" android:height="16dp" android:viewportWidth="12" android:viewportHeight="16">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M6,1a2,2 0,0 0,-2,2v6.3a3.5,3.5 0,1 0,4,0V3a2,2 0,0 0,-2,-2z" />
+</vector>

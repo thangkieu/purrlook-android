@@ -35,24 +35,26 @@ class NearMeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val allowed = Here.allowed(this)
+        // Buses unless a weather widget's ↻ started this.
+        val kind = if (intent?.getStringExtra(EXTRA_KIND) == Kind.Weather.key) Kind.Weather else Kind.Buses
         goForeground(allowed)
         if (running) return START_NOT_STICKY
         running = true
         scope.launch {
             if (!allowed) {
-                note("Location is off for Purrlook. Tap ↻ to allow it.")
+                note(kind, "Location is off for Purrlook. Tap ↻ to allow it.")
             } else {
-                note("Finding stops near you…")
-                runCatching { Refresh.busy(applicationContext, Kind.Buses) }
+                note(kind, if (kind == Kind.Weather) "Finding your area…" else "Finding stops near you…")
+                runCatching { Refresh.busy(applicationContext, kind) }
                 val here = runCatching { Here.now(this@NearMeService) }.getOrNull()
                 if (here == null) {
-                    runCatching { Refresh.done(applicationContext, Kind.Buses) }
-                    note("Couldn't get your location. Is location on?")
+                    runCatching { Refresh.done(applicationContext, kind) }
+                    note(kind, "Couldn't get your location. Is location on?")
                 } else {
                     Store.update(this@NearMeService) {
-                        it.copy(nearLat = here.latitude, nearLon = here.longitude, nearAt = System.currentTimeMillis())
+                        it.copy(nearLat = here.latitude, nearLon = here.longitude, nearAt = System.currentTimeMillis(), weatherNote = null)
                     }
-                    Refresh.now(applicationContext, Kind.Buses)
+                    Refresh.now(applicationContext, kind)
                 }
             }
             ServiceCompat.stopForeground(this@NearMeService, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -74,7 +76,7 @@ class NearMeService : Service() {
         }
         val notice = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_bus)
-            .setContentTitle("Finding stops near you")
+            .setContentTitle("Finding where you are")
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setSilent(true)
             .build()
@@ -88,13 +90,20 @@ class NearMeService : Service() {
         runCatching { ServiceCompat.startForeground(this, ID, notice, type) }
     }
 
-    private suspend fun note(text: String?) {
-        Store.update(this) { it.copy(nearNote = text) }
-        runCatching { TransitWidget().updateAll(this) }
+    private suspend fun note(kind: Kind, text: String?) {
+        if (kind == Kind.Weather) {
+            Store.update(this) { it.copy(weatherNote = text) }
+            runCatching { WeatherWidget().updateAll(this) }
+        } else {
+            Store.update(this) { it.copy(nearNote = text) }
+            runCatching { TransitWidget().updateAll(this) }
+        }
     }
 
-    private companion object {
-        const val CHANNEL = "near_me"
-        const val ID = 41
+    companion object {
+        /** "weather" when a weather widget's ↻ asked for the spot. */
+        const val EXTRA_KIND = "kind"
+        private const val CHANNEL = "near_me"
+        private const val ID = 41
     }
 }

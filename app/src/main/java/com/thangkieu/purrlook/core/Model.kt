@@ -60,7 +60,15 @@ data class AppState(
     /** Phone calendars you unticked, by calendar id. */
     val hiddenCalendars: List<Long> = emptyList(),
 
-    /** When ↻ was tapped, by "stocks" or "buses", while that refresh runs. The widgets show a spinner meanwhile. */
+    /** The last weather fetched from NEA, for the weather widget. */
+    val weather: Weather = Weather(),
+    val weatherError: String? = null,
+    /** A short line for a Near me weather widget while it looks for you, or why it couldn't. */
+    val weatherNote: String? = null,
+    /** Which area each weather widget shows: an NEA area name, [NEAR_ME], or "place:" and a saved place's id. */
+    val widgetArea: Map<Int, String> = emptyMap(),
+
+    /** When ↻ was tapped, by "stocks", "buses" or "weather", while that refresh runs. The widgets show a spinner meanwhile. */
     val refreshing: Map<String, Long> = emptyMap(),
 ) {
     /** True while a refresh of [key] that you started with ↻ is still running, for up to a minute. */
@@ -113,11 +121,40 @@ data class AppState(
         widgetStyle = widgetStyle - ids.toSet(),
         busMark = busMark - ids.toSet(),
         games = games - ids.toSet(),
+        widgetArea = widgetArea - ids.toSet(),
     )
+
+    /**
+     * Where a weather widget looks: its name, a short line under it, and the point it stands for.
+     * Null for Near me before you first tapped ↻.
+     */
+    fun weatherSpot(widgetId: Int): WeatherSpot? {
+        val pick = widgetArea[widgetId] ?: NEAR_ME
+        return when {
+            pick == NEAR_ME -> if (nearAt == 0L) null else {
+                val area = weather.nearestArea(nearLat, nearLon)
+                WeatherSpot(area?.name ?: "Near me", "Near me", nearLat, nearLon, area?.name)
+            }
+            pick.startsWith(PLACE) -> {
+                val place = places.firstOrNull { it.id == pick.removePrefix(PLACE) }
+                val stop = place?.stops?.firstOrNull { it.lat != 0.0 || it.lon != 0.0 }
+                if (place == null || stop == null) null else {
+                    val area = weather.nearestArea(stop.lat, stop.lon)
+                    WeatherSpot(listOfNotNull(place.name, area?.name).joinToString(" · "), "Your place", stop.lat, stop.lon, area?.name)
+                }
+            }
+            else -> {
+                val area = weather.area(pick)
+                WeatherSpot(pick, "Your area", area?.lat ?: 1.3521, area?.lon ?: 103.8198, pick)
+            }
+        }
+    }
 
     companion object {
         /** The widget setting for "the stops near me" in place of a saved place. */
         const val NEAR_ME = "near"
+        /** A weather widget following one of your saved places. */
+        const val PLACE = "place:"
     }
 
     fun displayName(symbol: String): String = quotes[symbol]?.name?.takeIf { it.isNotBlank() } ?: names[symbol] ?: ""
@@ -187,6 +224,9 @@ data class LineStatus(
     val lines: List<String> = emptyList(),
     val message: String = "",
 )
+
+/** A weather widget's spot: [area] is the NEA town area used for the 2-hour forecast. */
+data class WeatherSpot(val title: String, val sub: String, val lat: Double, val lon: Double, val area: String?)
 
 /** One widget's own look. A null value follows the app-wide setting. */
 @Serializable
