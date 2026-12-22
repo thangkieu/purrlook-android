@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="w_card">#FF1E2124</color>
-    <color name="w_text">#FFECEDEA</color>
-    <color name="w_muted">#FFA3A9AE</color>
+    <color name="w_card">#FF181F23</color>
+    <color name="w_text">#FFEDE8DF</color>
+    <color name="w_muted">#FFA8A196</color>
     <color name="w_up">#FF8AB4FF</color>
     <color name="w_down">#FFFFA266</color>
-    <color name="w_accent">#FF6FC2B8</color>
-    <color name="w_chip">#FF1D3A37</color>
-    <color name="w_tag">#FF2C3035</color>
-    <color name="w_line">#FF2C3035</color>
+    <color name="w_accent">#FF9CC7A8</color>
+    <color name="w_chip">#FF284433</color>
+    <color name="w_tag">#FF232E34</color>
+    <color name="w_line">#FF2E383E</color>
     <color name="w_bus">#FF81C784</color>
-    <color name="w_card_see">#B81E2124</color>
-    <color name="w_card_frost">#E02A2E33</color>
+    <color name="w_card_see">#B8181F23</color>
+    <color name="w_card_frost">#E0232E34</color>
     <color name="w_card_frost_edge">#29FFFFFF</color>
     <color name="w_arr">#FF5C2B27</color>
-    <color name="w_mark">#FF2B4A45</color>
+    <color name="w_mark">#FF284433</color>
     <color name="w_arr_soft">#4D5C2B27</color>
     <color name="w_arr_text">#FFFF9A8F</color>
     <color name="w_fav">#FFFF7FA8</color>
@@ -22,6 +22,6 @@
     <color name="w_heat_text">#FFFFC27A</color>
     <color name="w_lunar">#FFFF6B5E</color>
     <color name="w_on_lunar">#FF1C1B1B</color>
-    <color name="w_preview_photo">#FF3A4A46</color>
-    <color name="w_on_accent">#FF0B2E2B</color>
+    <color name="w_preview_photo">#FF2B3840</color>
+    <color name="w_on_accent">#FF0E2717</color>
 </resources>

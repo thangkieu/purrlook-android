@@ -2,20 +2,20 @@
 <!-- Widget colours. values-night has the dark ones; the launcher picks them when Purrlook's theme is System. -->
 <resources>
     <color name="w_card">#FFFFFFFF</color>
-    <color name="w_text">#FF17191C</color>
-    <color name="w_muted">#FF5B6066</color>
+    <color name="w_text">#FF33292B</color>
+    <color name="w_muted">#FF5F5255</color>
     <color name="w_up">#FF1D5FD1</color>
     <color name="w_down">#FFB44A00</color>
-    <color name="w_accent">#FF0E6E66</color>
-    <color name="w_chip">#FFE2ECEA</color>
-    <color name="w_tag">#FFEEF1F0</color>
-    <color name="w_line">#FFE3E6E5</color>
+    <color name="w_accent">#FF355D43</color>
+    <color name="w_chip">#FFDCE8DF</color>
+    <color name="w_tag">#FFF1EEF0</color>
+    <color name="w_line">#FFE7E2E4</color>
     <color name="w_bus">#FF4CAF50</color>
     <color name="w_card_see">#B8FFFFFF</color>
     <color name="w_card_frost">#E0FFFFFF</color>
     <color name="w_card_frost_edge">#99FFFFFF</color>
     <color name="w_arr">#FFFDE0DC</color>
-    <color name="w_mark">#FFD3ECE6</color>
+    <color name="w_mark">#FFDCE8DF</color>
     <color name="w_arr_soft">#4DFDE0DC</color>
     <color name="w_arr_text">#FFB42318</color>
     <color name="w_fav">#FFD6336C</color>
@@ -23,6 +23,6 @@
     <color name="w_heat_text">#FF8A4B00</color>
     <color name="w_lunar">#FFD7261E</color>
     <color name="w_on_lunar">#FFFFFFFF</color>
-    <color name="w_preview_photo">#FFC9D6D2</color>
+    <color name="w_preview_photo">#FFCDDEEE</color>
     <color name="w_on_accent">#FFFFFFFF</color>
 </resources>

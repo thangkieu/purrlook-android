@@ -38,6 +38,6 @@
         <item name="android:taskToFrontEnterAnimation">@null</item>
         <item name="android:taskToFrontExitAnimation">@null</item>
     </style>
-    <color name="purrlook_background">#F3F1EC</color>
-    <color name="purrlook_accent">#0E6E66</color>
+    <color name="purrlook_background">#F7F5F6</color>
+    <color name="purrlook_accent">#355D43</color>
 </resources>

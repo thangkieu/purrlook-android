@@ -117,10 +117,10 @@ fun Section(
     }
 }
 
-/** A tonal + button for a section's title row. */
+/** A round green + button for a section's title row, as in the Purr suite. */
 @Composable
 fun AddButton(description: String, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick) {
+    androidx.compose.material3.FilledIconButton(onClick = onClick) {
         Icon(Icons.Filled.Add, contentDescription = description)
     }
 }
@@ -131,7 +131,8 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Material's filter chip: a tick and a tinted fill when picked. [small] keeps bus numbers and lines compact.
+ * The Purr suite's pill: white with a thin line, filled with ink when picked. [small] keeps bus numbers
+ * and lines compact, and shows a tick when picked since those pick several at once.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,8 +142,20 @@ fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, 
         onClick = onClick,
         label = label,
         modifier = modifier,
-        leadingIcon = if (selected) ({ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }) else null,
-        shape = if (small) MaterialTheme.shapes.small else MaterialTheme.shapes.medium,
+        leadingIcon = if (selected && small) ({ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+        shape = androidx.compose.foundation.shape.CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+            selectedLabelColor = MaterialTheme.colorScheme.surface,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.surface,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = MaterialTheme.colorScheme.outlineVariant,
+            selectedBorderColor = MaterialTheme.colorScheme.onSurface,
+        ),
     )
 }
 
@@ -153,6 +166,7 @@ fun AddPill(description: String, onClick: () -> Unit) {
         onClick = onClick,
         label = { Text(description) },
         leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+        shape = androidx.compose.foundation.shape.CircleShape,
     )
 }
 

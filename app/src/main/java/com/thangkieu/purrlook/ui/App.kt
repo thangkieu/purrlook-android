@@ -1,6 +1,20 @@
 package com.thangkieu.purrlook.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -17,9 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -91,25 +102,7 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbar) },
-            bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
-                    tabs.forEachIndexed { i, label ->
-                        NavigationBarItem(
-                            selected = tab == i,
-                            onClick = { onTab(i) },
-                            icon = { Icon(painterResource(tabIcons[i]), contentDescription = null) },
-                            label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
-            },
+            bottomBar = { PillBar(tab, onTab) },
         ) { padding ->
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding)) {
                 AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
@@ -152,6 +145,44 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                 }
                 Hint("Purrlook $version · prices from Yahoo Finance's free feed, buses and alerts from LTA DataMall")
                 Credit(Modifier.fillMaxWidth().padding(top = 12.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The Purr suite's floating pill bar: a white pill with the open tab filled in Purrlook's green,
+ * showing its icon and name; the other tabs show just their icon.
+ */
+@Composable
+private fun PillBar(tab: Int, onTab: (Int) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp)) {
+        Surface(shape = RoundedCornerShape(32.dp), color = c.surfaceContainerLowest, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(6.dp).selectableGroup()) {
+                tabs.forEachIndexed { i, label ->
+                    val on = tab == i
+                    val weight by animateFloatAsState(if (on) 1.7f else 1f, label = "tabWeight")
+                    val fill by animateColorAsState(if (on) c.primary else Color.Transparent, label = "tabFill")
+                    Row(
+                        Modifier.weight(weight).height(52.dp).clip(RoundedCornerShape(26.dp)).background(fill)
+                            .selectable(selected = on, role = Role.Tab, onClick = { onTab(i) })
+                            .semantics { contentDescription = label },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(painterResource(tabIcons[i]), contentDescription = null, tint = if (on) c.onPrimary else c.onSurfaceVariant)
+                        AnimatedVisibility(on) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = c.onPrimary,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

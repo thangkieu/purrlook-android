@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,9 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
+
+/** Cream text on the night cover. */
+private val CoverInk = androidx.compose.ui.graphics.Color(0xFFF4EBD0)
 
 /**
  * Lịch âm: the days you eat vegetarian, with reminders at 8 PM the evening before and 8 AM on the day,
@@ -106,9 +110,21 @@ fun LunarScreen() {
     val today = LocalDate.now()
     val todayDay = today.toEpochDay()
     val l = PhoneLunar.lunarOf(todayDay)
-    val subtitle = l?.let { "${Lunar.weekdayLong(today.dayOfWeek)} ${Lunar.dayMonth(today)} · ${it.day}/${it.month}${if (it.leap) " nhuận" else ""} ${Lunar.yearName(it.year)}" }
+    val subtitle = "${Lunar.weekdayLong(today.dayOfWeek)} ${Lunar.dayMonth(today)}"
 
-    PurrScreen("Lịch âm", subtitle) {
+    // The night cover shows today's lunar day big, like the draft: "14", "tháng 11 · Bính Ngọ".
+    PurrScreen("Lịch âm", subtitle, night = true, coverOverlay = {
+        if (l != null) {
+            Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 14.dp)) {
+                Text("${l.day}", style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 46.sp), color = CoverInk)
+                Text(
+                    "tháng ${l.month}${if (l.leap) " nhuận" else ""} · ${Lunar.yearName(l.year)}",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    color = CoverInk,
+                )
+            }
+        }
+    }) {
         Section("Ăn chay", action = { TextButton(onClick = { picking = true }) { Text("${s.chaySet.label} ›") } }) {
             if (s.chaySet == ChaySet.Off || l == null) {
                 Hint("Chọn những ngày bạn ăn chay để được nhắc vào tối hôm trước và sáng hôm đó.")

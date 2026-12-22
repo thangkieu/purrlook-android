@@ -5,7 +5,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -19,116 +22,137 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import com.thangkieu.purrlook.R
 
-/** Purrlook's teal, the accent on the design page. */
-const val SEED = 0xFF0E6E66.toInt()
+/** Purrlook's green, taken from the app icon (Jay's pick, Dec 22). */
+const val SEED = 0xFF355D43.toInt()
+
+/** The Purr suite's soft pastels, shared with Purrdo and Purr Journal. */
+object Pastel {
+    val Sage = Color(0xFFD8E6D6)
+    val Butter = Color(0xFFF7E1A0)
+    val Peach = Color(0xFFF8D3C0)
+    val Lavender = Color(0xFFDDD7F0)
+    val Sky = Color(0xFFCDDEEE)
+    val Neutral = Color(0xFFEBE4E0)
+}
 
 /**
- * The design page's colours: a warm off-white ground, white cards, near-black text and one teal accent.
- * The design shows light only, so dark keeps the same roles on a warm near-black.
+ * The Purr suite's base (Purr Journal and Purrdo): a warm off-white ground, white cards, ink #33292B,
+ * with Purrlook's own icon green as the one accent. Dark keeps the suite's blue-grey night.
  */
 fun purrColorScheme(@Suppress("UNUSED_PARAMETER") seedArgb: Int, dark: Boolean): ColorScheme =
     if (!dark) {
         lightColorScheme(
-            primary = Color(0xFF0E6E66),
+            primary = Color(0xFF355D43),
             onPrimary = Color.White,
-            primaryContainer = Color(0xFFE2ECEA),
-            onPrimaryContainer = Color(0xFF0A524C),
-            secondary = Color(0xFF50555B),
+            primaryContainer = Color(0xFFDCE8DF),
+            onPrimaryContainer = Color(0xFF1E3C29),
+            secondary = Color(0xFF5F5255),
             onSecondary = Color.White,
-            secondaryContainer = Color(0xFFE2ECEA),
-            onSecondaryContainer = Color(0xFF0A524C),
-            tertiary = Color(0xFF7A3E00),
-            tertiaryContainer = Color(0xFFFCE9D6),
-            onTertiaryContainer = Color(0xFF7A3E00),
-            background = Color(0xFFF3F1EC),
-            onBackground = Color(0xFF17191C),
-            surface = Color(0xFFF3F1EC),
-            onSurface = Color(0xFF17191C),
-            surfaceVariant = Color(0xFFEEF1F0),
-            onSurfaceVariant = Color(0xFF5B6066),
+            secondaryContainer = Color(0xFFDCE8DF),
+            onSecondaryContainer = Color(0xFF1E3C29),
+            tertiary = Color(0xFFA9432A),
+            onTertiary = Color.White,
+            tertiaryContainer = Color(0xFFF8D3C0),
+            onTertiaryContainer = Color(0xFF6E2512),
+            background = Color(0xFFF7F5F6),
+            onBackground = Color(0xFF33292B),
+            surface = Color(0xFFF7F5F6),
+            onSurface = Color(0xFF33292B),
+            surfaceVariant = Color(0xFFEBE6E8),
+            onSurfaceVariant = Color(0xFF5F5255),
             surfaceContainerLowest = Color.White,
-            surfaceContainerLow = Color(0xFFFAF9F6),
-            surfaceContainer = Color(0xFFF7F6F2),
+            surfaceContainerLow = Color(0xFFF1EEF0),
+            surfaceContainer = Color(0xFFEBE6E8),
             surfaceContainerHigh = Color.White,
-            surfaceContainerHighest = Color(0xFFEEF1F0),
-            outline = Color(0xFFC5CBCA),
-            outlineVariant = Color(0xFFECEEED),
-            error = Color(0xFFB44A00),
+            surfaceContainerHighest = Color(0xFFE2DCDE),
+            outline = Color(0xFFC7BFC1),
+            outlineVariant = Color(0xFFE7E2E4),
+            error = Color(0xFFA9432A),
             onError = Color.White,
-            inverseSurface = Color(0xFF17191C),
-            inverseOnSurface = Color(0xFFF3F1EC),
-            inversePrimary = Color(0xFF6FC2B8),
+            inverseSurface = Color(0xFF33292B),
+            inverseOnSurface = Color(0xFFF7F5F6),
+            inversePrimary = Color(0xFF9CC7A8),
         )
     } else {
         darkColorScheme(
-            primary = Color(0xFF6FC2B8),
-            onPrimary = Color(0xFF00201D),
-            primaryContainer = Color(0xFF1D3A37),
-            onPrimaryContainer = Color(0xFFB8E6E0),
-            secondary = Color(0xFFA3A9AE),
-            onSecondary = Color(0xFF17191C),
-            secondaryContainer = Color(0xFF1D3A37),
-            onSecondaryContainer = Color(0xFFB8E6E0),
-            tertiary = Color(0xFFFFB77A),
-            tertiaryContainer = Color(0xFF4A2B10),
-            onTertiaryContainer = Color(0xFFFFDCC2),
-            background = Color(0xFF121416),
-            onBackground = Color(0xFFECEDEA),
-            surface = Color(0xFF121416),
-            onSurface = Color(0xFFECEDEA),
-            surfaceVariant = Color(0xFF2C3035),
-            onSurfaceVariant = Color(0xFFA3A9AE),
-            surfaceContainerLowest = Color(0xFF1E2124),
-            surfaceContainerLow = Color(0xFF1A1D1F),
-            surfaceContainer = Color(0xFF1E2124),
-            surfaceContainerHigh = Color(0xFF25292C),
-            surfaceContainerHighest = Color(0xFF2C3035),
-            outline = Color(0xFF4A5054),
-            outlineVariant = Color(0xFF2C3035),
-            error = Color(0xFFFFA266),
-            onError = Color(0xFF3A1A00),
-            inverseSurface = Color(0xFFECEDEA),
-            inverseOnSurface = Color(0xFF17191C),
-            inversePrimary = Color(0xFF0E6E66),
+            primary = Color(0xFF9CC7A8),
+            onPrimary = Color(0xFF0E2717),
+            primaryContainer = Color(0xFF284433),
+            onPrimaryContainer = Color(0xFFCFE6D5),
+            secondary = Color(0xFFA8A196),
+            onSecondary = Color(0xFF111619),
+            secondaryContainer = Color(0xFF284433),
+            onSecondaryContainer = Color(0xFFCFE6D5),
+            tertiary = Color(0xFFF2A88F),
+            onTertiary = Color(0xFF3A1206),
+            tertiaryContainer = Color(0xFF5A2A1C),
+            onTertiaryContainer = Color(0xFFFFDBCF),
+            background = Color(0xFF111619),
+            onBackground = Color(0xFFEDE8DF),
+            surface = Color(0xFF111619),
+            onSurface = Color(0xFFEDE8DF),
+            surfaceVariant = Color(0xFF232E34),
+            onSurfaceVariant = Color(0xFFA8A196),
+            surfaceContainerLowest = Color(0xFF181F23),
+            surfaceContainerLow = Color(0xFF1D262B),
+            surfaceContainer = Color(0xFF232E34),
+            surfaceContainerHigh = Color(0xFF2B3840),
+            surfaceContainerHighest = Color(0xFF2B3840),
+            outline = Color(0xFF475158),
+            outlineVariant = Color(0xFF2E383E),
+            error = Color(0xFFF2A88F),
+            onError = Color(0xFF3A1206),
+            inverseSurface = Color(0xFFEDE8DF),
+            inverseOnSurface = Color(0xFF111619),
+            inversePrimary = Color(0xFF355D43),
         )
     }
 
 /**
- * Fixed-weight copies of the fonts, one file per weight. Android doesn't reliably pick a weight out
- * of a single variable font file, which left bold text looking regular on a real phone.
+ * Fixed-weight copies of the suite's fonts, one file per weight. Android doesn't reliably pick a weight
+ * out of a single variable font file, which left bold text looking regular on a real phone.
  */
-val SpaceGrotesk = FontFamily(
-    Font(R.font.space_grotesk_w500, FontWeight.Medium),
-    Font(R.font.space_grotesk_w600, FontWeight.SemiBold),
-    Font(R.font.space_grotesk_w700, FontWeight.Bold),
+val Nunito = FontFamily(
+    Font(R.font.nunito_w600, FontWeight.SemiBold),
+    Font(R.font.nunito_w700, FontWeight.Bold),
+    Font(R.font.nunito_w800, FontWeight.ExtraBold),
 )
-val Inter = FontFamily(
-    Font(R.font.inter_w400, FontWeight.Normal),
-    Font(R.font.inter_w500, FontWeight.Medium),
-    Font(R.font.inter_w600, FontWeight.SemiBold),
-    Font(R.font.inter_w700, FontWeight.Bold),
+val BeVietnamPro = FontFamily(
+    Font(R.font.be_vietnam_pro_w400, FontWeight.Normal),
+    Font(R.font.be_vietnam_pro_w500, FontWeight.Medium),
+    Font(R.font.be_vietnam_pro_w600, FontWeight.SemiBold),
+    Font(R.font.be_vietnam_pro_w700, FontWeight.Bold),
 )
 
+/** Nunito for titles and numbers, Be Vietnam Pro for everything you read, like Purrdo and Purr Journal. */
 private val PurrTypography = Typography().let { t ->
-    fun TextStyle.i() = copy(fontFamily = Inter)
     t.copy(
-        displaySmall = t.displaySmall.copy(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold),
-        headlineLarge = t.headlineLarge.copy(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold),
-        headlineMedium = t.headlineMedium.copy(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 36.sp),
-        headlineSmall = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp),
-        titleLarge = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp),
-        titleMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp),
-        titleSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp),
-        bodyLarge = TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 22.sp),
-        bodyMedium = TextStyle(fontFamily = Inter, fontSize = 14.sp, lineHeight = 20.sp),
-        bodySmall = TextStyle(fontFamily = Inter, fontSize = 12.sp, lineHeight = 17.sp),
-        labelLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
-        labelMedium = t.labelMedium.i().copy(fontWeight = FontWeight.SemiBold),
-        labelSmall = t.labelSmall.i(),
-        displayLarge = t.displayLarge.copy(fontFamily = SpaceGrotesk),
-        displayMedium = t.displayMedium.copy(fontFamily = SpaceGrotesk),
+        displayLarge = t.displayLarge.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
+        displayMedium = t.displayMedium.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
+        displaySmall = t.displaySmall.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
+        headlineLarge = t.headlineLarge.copy(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold),
+        headlineMedium = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 36.sp),
+        headlineSmall = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, lineHeight = 30.sp),
+        titleLarge = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 27.sp),
+        titleMedium = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp),
+        titleSmall = TextStyle(fontFamily = BeVietnamPro, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp),
+        bodyLarge = TextStyle(fontFamily = BeVietnamPro, fontSize = 15.sp, lineHeight = 22.sp),
+        bodyMedium = TextStyle(fontFamily = BeVietnamPro, fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = TextStyle(fontFamily = BeVietnamPro, fontSize = 12.sp, lineHeight = 17.sp),
+        labelLarge = TextStyle(fontFamily = BeVietnamPro, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+        labelMedium = TextStyle(fontFamily = BeVietnamPro, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp),
+        labelSmall = TextStyle(fontFamily = BeVietnamPro, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp),
     )
 }
+
+/** The suite's corners: 8, 12, 16, 22 and 28 dp. Cards use large (22). */
+private val PurrShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
 
 /** Switching theme eases the colours over about 400 ms instead of snapping. */
 @Composable
@@ -138,6 +162,7 @@ private fun ColorScheme.animated(): ColorScheme = copy(
     primaryContainer = a(primaryContainer),
     onPrimaryContainer = a(onPrimaryContainer),
     secondary = a(secondary),
+    tertiary = a(tertiary),
     secondaryContainer = a(secondaryContainer),
     onSecondaryContainer = a(onSecondaryContainer),
     background = a(background),
@@ -167,7 +192,7 @@ val LocalDark = compositionLocalOf { false }
 @Composable
 fun PurrlookTheme(dark: Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDark provides dark) {
-        MaterialTheme(colorScheme = purrColorScheme(SEED, dark).animated(), typography = PurrTypography, content = content)
+        MaterialTheme(colorScheme = purrColorScheme(SEED, dark).animated(), typography = PurrTypography, shapes = PurrShapes, content = content)
     }
 }
 

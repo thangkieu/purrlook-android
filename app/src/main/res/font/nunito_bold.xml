@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- nunito_w700 at weight 700, for widget text. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font android:font="@font/nunito_w700" android:fontStyle="normal" android:fontWeight="700" />
+</font-family>

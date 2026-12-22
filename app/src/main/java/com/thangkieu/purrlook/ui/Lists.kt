@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -93,55 +94,49 @@ fun CoroutineScope.offerUndo(snackbar: SnackbarHostState, message: String, undo:
 }
 
 /**
- * A screen with Material's large top bar: the title starts big and shrinks into the bar as you scroll.
- * [subtitle] sits under the title. The settings gear is always the last button unless [settings] is false.
+ * A tab in the Purr suite's look: the painted cover with the cat, then a big Nunito title with
+ * [subtitle] under it, [actions] and the settings mark on its right. A page with [navigation] (a back
+ * button) has no cover. [night] paints Lịch âm's night sky; [coverOverlay] draws on the cover.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PurrScreen(
     title: String,
     subtitle: String? = null,
-    navigation: @Composable () -> Unit = {},
+    navigation: (@Composable () -> Unit)? = null,
     settings: Boolean = true,
+    night: Boolean = false,
+    coverOverlay: @Composable BoxScope.() -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val openSettings = LocalOpenSettings.current
     val c = MaterialTheme.colorScheme
-    Scaffold(
-        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
-        containerColor = c.background,
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            LargeTopAppBar(
-                title = {
-                    Column {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (subtitle != null) {
-                            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                },
-                navigationIcon = navigation,
-                actions = {
-                    actions()
-                    if (settings) {
-                        IconButton(onClick = openSettings) {
-                            Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = c.onSurfaceVariant)
-                        }
-                    }
-                },
-                windowInsets = WindowInsets(0),
-                colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = c.background, scrolledContainerColor = c.surfaceContainer),
-                scrollBehavior = behavior,
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-            content = content,
-        )
+    Column(
+        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+    ) {
+        // A tab opens with the painted cover; a page inside a tab (an album) has a back button instead.
+        if (navigation == null) {
+            PurrCover(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), night = night, overlay = coverOverlay)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = if (navigation == null) 20.dp else 4.dp, end = 8.dp, top = if (navigation == null) 10.dp else 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            navigation?.invoke()
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.headlineMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            actions()
+            if (settings) {
+                IconButton(onClick = openSettings) {
+                    Icon(painterResource(R.drawable.ic_settings_sliders), contentDescription = "Settings", tint = c.onSurface)
+                }
+            }
+        }
+        content()
     }
 }
 

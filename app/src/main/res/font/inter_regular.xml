@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Inter at weight 400, for widget text. -->
-<font-family xmlns:android="http://schemas.android.com/apk/res/android">
-    <font android:font="@font/inter_w400" android:fontStyle="normal" android:fontWeight="400" />
-</font-family>

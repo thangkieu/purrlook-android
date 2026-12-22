@@ -17,20 +17,20 @@ import androidx.glance.color.ColorProvider as DayNight
 
 /** One widget colour, light and dark, plus the resource the launcher switches by itself when the theme is System. */
 enum class Role(val light: Color, val dark: Color, val res: Int) {
-    Card(Color(0xFFFFFFFF), Color(0xFF1E2124), R.color.w_card),
-    Text(Color(0xFF17191C), Color(0xFFECEDEA), R.color.w_text),
-    Muted(Color(0xFF5B6066), Color(0xFFA3A9AE), R.color.w_muted),
+    Card(Color(0xFFFFFFFF), Color(0xFF181F23), R.color.w_card),
+    Text(Color(0xFF33292B), Color(0xFFEDE8DF), R.color.w_text),
+    Muted(Color(0xFF5F5255), Color(0xFFA8A196), R.color.w_muted),
     Up(Color(0xFF1D5FD1), Color(0xFF8AB4FF), R.color.w_up),
     Down(Color(0xFFB44A00), Color(0xFFFFA266), R.color.w_down),
-    Accent(Color(0xFF0E6E66), Color(0xFF6FC2B8), R.color.w_accent),
-    Chip(Color(0xFFE2ECEA), Color(0xFF1D3A37), R.color.w_chip),
-    Tag(Color(0xFFEEF1F0), Color(0xFF2C3035), R.color.w_tag),
-    Line(Color(0xFFE3E6E5), Color(0xFF2C3035), R.color.w_line),
+    Accent(Color(0xFF355D43), Color(0xFF9CC7A8), R.color.w_accent),
+    Chip(Color(0xFFDCE8DF), Color(0xFF284433), R.color.w_chip),
+    Tag(Color(0xFFF1EEF0), Color(0xFF232E34), R.color.w_tag),
+    Line(Color(0xFFE7E2E4), Color(0xFF2E383E), R.color.w_line),
     Bus(Color(0xFF4CAF50), Color(0xFF81C784), R.color.w_bus),
     /** The light red band that blinks behind a bus row while its bus is arriving. */
     Arr(Color(0xFFFDE0DC), Color(0xFF5C2B27), R.color.w_arr),
     /** The light band behind a bus row you tapped. */
-    Mark(Color(0xFFD3ECE6), Color(0xFF2B4A45), R.color.w_mark),
+    Mark(Color(0xFFDCE8DF), Color(0xFF284433), R.color.w_mark),
     /** The red of an arriving bus's number and its "Arr". */
     ArrText(Color(0xFFB42318), Color(0xFFFF9A8F), R.color.w_arr_text),
     /** The heart of a favourite bus: rose pink, so it doesn't read as the red of "Arr". */
@@ -44,7 +44,7 @@ const val SEE_THROUGH_ALPHA = 0.72f
 
 /** Frosted: almost solid, a touch lighter in dark mode, like frosted glass. Android can't blur behind a widget. */
 const val FROSTED_ALPHA = 0.88f
-val FROSTED_DARK = Color(0xFF2A2E33)
+val FROSTED_DARK = Color(0xFF232E34)
 
 /** The card colour for a background choice. */
 fun cardColor(dark: Boolean, backdrop: Backdrop): Color = when (backdrop) {
