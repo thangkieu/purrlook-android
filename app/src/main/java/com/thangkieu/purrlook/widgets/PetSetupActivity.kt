@@ -1,0 +1,202 @@
+package com.thangkieu.purrlook.widgets
+
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.updateAll
+import androidx.lifecycle.lifecycleScope
+import com.thangkieu.purrlook.core.AppState
+import com.thangkieu.purrlook.core.Backdrop
+import com.thangkieu.purrlook.core.Mood
+import com.thangkieu.purrlook.core.Pet
+import com.thangkieu.purrlook.core.Species
+import com.thangkieu.purrlook.core.ThemeMode
+import com.thangkieu.purrlook.core.WidgetStyle
+import com.thangkieu.purrlook.core.withBackdrop
+import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.ui.PurrlookTheme
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+
+/**
+ * Setup for the pet widget: a cat or a dog, and its name. One of each at most; picking one you already
+ * have brings it back as it is, and the name box renames it.
+ */
+class PetSetupActivity : ComponentActivity() {
+    private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        widgetId = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        setResult(Activity.RESULT_CANCELED, resultIntent())
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            finish()
+            return
+        }
+        val state = runCatching { runBlocking { Store.get(this@PetSetupActivity) } }.getOrDefault(AppState())
+        setContent {
+            PurrlookTheme(state.themeMode.isDark(isSystemInDarkTheme())) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    PetSetup(widgetId, state) { species, name, style -> save(species, name, style) }
+                }
+            }
+        }
+    }
+
+    private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+
+    private fun save(species: Species, name: String, style: WidgetStyle) {
+        val context = this
+        val now = System.currentTimeMillis()
+        lifecycleScope.launch {
+            Store.update(context) { st ->
+                val pet = st.pets[species]?.copy(name = name) ?: Pet(species, name, savedAt = now)
+                st.copy(
+                    pets = st.pets + (species to pet),
+                    widgetPet = st.widgetPet + (widgetId to species),
+                    widgetStyle = st.widgetStyle + (widgetId to style),
+                )
+            }
+            runCatching { PetWidget().update(context, GlanceAppWidgetManager(context).getGlanceIdBy(widgetId)) }
+            // A rename shows on every widget of this pet.
+            runCatching { PetWidget().updateAll(context) }
+            PetTick.schedule(context)
+            setResult(Activity.RESULT_OK, resultIntent())
+            finish()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PetSetup(widgetId: Int, state: AppState, onSave: (Species, String, WidgetStyle) -> Unit) {
+    var species by remember { mutableStateOf(state.widgetPet[widgetId] ?: Species.Cat) }
+    var names by remember { mutableStateOf(Species.entries.associateWith { state.pets[it]?.name ?: "" }) }
+    var look by remember { mutableStateOf(state.lookFor(widgetId)) }
+    var backdrop by remember { mutableStateOf(state.backdropFor(widgetId)) }
+    val existing = widgetId in state.widgetPet
+    val have = state.pets[species]
+    val name = names[species].orEmpty()
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("Pet", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 20.dp))
+            Text(
+                "Pick a cat or a dog and give it a name. It lives in Purrlook, so removing the widget keeps it, and adding it again brings it back.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Species.entries.forEach { s ->
+                    val pet = state.pets[s]
+                    val on = s == species
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = if (on) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.weight(1f).clickable { species = s },
+                    ) {
+                        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            val stage = pet?.stage ?: com.thangkieu.purrlook.core.Stage.Baby
+                            Box(Modifier.size(96.dp), contentAlignment = Alignment.BottomCenter) {
+                                Image(
+                                    painterResource(PetArt.of(s, stage, Mood.Neutral)),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(96.dp * PetArt.scale(stage)),
+                                )
+                            }
+                            Text(pet?.name ?: s.label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            Text(
+                                if (pet == null) "New" else "${pet.stage.label} ${s.label.lowercase()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = name,
+                onValueChange = { v -> names = names + (species to v.take(20)) },
+                singleLine = true,
+                label = { Text("Name") },
+                supportingText = { Text(if (have != null) "Your ${species.label.lowercase()} comes back as it was. A new name renames it." else "Up to 20 letters.") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Picker("Look", listOf("Phone", "Light", "Dark"), look.ordinal) { look = ThemeMode.entries[it] }
+                    Picker("Background", listOf("Solid", "Frosted", "See-through"), backdrop.ordinal) { backdrop = Backdrop.entries[it] }
+                }
+            }
+        }
+        Button(
+            onClick = { onSave(species, name.trim().ifBlank { species.label }, state.styleFor(widgetId).copy(look = look).withBackdrop(backdrop)) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(56.dp),
+        ) {
+            Text(if (existing) "Save" else "Add widget", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Picker(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, text ->
+                SegmentedButton(
+                    selected = i == selected,
+                    onClick = { onPick(i) },
+                    shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                    label = { Text(text, maxLines = 1) },
+                )
+            }
+        }
+    }
+}

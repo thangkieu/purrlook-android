@@ -1,0 +1,67 @@
+package com.thangkieu.purrlook.widgets
+
+import com.thangkieu.purrlook.R
+import com.thangkieu.purrlook.core.Mood
+import com.thangkieu.purrlook.core.Species
+import com.thangkieu.purrlook.core.Stage
+
+/**
+ * Jay's 48 pet sprites, one for each kind, stage and mood, kept as WebP in drawable-nodpi.
+ * Listed by name here so each one is a real resource reference.
+ */
+object PetArt {
+    fun of(species: Species, stage: Stage, mood: Mood): Int = when ("${species.name.lowercase()}_${stage.name.lowercase()}_${mood.name.lowercase()}") {
+        "cat_baby_neutral" -> R.drawable.pet_cat_baby_neutral
+        "cat_baby_happy" -> R.drawable.pet_cat_baby_happy
+        "cat_baby_hungry" -> R.drawable.pet_cat_baby_hungry
+        "cat_baby_sad" -> R.drawable.pet_cat_baby_sad
+        "cat_baby_sleeping" -> R.drawable.pet_cat_baby_sleeping
+        "cat_baby_eating" -> R.drawable.pet_cat_baby_eating
+        "cat_baby_playing" -> R.drawable.pet_cat_baby_playing
+        "cat_baby_dirty" -> R.drawable.pet_cat_baby_dirty
+        "cat_young_neutral" -> R.drawable.pet_cat_young_neutral
+        "cat_young_happy" -> R.drawable.pet_cat_young_happy
+        "cat_young_hungry" -> R.drawable.pet_cat_young_hungry
+        "cat_young_sad" -> R.drawable.pet_cat_young_sad
+        "cat_young_sleeping" -> R.drawable.pet_cat_young_sleeping
+        "cat_young_eating" -> R.drawable.pet_cat_young_eating
+        "cat_young_playing" -> R.drawable.pet_cat_young_playing
+        "cat_young_dirty" -> R.drawable.pet_cat_young_dirty
+        "cat_adult_neutral" -> R.drawable.pet_cat_adult_neutral
+        "cat_adult_happy" -> R.drawable.pet_cat_adult_happy
+        "cat_adult_hungry" -> R.drawable.pet_cat_adult_hungry
+        "cat_adult_sad" -> R.drawable.pet_cat_adult_sad
+        "cat_adult_sleeping" -> R.drawable.pet_cat_adult_sleeping
+        "cat_adult_eating" -> R.drawable.pet_cat_adult_eating
+        "cat_adult_playing" -> R.drawable.pet_cat_adult_playing
+        "cat_adult_dirty" -> R.drawable.pet_cat_adult_dirty
+        "dog_baby_neutral" -> R.drawable.pet_dog_baby_neutral
+        "dog_baby_happy" -> R.drawable.pet_dog_baby_happy
+        "dog_baby_hungry" -> R.drawable.pet_dog_baby_hungry
+        "dog_baby_sad" -> R.drawable.pet_dog_baby_sad
+        "dog_baby_sleeping" -> R.drawable.pet_dog_baby_sleeping
+        "dog_baby_eating" -> R.drawable.pet_dog_baby_eating
+        "dog_baby_playing" -> R.drawable.pet_dog_baby_playing
+        "dog_baby_dirty" -> R.drawable.pet_dog_baby_dirty
+        "dog_young_neutral" -> R.drawable.pet_dog_young_neutral
+        "dog_young_happy" -> R.drawable.pet_dog_young_happy
+        "dog_young_hungry" -> R.drawable.pet_dog_young_hungry
+        "dog_young_sad" -> R.drawable.pet_dog_young_sad
+        "dog_young_sleeping" -> R.drawable.pet_dog_young_sleeping
+        "dog_young_eating" -> R.drawable.pet_dog_young_eating
+        "dog_young_playing" -> R.drawable.pet_dog_young_playing
+        "dog_young_dirty" -> R.drawable.pet_dog_young_dirty
+        "dog_adult_neutral" -> R.drawable.pet_dog_adult_neutral
+        "dog_adult_happy" -> R.drawable.pet_dog_adult_happy
+        "dog_adult_hungry" -> R.drawable.pet_dog_adult_hungry
+        "dog_adult_sad" -> R.drawable.pet_dog_adult_sad
+        "dog_adult_sleeping" -> R.drawable.pet_dog_adult_sleeping
+        "dog_adult_eating" -> R.drawable.pet_dog_adult_eating
+        "dog_adult_playing" -> R.drawable.pet_dog_adult_playing
+        "dog_adult_dirty" -> R.drawable.pet_dog_adult_dirty
+        else -> R.drawable.pet_cat_baby_neutral
+    }
+
+    /** A baby is drawn at 75% of its box; young and adult fill it. */
+    fun scale(stage: Stage): Float = if (stage == Stage.Baby) 0.75f else 1f
+}

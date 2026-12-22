@@ -146,6 +146,29 @@
             </intent-filter>
         </activity>
 
+        <!-- Your cat or dog, cared for on the widget itself. -->
+        <receiver
+            android:name=".widgets.PetWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pet_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pet_info" />
+        </receiver>
+
+        <activity
+            android:name=".widgets.PetSetupActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".lock.LockActivity"
             android:exported="false"

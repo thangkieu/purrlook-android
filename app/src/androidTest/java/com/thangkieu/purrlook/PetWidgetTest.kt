@@ -1,0 +1,134 @@
+package com.thangkieu.purrlook
+
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Bundle
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.glance.appwidget.updateAll
+import androidx.test.platform.app.InstrumentationRegistry
+import com.thangkieu.purrlook.core.Pet
+import com.thangkieu.purrlook.core.Species
+import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.widgets.PetWidget
+import com.thangkieu.purrlook.widgets.PetWidgetReceiver
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The pet widget in a real widget host: its parts show, and Feed feeds the pet. */
+class PetWidgetTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val ctx = inst.targetContext
+    private val manager = AppWidgetManager.getInstance(ctx)
+    private lateinit var host: AppWidgetHost
+    private lateinit var view: AppWidgetHostView
+    private var id = 0
+
+    private fun place(width: Int, height: Int, food: Double) {
+        inst.runOnMainSync {
+            host = AppWidgetHost(ctx, 4646)
+            host.startListening()
+        }
+        id = host.allocateAppWidgetId()
+        val now = System.currentTimeMillis()
+        runBlocking {
+            Store.update(ctx) { st ->
+                st.copy(
+                    pets = st.pets + (Species.Cat to Pet(Species.Cat, "Miu", food = food, fun_ = 60.0, clean = 70.0, savedAt = now)),
+                    widgetPet = st.widgetPet + (id to Species.Cat),
+                )
+            }
+        }
+        assertTrue(manager.bindAppWidgetIdIfAllowed(id, ComponentName(ctx, PetWidgetReceiver::class.java)))
+        manager.updateAppWidgetOptions(id, Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, width)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height)
+        })
+        val activity = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        inst.runOnMainSync {
+            view = host.createView(ctx, id, manager.getAppWidgetInfo(id))
+            activity.addContentView(view, FrameLayout.LayoutParams(px(width), px(height)))
+        }
+        runBlocking { PetWidget().updateAll(ctx) }
+    }
+
+    @After
+    fun tearDown() {
+        inst.runOnMainSync { host.deleteAppWidgetId(id); host.stopListening() }
+        runBlocking { Store.update(ctx) { it.withoutWidgets(listOf(id)) } }
+    }
+
+    private fun px(dp: Int) = Math.round(dp * ctx.resources.displayMetrics.density)
+
+    private fun <T> onMain(read: () -> T): T {
+        var out: Result<T>? = null
+        inst.runOnMainSync { out = runCatching(read) }
+        return out!!.getOrThrow()
+    }
+
+    private fun all(): List<View> {
+        val out = mutableListOf<View>()
+        fun walk(v: View) {
+            out += v
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(view)
+        return out.filter { it.isShown }
+    }
+
+    private fun texts() = onMain { all().filterIsInstance<TextView>().map { it.text.toString() } }
+    private fun names() = onMain { all().mapNotNull { it.contentDescription?.toString() } }
+
+    private fun waitFor(what: String, check: () -> Boolean): Boolean {
+        val end = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < end) {
+            if (check()) return true
+            Thread.sleep(150)
+        }
+        Log.i(TAG, "Gave up waiting for $what; texts=${texts()} names=${names()}")
+        return false
+    }
+
+    @Test
+    fun largeShowsEverythingAndFeedFeeds() {
+        place(300, 340, food = 30.0)
+        assertTrue("large widget: ${texts()} ${names()}", waitFor("large") {
+            val t = texts(); val n = names()
+            "Miu" in t && "Feed" in t && "Play" in t && "Clean" in t && n.any { it.startsWith("Food 30") } && n.any { it.startsWith("Miu, ") }
+        })
+        val targets = onMain { all().filter { it !== view && it.hasOnClickListeners() }.map { it.height } }
+        assertTrue("buttons are at least 48dp: $targets", targets.size >= 3 && targets.all { it >= px(48) - 1 })
+        val feed = onMain {
+            var v: View? = all().firstOrNull { it.contentDescription?.toString() == "Feed Miu" }
+            while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
+            v
+        }
+        assertTrue("Feed takes a tap", onMain { feed?.performClick() == true })
+        assertTrue("fed", waitFor("fed") { runBlocking { Store.get(ctx).pets[Species.Cat]!!.food } > 60 })
+        assertTrue("eating picture", waitFor("eating") { names().contains("Miu, eating") })
+        Log.i(TAG, "after feed: ${names()}")
+    }
+
+    @Test
+    fun smallShowsThePetAndOneButton() {
+        place(150, 160, food = 20.0)
+        assertTrue("small widget: ${texts()} ${names()}", waitFor("small") {
+            val t = texts()
+            "Miu" in t && "Feed" in t && "Play" !in t && "Clean" !in t
+        })
+    }
+
+    companion object {
+        private const val TAG = "PetWidgetTest"
+    }
+}

@@ -7,5 +7,6 @@ class PurrlookApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         Refresh.schedule(this)
+        com.thangkieu.purrlook.widgets.PetTick.schedule(this)
     }
 }

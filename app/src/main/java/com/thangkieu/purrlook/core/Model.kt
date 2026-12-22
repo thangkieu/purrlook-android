@@ -55,6 +55,11 @@ data class AppState(
     /** The game and score on each tic-tac-toe widget, by widget id. */
     val games: Map<Int, TicTacToe> = emptyMap(),
 
+    /** Your cat and your dog. They live here, not in a widget, so removing a widget keeps them. */
+    val pets: Map<Species, Pet> = emptyMap(),
+    /** Which pet each pet widget shows. */
+    val widgetPet: Map<Int, Species> = emptyMap(),
+
     /** Lịch âm shows events from the phone's calendars. Off until you turn it on in the widget's setup. */
     val phoneEvents: Boolean = false,
     /** Phone calendars you unticked, by calendar id. */
@@ -110,6 +115,10 @@ data class AppState(
     fun autoFor(widgetId: Int): Boolean = styleFor(widgetId).auto ?: slideAuto
     fun shuffleFor(widgetId: Int): Boolean = styleFor(widgetId).shuffle ?: shuffle
 
+    fun petFor(widgetId: Int): Pet? = widgetPet[widgetId]?.let { pets[it] }
+    fun withPet(species: Species, change: (Pet) -> Pet): AppState =
+        pets[species]?.let { copy(pets = pets + (species to change(it))) } ?: this
+
     fun gameFor(widgetId: Int): TicTacToe = games[widgetId] ?: TicTacToe()
     fun withGame(widgetId: Int, change: (TicTacToe) -> TicTacToe): AppState =
         copy(games = games + (widgetId to change(gameFor(widgetId))))
@@ -122,6 +131,7 @@ data class AppState(
         busMark = busMark - ids.toSet(),
         games = games - ids.toSet(),
         widgetArea = widgetArea - ids.toSet(),
+        widgetPet = widgetPet - ids.toSet(),
     )
 
     /**
