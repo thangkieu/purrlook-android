@@ -79,35 +79,21 @@ import java.time.ZoneId
 import androidx.glance.color.ColorProvider as DayNight
 
 /**
- * The lunar calendar on the phone: ICU's Chinese calendar, which Android has built in, with the
- * table as a fallback. Both work the months out for UTC+8 (China and Singapore); Vietnam's calendar
- * uses UTC+7 and very rarely starts a month a day apart.
+ * The lunar calendar the app and widgets use: the Vietnamese calendar for UTC+7 ([VietLunar]). Before
+ * build 80 this was ICU's Chinese calendar (UTC+8), which put a few months a day apart from Vietnamese
+ * calendars, Tết Đinh Mùi (6/2/2027) among them. The table stays as a fallback.
  */
 object PhoneLunar : LunarSource {
     /**
      * Each date is worked out once and kept: one drawing asks for a few hundred dates, and Glance
-     * draws every size the widget may take, so without this a month change redid thousands of ICU sums.
+     * draws every size the widget may take.
      */
     private val known = java.util.concurrent.ConcurrentHashMap<Long, Optional>()
     private class Optional(val value: LunarDate?)
 
-    /** ICU calendars are slow to make and not safe across threads, so each thread keeps one. */
-    private val calendar = ThreadLocal.withInitial {
-        android.icu.util.ChineseCalendar(android.icu.util.TimeZone.getTimeZone("UTC"))
-    }
-
     override fun lunarOf(epochDay: Long): LunarDate? {
         known[epochDay]?.let { return it.value }
-        val value = runCatching {
-            val cal = calendar.get()!!
-            cal.timeInMillis = epochDay * 86_400_000L
-            LunarDate(
-                year = cal.get(android.icu.util.Calendar.EXTENDED_YEAR) - 2637,
-                month = cal.get(android.icu.util.Calendar.MONTH) + 1,
-                day = cal.get(android.icu.util.Calendar.DAY_OF_MONTH),
-                leap = cal.get(android.icu.util.Calendar.IS_LEAP_MONTH) == 1,
-            )
-        }.getOrNull() ?: LunarTable.lunarOf(epochDay)
+        val value = com.thangkieu.purrlook.core.VietLunar.lunarOf(epochDay) ?: LunarTable.lunarOf(epochDay)
         if (known.size > 4000) known.clear()
         known[epochDay] = Optional(value)
         return value

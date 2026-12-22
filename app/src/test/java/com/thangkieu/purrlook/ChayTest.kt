@@ -3,7 +3,7 @@ package com.thangkieu.purrlook
 import com.thangkieu.purrlook.core.Chay
 import com.thangkieu.purrlook.core.ChaySet
 import com.thangkieu.purrlook.core.LunarEvent
-import com.thangkieu.purrlook.core.LunarTable
+import com.thangkieu.purrlook.core.VietLunar
 import com.thangkieu.purrlook.core.Reminder
 import com.thangkieu.purrlook.core.Repeat
 import org.junit.Assert.assertEquals
@@ -13,9 +13,9 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Vegetarian days, lunar events and their reminders, on the lunar table (22/12/2026 is 14/11 Bính Ngọ). */
+/** Vegetarian days, lunar events and their reminders, on the Vietnamese calendar (22/12/2026 is 14/11 Bính Ngọ). */
 class ChayTest {
-    private val src = LunarTable
+    private val src = VietLunar
     private fun day(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d).toEpochDay()
 
     @Test fun setsKeepTheirDaysInA30DayMonth() {
