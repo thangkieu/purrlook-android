@@ -7,16 +7,16 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * The widget picker draws each widget's preview layout as RemoteViews. Every Purrlook widget must name one,
- * and each one must inflate as RemoteViews in light and dark with some words in it.
+ * and each one must inflate as RemoteViews in light and dark with something to see (words, or the Lock button's icon).
  */
 class WidgetPreviewTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -44,9 +44,15 @@ class WidgetPreviewTest {
                 parent.layout(0, 0, 800, 800)
                 val words = texts(view)
                 Log.i("WidgetPreviewTest", "${p.provider.shortClassName} night=$night: ${words.take(6)}")
-                assertTrue("${p.provider.shortClassName} preview shows words", words.isNotEmpty())
+                assertTrue("${p.provider.shortClassName} preview shows something", words.isNotEmpty() || images(view) > 0)
             }
         }
+    }
+
+    private fun images(v: View): Int = when (v) {
+        is ImageView -> if (v.drawable != null) 1 else 0
+        is ViewGroup -> (0 until v.childCount).sumOf { images(v.getChildAt(it)) }
+        else -> 0
     }
 
     private fun texts(v: View): List<String> = when (v) {
