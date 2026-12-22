@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -420,9 +421,8 @@ fun AddCard(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
 /** A 1 dp dashed outline in [shape], like the draft's add pills and cards. */
 fun Modifier.dashedBorder(color: Color, shape: androidx.compose.ui.graphics.Shape): Modifier = drawBehind {
     val outline = shape.createOutline(size, layoutDirection, this)
-    val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-    drawPath(
-        path,
+    drawOutline(
+        outline,
         color,
         style = androidx.compose.ui.graphics.drawscope.Stroke(
             width = 1.dp.toPx(),
