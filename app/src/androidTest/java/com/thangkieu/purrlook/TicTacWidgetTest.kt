@@ -23,7 +23,9 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestName
 
 /** A tic-tac-toe widget in a real widget host, played by tapping it. */
 class TicTacWidgetTest {
@@ -34,8 +36,12 @@ class TicTacWidgetTest {
     private lateinit var view: AppWidgetHostView
     private var id = 0
 
+    @get:Rule
+    val test = TestName()
+
+    /** The 2×2 test gets a 2×2 widget; the rest get the smallest size with the words beside the board. */
     @Before
-    fun setUp() = place(WIDTH, HEIGHT)
+    fun setUp() = if (test.methodName.startsWith("twoByTwo")) place(SMALL_W, SMALL_H) else place(WIDTH, HEIGHT)
 
     private fun place(width: Int, height: Int) {
         inst.runOnMainSync {
@@ -154,8 +160,6 @@ class TicTacWidgetTest {
     /** A 2×2 widget: the board alone, still 48dp squares, and a tap on the board after the end starts again. */
     @Test
     fun twoByTwoShowsTheBoardAlone() {
-        inst.runOnMainSync { host.deleteAppWidgetId(id); (view.parent as ViewGroup).removeView(view) }
-        place(SMALL_W, SMALL_H)
         start(GameMode.Two)
         waitFor("the board alone") { squares("empty") == 9 && "X's turn" !in texts() && "New game" !in texts() }
         val targets = onMain { all().filter { it !== view && it.hasOnClickListeners() }.map { it.width to it.height } }
