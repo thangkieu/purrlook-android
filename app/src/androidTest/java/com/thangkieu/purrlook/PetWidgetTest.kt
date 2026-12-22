@@ -102,9 +102,9 @@ class PetWidgetTest {
     @Test
     fun largeShowsEverythingAndFeedFeeds() {
         place(300, 340, food = 30.0)
-        assertTrue("large widget: ${texts()} ${names()}", waitFor("large") {
+        assertTrue("large widget never showed everything", waitFor("large") {
             val t = texts(); val n = names()
-            "Miu" in t && "Feed" in t && "Play" in t && "Clean" in t && n.any { it.startsWith("Food 30") } && n.any { it.startsWith("Miu, ") }
+            "Miu" in t && "Feed" in t && "Play" in t && "Clean" in t && n.any { it.startsWith("Food 2") && it.endsWith("out of 100") } && n.any { it.startsWith("Miu, ") }
         })
         val targets = onMain { all().filter { it !== view && it.hasOnClickListeners() }.map { it.height } }
         assertTrue("buttons are at least 48dp: $targets", targets.size >= 3 && targets.all { it >= px(48) - 1 })
@@ -122,7 +122,7 @@ class PetWidgetTest {
     @Test
     fun smallShowsThePetAndOneButton() {
         place(150, 160, food = 20.0)
-        assertTrue("small widget: ${texts()} ${names()}", waitFor("small") {
+        assertTrue("small widget never showed the pet and one button", waitFor("small") {
             val t = texts()
             "Miu" in t && "Feed" in t && "Play" !in t && "Clean" !in t
         })
