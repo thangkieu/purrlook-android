@@ -34,7 +34,7 @@ class PetTest {
         val fed = pet(food = 90.0).care(Care.Feed, noon, zone)
         assertEquals(100.0, fed.food, 0.0)
         assertEquals(100.0, pet(clean = 5.0).care(Care.Clean, noon, zone).clean, 0.0)
-        assertEquals(80 + PetConfig.PLAY, pet(fn = 80.0).care(Care.Play, noon, zone).fun_.coerceAtMost(100.0), 0.0)
+        assertEquals(50 + PetConfig.PLAY, pet(fn = 50.0).care(Care.Play, noon, zone).fun_, 0.001)
     }
 
     @Test fun aClockThatGoesBackCountsAsNoTime() {
