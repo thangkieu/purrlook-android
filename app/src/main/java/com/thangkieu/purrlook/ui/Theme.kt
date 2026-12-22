@@ -54,9 +54,10 @@ fun purrColorScheme(@Suppress("UNUSED_PARAMETER") seedArgb: Int, dark: Boolean):
             onTertiary = Color.White,
             tertiaryContainer = Color(0xFFF8D3C0),
             onTertiaryContainer = Color(0xFF6E2512),
-            background = Color(0xFFF7F5F6),
+            // Lavender haze (Jay's pick, Dec 22): sets the white cards apart from the page.
+            background = Color(0xFFEFECF5),
             onBackground = Color(0xFF33292B),
-            surface = Color(0xFFF7F5F6),
+            surface = Color(0xFFEFECF5),
             onSurface = Color(0xFF33292B),
             surfaceVariant = Color(0xFFEBE6E8),
             onSurfaceVariant = Color(0xFF5F5255),
@@ -70,7 +71,7 @@ fun purrColorScheme(@Suppress("UNUSED_PARAMETER") seedArgb: Int, dark: Boolean):
             error = Color(0xFFA9432A),
             onError = Color.White,
             inverseSurface = Color(0xFF33292B),
-            inverseOnSurface = Color(0xFFF7F5F6),
+            inverseOnSurface = Color(0xFFEFECF5),
             inversePrimary = Color(0xFF9CC7A8),
         )
     } else {

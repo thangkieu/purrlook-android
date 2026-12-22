@@ -39,6 +39,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -107,36 +111,50 @@ fun StocksScreen() {
     val count = if (list.symbols.size == 1) "1 ticker" else "${list.symbols.size} tickers"
     val subtitle = if (s.quotesUpdatedAt > 0) "$count · Updated " + Format.clock(s.quotesUpdatedAt) else count
 
-    // As drafted: the list's name is the title (tap it for its options), pills to switch list, then a
-    // pastel card per ticker. Pull down to refresh the prices.
+    // As drafted: the list's name is the title; tap it to switch list, rename it or delete it. The round +
+    // beside the settings button makes a new list. Pull down to refresh the prices.
     PurrScreen(
         list.name,
         subtitle,
         titleMenu = { close ->
-            DropdownMenuItem(text = { Text("Rename list") }, onClick = { close(); naming = list })
+            Text(
+                "YOUR LISTS",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            )
+            s.watchlists.forEach { w ->
+                DropdownMenuItem(
+                    text = { Text(w.name, fontWeight = if (w.id == list.id) FontWeight.SemiBold else null) },
+                    trailingIcon = if (w.id == list.id) ({ Icon(Icons.Filled.Check, contentDescription = "Showing", tint = MaterialTheme.colorScheme.primary) }) else null,
+                    onClick = { close(); selectedId = w.id },
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            DropdownMenuItem(
+                text = { Text("Rename ${list.name}") },
+                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                onClick = { close(); naming = list },
+            )
             if (s.watchlists.size > 1) {
-                DropdownMenuItem(text = { Text("Delete list", color = MaterialTheme.colorScheme.error) }, onClick = { close(); deleting = true })
+                DropdownMenuItem(
+                    text = { Text("Delete ${list.name}", color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    onClick = { close(); deleting = true },
+                )
             }
         },
+        actions = { AddButton("New list") { naming = Watchlist(UUID.randomUUID().toString(), "") } },
         refreshing = refreshing,
         onPullRefresh = { refresh() },
     ) {
-        ReorderChips(
-            items = s.watchlists,
-            key = { it.id },
-            onReorder = { ids -> change { st -> st.copy(watchlists = ids.mapNotNull { id -> st.list(id) } + st.watchlists.filter { it.id !in ids }) } },
-            trailing = { AddPill("New list") { naming = Watchlist(UUID.randomUUID().toString(), "") } },
-        ) { w ->
-            Pill(selected = w.id == list.id, onClick = { selectedId = w.id }, label = { Text(w.name) })
-        }
-
         TickerCards(state = s, list = list, onChange = { f -> change { it.updateList(list.id, f) } })
         AddCard("Add a ticker") { adding = true }
 
         s.stocksError?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp))
         }
-        Hint("Free prices, about 15 minutes behind. Hold a card to move it, swipe left to remove.", Modifier.padding(horizontal = 6.dp))
+        Hint("Free prices, about 15 minutes behind. Hold a card to move it, swipe left for Delete.", Modifier.padding(horizontal = 6.dp))
     }
 
     naming?.let { w ->
@@ -195,19 +213,10 @@ private fun TickerCards(state: AppState, list: Watchlist, onChange: ((Watchlist)
         cardColor = { pastel(it) },
         onReorder = { order -> onChange { w -> w.copy(symbols = order.filter { it in w.symbols } + w.symbols.filter { it !in order }) } },
         onDelete = { symbol ->
-            val at = list.symbols.indexOf(symbol)
-            val id = list.id
             onChange { it.copy(symbols = it.symbols - symbol) }
-            scope.offerUndo(snackbar, "Removed ${Format.shortSymbol(symbol)}") {
-                Store.update(context) { st ->
-                    st.updateList(id) { w ->
-                        if (symbol in w.symbols) w
-                        else w.copy(symbols = w.symbols.toMutableList().apply { add(at.coerceIn(0, size), symbol) })
-                    }
-                }
-            }
             true
         },
+        confirm = { symbol -> "Remove ${Format.shortSymbol(symbol)}?" to "It goes from ${list.name} and its widgets. Your other lists keep it." },
     ) { symbol ->
         if (list.symbols.size == 1) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Single(state, symbol) }

@@ -3,6 +3,7 @@ package com.thangkieu.purrlook.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardActions
@@ -196,36 +197,74 @@ fun RoundAction(description: String, icon: androidx.compose.ui.graphics.painter.
     }
 }
 
+/** Which row's Delete button is showing, so only one shows at a time and a tap elsewhere hides it. */
+class SwipeOpen {
+    var key by mutableStateOf<Any?>(null)
+}
+
 /**
- * A row you swipe from right to left to remove. The red fills the whole row, top to bottom.
- * [onDelete] returns false to keep the row, for instance while a dialog asks first.
+ * A row you swipe from right to left. It never deletes by itself: the swipe stops with a red Delete
+ * button showing, and tapping that button calls [onDelete] (the list then asks to confirm). Swipe back,
+ * or tap the row, to hide the button again.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SwipeToDelete(key: Any, onDelete: () -> Boolean, color: Color = Color.Unspecified, content: @Composable () -> Unit) {
+fun SwipeToDelete(
+    key: Any,
+    onDelete: () -> Unit,
+    color: Color = Color.Unspecified,
+    open: SwipeOpen = remember { SwipeOpen() },
+    content: @Composable () -> Unit,
+) {
     key(key) {
-        val remove by rememberUpdatedState(onDelete)
-        val state = rememberSwipeToDismissBoxState(
-            confirmValueChange = { value -> value == SwipeToDismissBoxValue.EndToStart && remove() },
-            positionalThreshold = { it * 0.35f },
-        )
         val c = MaterialTheme.colorScheme
-        SwipeToDismissBox(
-            state = state,
-            enableDismissFromStartToEnd = false,
-            backgroundContent = {
-                Row(
-                    Modifier.fillMaxSize().background(c.error).padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    Text("Remove", style = MaterialTheme.typography.labelLarge, color = c.onError)
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Filled.Delete, contentDescription = null, tint = c.onError)
-                }
-            },
-        ) {
-            Box(Modifier.fillMaxWidth().background(if (color == Color.Unspecified) c.surfaceContainerLowest else color)) { content() }
+        val density = LocalDensity.current
+        val reveal = with(density) { 96.dp.toPx() }
+        val scope = rememberCoroutineScope()
+        val offset = remember { androidx.compose.animation.core.Animatable(0f) }
+        val shown = open.key == key
+        // Another row opened, or a tap closed this one: slide back.
+        LaunchedEffect(shown) { if (!shown && offset.value != 0f) offset.animateTo(0f) }
+        Box(Modifier.fillMaxWidth().background(c.error)) {
+            Column(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(96.dp)
+                    .clickable(enabled = shown, onClickLabel = "Delete") {
+                        open.key = null
+                        onDelete()
+                    }
+                    .padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null, tint = c.onError)
+                Text("Delete", style = MaterialTheme.typography.labelLarge, color = c.onError)
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { translationX = offset.value }
+                    .background(if (color == Color.Unspecified) c.surfaceContainerLowest else color)
+                    .draggable(
+                        orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
+                        state = androidx.compose.foundation.gestures.rememberDraggableState { d ->
+                            scope.launch { offset.snapTo((offset.value + d).coerceIn(-reveal * 1.25f, 0f)) }
+                        },
+                        onDragStopped = { v ->
+                            val stay = offset.value < -reveal / 2 || v < -800f
+                            if (stay) {
+                                open.key = key
+                                offset.animateTo(-reveal)
+                            } else {
+                                if (open.key == key) open.key = null
+                                offset.animateTo(0f)
+                            }
+                        },
+                    ),
+            ) {
+                content()
+                // While Delete shows, a tap on the row hides it instead of opening the row.
+                if (shown) Box(Modifier.matchParentSize().clickable(onClickLabel = "Hide Delete") { open.key = null }) {}
+            }
         }
     }
 }
@@ -260,8 +299,11 @@ fun <T> ReorderList(
     cardPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     overhang: androidx.compose.ui.unit.Dp = 0.dp,
     decoration: (@Composable (T, Int) -> Unit)? = null,
+    confirm: ((T) -> Pair<String, String>)? = null,
     row: @Composable (T) -> Unit,
 ) {
+    val swipeOpen = remember { SwipeOpen() }
+    var asking by remember { mutableStateOf<T?>(null) }
     val drag = remember { DragState() }
     val haptics = LocalHapticFeedback.current
     val byKey = items.associateBy(key)
@@ -377,7 +419,11 @@ fun <T> ReorderList(
                         }
                     }
                     val swipe = @Composable {
-                        if (onDelete != null) SwipeToDelete(k, onDelete = { onDelete(item) }, color = tint) { body() } else body()
+                        if (onDelete != null) {
+                            SwipeToDelete(k, onDelete = { if (confirm != null) asking = item else onDelete(item) }, color = tint, open = swipeOpen) { body() }
+                        } else {
+                            body()
+                        }
                     }
                     if (cards) {
                         // The card is clipped to its corners; a decoration (Lịch âm's cat) sits on its top edge, outside the clip.
@@ -391,6 +437,10 @@ fun <T> ReorderList(
                 }
             }
         }
+    }
+    asking?.let { item ->
+        val (title, text) = confirm!!(item)
+        ConfirmSheet(title = title, text = text, confirm = "Remove", onConfirm = { onDelete?.invoke(item) }, onClose = { asking = null })
     }
 }
 

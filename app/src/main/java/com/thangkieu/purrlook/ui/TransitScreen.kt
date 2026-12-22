@@ -177,7 +177,7 @@ fun TransitScreen() {
             AddCard("Add a bus stop") { addingStop = true }
             LineCard(s, place) { lines = true }
             if (place.stops.isNotEmpty()) {
-                Hint("Tap a stop's name to pick its buses, and a bus to highlight it. Hold a stop to move it, swipe left to remove.", Modifier.padding(horizontal = 6.dp))
+                Hint("Tap a stop's name to pick its buses, and a bus to highlight it. Hold a stop to move it, swipe left for Delete.", Modifier.padding(horizontal = 6.dp))
             }
             s.transitError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp)) }
         }
@@ -357,19 +357,10 @@ private fun StopCards(s: AppState, place: Place, onEdit: (String) -> Unit, onCha
         cardPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 8.dp),
         onReorder = { order -> onChange { p -> p.copy(stops = order.mapNotNull { c -> p.stops.firstOrNull { it.code == c } } + p.stops.filter { it.code !in order }) } },
         onDelete = { stop ->
-            val at = place.stops.indexOfFirst { it.code == stop.code }
-            val id = place.id
             onChange { p -> p.copy(stops = p.stops.filter { it.code != stop.code }) }
-            scope.offerUndo(snackbar, "Removed ${stop.name}") {
-                Store.update(context) { st ->
-                    st.copy(places = st.places.map { p ->
-                        if (p.id != id || p.stops.any { it.code == stop.code }) p
-                        else p.copy(stops = p.stops.toMutableList().apply { add(at.coerceIn(0, size), stop) })
-                    })
-                }
-            }
             true
         },
+        confirm = { stop -> "Remove ${stop.name}?" to "It goes from ${place.name} and its widgets." },
     ) { stop ->
         Column {
             Row(

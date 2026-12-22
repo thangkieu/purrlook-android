@@ -69,6 +69,13 @@ import com.thangkieu.purrlook.data.Here
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.data.Transit
 import com.thangkieu.purrlook.ui.BusLine
+import com.thangkieu.purrlook.ui.RoundAction
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import com.thangkieu.purrlook.ui.PurrlookTheme
 import com.thangkieu.purrlook.work.Kind
 import com.thangkieu.purrlook.work.Refresh
@@ -96,6 +103,8 @@ class NearbyActivity : ComponentActivity() {
     private var fetching by mutableStateOf(false)
     private var updatedAt by mutableLongStateOf(0L)
     private var key = ""
+    /** Stops you opened or folded by hand, by stop code; the rest follow the default (two nearest open). */
+    private val opened = mutableStateMapOf<String, Boolean>()
     /** The bus row you tapped, as stop code|bus number. */
     private var marked by mutableStateOf<String?>(null)
     private var loadJob: Job? = null
@@ -205,7 +214,8 @@ class NearbyActivity : ComponentActivity() {
             }
         }
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        // The sheet takes the page's tint, so each stop stands out as a white box, as on the Transport tab.
+        ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.background) {
             // About three quarters of the screen at most, so the home screen still shows above it.
             val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.75f).dp
             Column(
@@ -214,12 +224,10 @@ class NearbyActivity : ComponentActivity() {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Buses near me", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Buses near me", style = MaterialTheme.typography.headlineSmall)
                         Text(subtitle(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    FilledTonalIconButton(onClick = { start() }, enabled = phase != Phase.Locating && !fetching) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Find buses near me again")
-                    }
+                    RoundAction("Find buses near me again", painterResource(R.drawable.ic_refresh), enabled = phase != Phase.Locating && !fetching) { start() }
                 }
                 // The bar keeps its room when it's hidden, so the list doesn't jump each time buses reload.
                 Box(Modifier.fillMaxWidth().height(4.dp)) {
@@ -228,8 +236,12 @@ class NearbyActivity : ComponentActivity() {
                 // Stops already on show stay while ↻ looks again, so the list doesn't go blank and come back.
                 val showList = stops.isNotEmpty() && (phase == Phase.Ready || phase == Phase.Locating)
                 if (showList) {
-                    stops.forEach { (stop, metres) ->
+                    stops.forEachIndexed { i, (stop, metres) ->
+                        // The two nearest stops start open; the rest start folded, showing only your favourites.
+                        val open = opened[stop.code] ?: (i < 2)
                         StopCard(
+                            open = open,
+                            onToggle = { opened[stop.code] = !open },
                             stop = stop,
                             metres = metres,
                             buses = buses[stop.code],
@@ -276,6 +288,8 @@ class NearbyActivity : ComponentActivity() {
 
     @Composable
     private fun StopCard(
+        open: Boolean,
+        onToggle: () -> Unit,
         stop: Stop,
         metres: Int,
         buses: List<BusService>?,
@@ -286,17 +300,27 @@ class NearbyActivity : ComponentActivity() {
         onAdd: () -> Unit,
         favs: List<String>,
     ) {
-        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
+        val c = MaterialTheme.colorScheme
+        Surface(shape = MaterialTheme.shapes.large, color = c.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                        .clickable(onClickLabel = if (open) "Fold ${stop.name}" else "Open ${stop.name}", onClick = onToggle)
+                        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                ) {
                     Column(Modifier.weight(1f)) {
-                        Text(stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            listOfNotNull(stop.code, stop.road.ifBlank { null }, "$metres m").joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            stop.name,
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            listOfNotNull(stop.code, "$metres m").joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
                     if (placeName != null) {
@@ -304,17 +328,27 @@ class NearbyActivity : ComponentActivity() {
                             Icon(
                                 if (saved) Icons.Filled.Check else Icons.Filled.Add,
                                 contentDescription = if (saved) "In $placeName" else "Add ${stop.name} to $placeName",
-                                tint = if (saved) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                tint = if (saved) c.onSurfaceVariant else c.onSurface,
                             )
                         }
                     }
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(c.surfaceContainerLow), contentAlignment = Alignment.Center) {
+                        Icon(
+                            painterResource(R.drawable.ic_chevron_down),
+                            contentDescription = null,
+                            tint = c.onSurface,
+                            modifier = Modifier.size(20.dp).rotate(if (open) 180f else 0f),
+                        )
+                    }
                 }
-                val shown = Favs.order(buses.orEmpty().filter { b -> b.arrivals.any { it > now - 60_000 } }, favs)
+                val all = Favs.order(buses.orEmpty().filter { b -> b.arrivals.any { it > now - 60_000 } }, favs)
+                val shown = if (open) all else all.filter { it.no in favs }
+                val hidden = all.size - shown.size
                 when {
                     buses == null && failed -> Hint("Couldn't load buses for this stop")
                     buses == null -> Hint("Loading…")
-                    shown.isEmpty() -> Hint("No buses right now")
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    all.isEmpty() -> Hint("No buses right now")
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         shown.forEach { bus ->
                             val key = Favs.rowKey(stop.code, bus.no)
                             BusLine(
@@ -324,10 +358,19 @@ class NearbyActivity : ComponentActivity() {
                                 onFav = { toggleFav(bus.no) },
                                 marked = marked == key,
                                 onTap = { marked = if (marked == key) null else key },
-                                timeWidth = 68.dp,
-                                numberStyle = MaterialTheme.typography.titleMedium,
+                                timeWidth = 60.dp,
+                                numberStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
                                 timeStyle = MaterialTheme.typography.bodyLarge,
-                                laterColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                laterColor = c.onSurfaceVariant,
+                            )
+                        }
+                        if (!open && hidden > 0) {
+                            val more = if (hidden == 1) "1 bus" else "$hidden buses"
+                            Text(
+                                if (shown.isEmpty()) "No favourites here · $more, tap to show" else "+ $more more · tap to show",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                color = c.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onToggle).padding(horizontal = 10.dp, vertical = 6.dp),
                             )
                         }
                     }

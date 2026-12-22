@@ -165,16 +165,13 @@ fun LunarScreen() {
                 },
                 onReorder = { ids -> save { st -> st.copy(lunarEvents = ids.mapNotNull { id -> st.lunarEvents.firstOrNull { it.id == id } }) } },
                 onDelete = { e ->
-                    val at = s.lunarEvents.indexOfFirst { it.id == e.id }
                     save { st -> st.copy(lunarEvents = st.lunarEvents.filter { it.id != e.id }) }
-                    scope.offerUndo(snackbar, "Đã xoá ${e.name}") {
-                        save { st -> st.copy(lunarEvents = st.lunarEvents.toMutableList().apply { add(at.coerceIn(0, size), e) }) }
-                    }
                     true
                 },
+                confirm = { e -> "Xoá ${e.name.ifBlank { "sự kiện này" }}?" to "Sự kiện và nhắc nhở của nó sẽ bị xoá." },
                 onClick = { editing = it },
             ) { e -> EventRow(e, todayDay) }
-            Hint("Chạm để sửa. Giữ để đổi thứ tự, vuốt sang trái để xoá.", Modifier.padding(horizontal = 6.dp))
+            Hint("Chạm để sửa. Giữ để đổi thứ tự, vuốt sang trái rồi chạm Delete để xoá.", Modifier.padding(horizontal = 6.dp))
         }
 
         val wants = (s.chaySet != ChaySet.Off && (s.chayEve || s.chayDay)) || s.lunarEvents.any { it.remindEve || it.remindDay }

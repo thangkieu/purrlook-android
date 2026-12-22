@@ -142,7 +142,7 @@ fun PhotosScreen() {
                 }
             }
             Hint(
-                "Tap an album to add photos." + (if (s.albums.size > 1) " Hold one to move it, swipe left to delete it." else "") +
+                "Tap an album to add photos." + (if (s.albums.size > 1) " Hold one to move it, swipe left for Delete." else "") +
                     " Each photo widget keeps its own settings: hold the widget to change them.",
                 Modifier.padding(horizontal = 6.dp),
             )
