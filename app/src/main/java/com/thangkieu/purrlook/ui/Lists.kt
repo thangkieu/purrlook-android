@@ -12,6 +12,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.composed
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.draggable
@@ -767,7 +769,7 @@ fun ListCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
  * Slides a row to its new place when the list above it changes, such as a bus moving to the top after
  * you heart it. Use it inside key(...) so each row keeps its own place.
  */
-fun Modifier.animatePlacement(): Modifier = androidx.compose.ui.composed {
+fun Modifier.animatePlacement(): Modifier = composed {
     val scope = rememberCoroutineScope()
     val holder = remember { PlacementHolder() }
     val shift = remember { androidx.compose.animation.core.Animatable(0f) }
