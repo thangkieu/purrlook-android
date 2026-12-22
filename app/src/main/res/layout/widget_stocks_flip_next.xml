@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Holds the old and the new list for a moment, so the arrow (next) can slide between them. -->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/flip"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:inAnimation="@anim/list_in_next"
+    android:animateFirstView="false"
+    android:outAnimation="@anim/list_out_next" />

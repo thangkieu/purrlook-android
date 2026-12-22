@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
@@ -217,6 +220,13 @@ private fun TickerCards(state: AppState, list: Watchlist, onChange: ((Watchlist)
             true
         },
         confirm = { symbol -> "Remove ${Format.shortSymbol(symbol)}?" to "It goes from ${list.name} and its widgets. Your other lists keep it." },
+        // A price that changed flashes its card green or rust once, as drafted.
+        cardTint = { symbol, base ->
+            val q = state.quotes[symbol]
+            val flash = rememberFlash(q?.price)
+            val to = changeColor(Format.direction(q?.changePercent)).copy(alpha = 0.35f)
+            if (flash > 0f) androidx.compose.ui.graphics.lerp(base, to.compositeOver(base), flash) else base
+        },
     ) { symbol ->
         if (list.symbols.size == 1) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Single(state, symbol) }
@@ -241,7 +251,7 @@ private fun Single(state: AppState, symbol: String) {
         }
     }
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(q?.let { Format.price(it.price, it.currency) } ?: "–", style = MaterialTheme.typography.headlineMedium)
+        RollingText(q?.let { Format.price(it.price, it.currency) } ?: "–", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(6.dp))
         Text(q?.currency ?: "", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
         Spacer(Modifier.width(10.dp))
@@ -273,15 +283,27 @@ private fun TickerRow(state: AppState, symbol: String) {
         }
         if (q != null) PriceChart(q.points, q.previousClose, Modifier.size(width = 84.dp, height = 30.dp), thin = true)
         Column(Modifier.widthIn(min = 86.dp), horizontalAlignment = Alignment.End) {
-            Text(
+            RollingText(
                 q?.let { Format.price(it.price, it.currency) } ?: "–",
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold),
                 color = c.onSurface,
-                maxLines = 1,
             )
             ChangeChip(q?.changePercent)
         }
     }
+}
+
+/** A price that rolls up to its new number when it changes, as drafted. */
+@Composable
+private fun RollingText(text: String, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color) {
+    androidx.compose.animation.AnimatedContent(
+        text,
+        transitionSpec = {
+            (androidx.compose.animation.slideInVertically(tween(280)) { it } + androidx.compose.animation.fadeIn(tween(280))) togetherWith
+                (androidx.compose.animation.slideOutVertically(tween(280)) { -it } + androidx.compose.animation.fadeOut(tween(200)))
+        },
+        label = "price",
+    ) { t -> Text(t, style = style, color = color, maxLines = 1) }
 }
 
 /** "▲ 0.52%" on a small white chip, green when up and rust when down. */

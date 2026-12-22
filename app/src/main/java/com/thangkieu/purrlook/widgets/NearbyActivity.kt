@@ -69,6 +69,9 @@ import com.thangkieu.purrlook.data.Here
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.data.Transit
 import com.thangkieu.purrlook.ui.BusLine
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
+import com.thangkieu.purrlook.ui.animatePlacement
 import com.thangkieu.purrlook.ui.RoundAction
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.rotate
@@ -302,7 +305,9 @@ class NearbyActivity : ComponentActivity() {
     ) {
         val c = MaterialTheme.colorScheme
         Surface(shape = MaterialTheme.shapes.large, color = c.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 8.dp)) {
+            // The box eases open and shut, and the arrow turns, as drafted.
+            val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, tween(260), label = "fold")
+            Column(Modifier.animateContentSize(tween(260)).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
@@ -337,7 +342,7 @@ class NearbyActivity : ComponentActivity() {
                             painterResource(R.drawable.ic_chevron_down),
                             contentDescription = null,
                             tint = c.onSurface,
-                            modifier = Modifier.size(20.dp).rotate(if (open) 180f else 0f),
+                            modifier = Modifier.size(20.dp).rotate(turn),
                         )
                     }
                 }
@@ -350,8 +355,10 @@ class NearbyActivity : ComponentActivity() {
                     all.isEmpty() -> Hint("No buses right now")
                     else -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         shown.forEach { bus ->
+                            androidx.compose.runtime.key(bus.no) {
                             val key = Favs.rowKey(stop.code, bus.no)
                             BusLine(
+                                modifier = Modifier.animatePlacement(),
                                 bus = bus,
                                 now = now,
                                 fav = bus.no in favs,
@@ -363,6 +370,7 @@ class NearbyActivity : ComponentActivity() {
                                 timeStyle = MaterialTheme.typography.bodyLarge,
                                 laterColor = c.onSurfaceVariant,
                             )
+                            }
                         }
                         if (!open && hidden > 0) {
                             val more = if (hidden == 1) "1 bus" else "$hidden buses"

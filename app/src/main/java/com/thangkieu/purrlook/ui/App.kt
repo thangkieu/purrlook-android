@@ -1,6 +1,14 @@
 package com.thangkieu.purrlook.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -108,7 +116,16 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
             bottomBar = { PillBar(tab, onTab) },
         ) { padding ->
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding)) {
-                AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
+                // As drafted: the page slides a little toward the tab you tapped and fades in.
+                AnimatedContent(
+                    tab,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                                        (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { w -> dir * (w / 24) }) togetherWith
+                            (fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { w -> -dir * (w / 24) })
+                    },
+                    label = "tab",
+                ) { t ->
                     when (t) {
                         0 -> StocksScreen()
                         1 -> PhotosScreen()
@@ -162,29 +179,59 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
 @Composable
 private fun PillBar(tab: Int, onTab: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
+    // Where each tab sits, so the ink pill can glide from the old tab to the new one, as drafted.
+    val spots = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val pillX = remember { androidx.compose.animation.core.Animatable(0f) }
+    val pillW = remember { androidx.compose.animation.core.Animatable(0f) }
+    val target = spots[tab]
+    LaunchedEffect(target) {
+        val (x, w) = target ?: return@LaunchedEffect
+        if (pillW.value == 0f) {
+            pillX.snapTo(x); pillW.snapTo(w)
+        } else {
+            val spec = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.8f, stiffness = 400f)
+            launch { pillX.animateTo(x, spec) }
+            launch { pillW.animateTo(w, spec) }
+        }
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp)) {
         Surface(shape = RoundedCornerShape(32.dp), color = c.surfaceContainerLowest, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(6.dp).selectableGroup()) {
-                tabs.forEachIndexed { i, label ->
-                    val on = tab == i
-                    val weight by animateFloatAsState(if (on) 1.7f else 1f, label = "tabWeight")
-                    val fill by animateColorAsState(if (on) c.onSurface else Color.Transparent, label = "tabFill")
-                    Row(
-                        Modifier.weight(weight).height(52.dp).clip(RoundedCornerShape(26.dp)).background(fill)
-                            .selectable(selected = on, role = Role.Tab, onClick = { onTab(i) })
-                            .semantics { contentDescription = label },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(painterResource(tabIcons[i]), contentDescription = null, tint = if (on) c.surface else c.onSurfaceVariant)
-                        AnimatedVisibility(on) {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = c.surface,
-                                maxLines = 1,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
+            Box(Modifier.padding(6.dp)) {
+                if (pillW.value > 0f) {
+                    Box(
+                        Modifier
+                            .offset { androidx.compose.ui.unit.IntOffset(pillX.value.toInt(), 0) }
+                            .width(with(density) { pillW.value.toDp() })
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(c.onSurface),
+                    )
+                }
+                Row(Modifier.selectableGroup()) {
+                    tabs.forEachIndexed { i, label ->
+                        val on = tab == i
+                        val weight by animateFloatAsState(if (on) 1.7f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f), label = "tabWeight")
+                        val tint by animateColorAsState(if (on) c.surface else c.onSurfaceVariant, tween(200), label = "tabTint")
+                        Row(
+                            Modifier.weight(weight).height(52.dp)
+                                .onPlaced { spots[i] = it.positionInParent().x to it.size.width.toFloat() }
+                                .clip(RoundedCornerShape(26.dp))
+                                .selectable(selected = on, role = Role.Tab, onClick = { onTab(i) })
+                                .semantics { contentDescription = label },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(painterResource(tabIcons[i]), contentDescription = null, tint = tint)
+                            AnimatedVisibility(on) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = c.surface,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
                         }
                     }
                 }

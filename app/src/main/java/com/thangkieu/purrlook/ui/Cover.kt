@@ -1,6 +1,18 @@
 package com.thangkieu.purrlook.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -30,8 +42,23 @@ fun coverHeight() = (LocalConfiguration.current.screenHeightDp * .18f).dp.coerce
  * drawn the same way as Purrdo's. [night] paints the night sky with a moon and stars (Lịch âm).
  */
 @Composable
-fun PurrCover(modifier: Modifier = Modifier, night: Boolean = false, overlay: @Composable BoxScope.() -> Unit = {}) {
+fun PurrCover(modifier: Modifier = Modifier, night: Boolean = false, peek: Boolean = false, overlay: @Composable BoxScope.() -> Unit = {}) {
     val dark = LocalDark.current || night
+    // As drafted: the cat blinks (a quick squeeze) every few seconds, peeks up while a refresh runs,
+    // and on the night cover the stars twinkle. Android's Remove animations setting stops all three.
+    val loop = rememberInfiniteTransition(label = "cover")
+    val blink by loop.animateFloat(
+        1f, 1f,
+        infiniteRepeatable(keyframes {
+            durationMillis = 4000
+            1f at 3700
+            0.86f at 3800
+            1f at 3900
+        }),
+        label = "blink",
+    )
+    val twinkle by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "twinkle")
+    val rise by animateDpAsState(if (peek) (-10).dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = 300f), label = "peek")
     Box(modifier.fillMaxWidth().height(coverHeight()).clip(MaterialTheme.shapes.large)) {
         Canvas(Modifier.fillMaxSize()) {
             val sky = if (dark) listOf(Color(0xFF30354E), Color(0xFF66556C)) else listOf(Pastel.Sky, Pastel.Lavender, Pastel.Peach)
@@ -40,8 +67,10 @@ fun PurrCover(modifier: Modifier = Modifier, night: Boolean = false, overlay: @C
             val h = size.height
             if (night) {
                 val star = Color(0xFFF4EBD0)
-                listOf(.17f to .2f, .31f to .35f, .56f to .16f, .92f to .27f, .44f to .48f).forEach { (x, y) ->
-                    drawCircle(star, 1.6.dp.toPx(), Offset(w * x, h * y))
+                listOf(.17f to .2f, .31f to .35f, .56f to .16f, .92f to .27f, .44f to .48f).forEachIndexed { i, (x, y) ->
+                    // Neighbouring stars twinkle out of step.
+                    val a = if (i % 2 == 0) twinkle else 1f - twinkle
+                    drawCircle(star.copy(alpha = 0.25f + 0.75f * a), 1.6.dp.toPx(), Offset(w * x, h * y))
                 }
                 val moon = Offset(w * .74f, h * .32f)
                 drawCircle(star, h * .15f, moon)
@@ -55,7 +84,12 @@ fun PurrCover(modifier: Modifier = Modifier, night: Boolean = false, overlay: @C
         Image(
             painterResource(R.drawable.ic_cat_calm_peek),
             contentDescription = null,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxHeight(.71f),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxHeight(.71f)
+                .offset(y = rise)
+                .graphicsLayer {
+                    scaleY = blink
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                },
             alignment = Alignment.BottomCenter,
         )
         overlay()

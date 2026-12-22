@@ -142,6 +142,7 @@ fun TransitScreen() {
             DropdownMenuItem(text = { Text("Rename place") }, onClick = { close(); naming = place })
             DropdownMenuItem(text = { Text("Delete place", color = MaterialTheme.colorScheme.error) }, onClick = { close(); deleting = true })
         }),
+        refreshing = refreshing,
         actions = {
             RoundAction("Refresh buses", painterResource(R.drawable.ic_refresh), busy = refreshing, enabled = s.ltaKey.isNotBlank()) { refresh() }
         },
@@ -383,8 +384,10 @@ private fun StopCards(s: AppState, place: Place, onEdit: (String) -> Unit, onCha
                 Hint(if (s.transitUpdatedAt == 0L) "Not loaded yet" else "No buses right now", Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
             }
             services.forEach { bus ->
+                androidx.compose.runtime.key(bus.no) {
                 val key = Favs.rowKey(stop.code, bus.no)
                 BusLine(
+                    modifier = Modifier.animatePlacement(),
                     bus = bus,
                     now = now,
                     fav = bus.no in s.favBuses,
@@ -396,6 +399,7 @@ private fun StopCards(s: AppState, place: Place, onEdit: (String) -> Unit, onCha
                     timeStyle = MaterialTheme.typography.bodyLarge,
                     laterColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                }
             }
         }
     }

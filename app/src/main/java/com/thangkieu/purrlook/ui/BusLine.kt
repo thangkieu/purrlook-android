@@ -1,6 +1,8 @@
 package com.thangkieu.purrlook.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -133,11 +135,22 @@ fun BusLine(
                 .clip(RoundedCornerShape(18.dp))
                 .clickable(role = Role.Button, onClickLabel = if (fav) "Remove ${bus.no} from favourites" else "Add ${bus.no} to favourites", onClick = onFav),
         ) {
+            // The heart pops when you make the bus a favourite, as drafted.
+            val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+            var was by remember { mutableStateOf(fav) }
+            LaunchedEffect(fav) {
+                if (fav && !was) {
+                    pop.snapTo(1f)
+                    pop.animateTo(1.35f, tween(110))
+                    pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 600f))
+                }
+                was = fav
+            }
             Icon(
                 painterResource(if (fav) R.drawable.ic_heart else R.drawable.ic_heart_outline),
                 contentDescription = null,
                 tint = if (fav) favPink() else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(20.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
             )
         }
         Icon(

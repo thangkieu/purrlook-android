@@ -1,5 +1,16 @@
 package com.thangkieu.purrlook.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -81,6 +92,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,7 +143,7 @@ fun PurrScreen(
         ) {
             // A tab opens with the painted cover; a page inside a tab (an album) has a back button instead.
             if (navigation == null) {
-                PurrCover(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), night = night, overlay = coverOverlay)
+                PurrCover(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), night = night, peek = refreshing, overlay = coverOverlay)
             }
             Row(
                 Modifier.fillMaxWidth().padding(start = if (navigation == null) 20.dp else 4.dp, end = 12.dp, top = if (navigation == null) 10.dp else 8.dp, bottom = 10.dp),
@@ -189,11 +202,16 @@ fun RoundAction(description: String, icon: androidx.compose.ui.graphics.painter.
             containerColor = c.surfaceContainerLowest,
             contentColor = c.onSurface,
             disabledContainerColor = c.surfaceContainerLowest,
-            disabledContentColor = c.onSurfaceVariant,
+            disabledContentColor = if (busy) c.onSurface else c.onSurfaceVariant,
         ),
     ) {
-        if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        else Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+        // ↻ spins while it works, as drafted.
+        val turn = if (busy) {
+            androidx.compose.animation.core.rememberInfiniteTransition(label = "spin").animateFloat(
+                0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "spin",
+            ).value
+        } else 0f
+        Icon(icon, contentDescription = if (busy) "Refreshing" else description, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn })
     }
 }
 
@@ -223,7 +241,7 @@ fun SwipeToDelete(
         val offset = remember { androidx.compose.animation.core.Animatable(0f) }
         val shown = open.key == key
         // Another row opened, or a tap closed this one: slide back.
-        LaunchedEffect(shown) { if (!shown && offset.value != 0f) offset.animateTo(0f) }
+        LaunchedEffect(shown) { if (!shown && offset.value != 0f) offset.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f)) }
         Box(Modifier.fillMaxWidth().background(c.error)) {
             Column(
                 Modifier
@@ -233,7 +251,14 @@ fun SwipeToDelete(
                         open.key = null
                         onDelete()
                     }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 12.dp)
+                    // The bin grows in as the card moves aside.
+                    .graphicsLayer {
+                        val p = (-offset.value / reveal).coerceIn(0f, 1f)
+                        scaleX = 0.5f + 0.5f * p
+                        scaleY = 0.5f + 0.5f * p
+                        alpha = p
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(Icons.Filled.Delete, contentDescription = null, tint = c.onError)
@@ -251,12 +276,14 @@ fun SwipeToDelete(
                         },
                         onDragStopped = { v ->
                             val stay = offset.value < -reveal / 2 || v < -800f
+                            // A light spring as your finger lets go.
+                            val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.7f, stiffness = 500f)
                             if (stay) {
                                 open.key = key
-                                offset.animateTo(-reveal)
+                                offset.animateTo(-reveal, spring, initialVelocity = v)
                             } else {
                                 if (open.key == key) open.key = null
-                                offset.animateTo(0f)
+                                offset.animateTo(0f, spring, initialVelocity = v)
                             }
                         },
                     ),
@@ -267,6 +294,15 @@ fun SwipeToDelete(
             }
         }
     }
+}
+
+/** What a list showed last time, and the items now shrinking away. */
+private class ListMemo<T> {
+    var prev: List<String> = emptyList()
+    var prevItems: Map<String, T> = emptyMap()
+    val leaving = HashMap<String, Pair<Int, T>>()
+    val tick = androidx.compose.runtime.mutableIntStateOf(0)
+    var firstFrame = true
 }
 
 /** Where a drag is: which row, and how far it has moved from its place. */
@@ -300,6 +336,7 @@ fun <T> ReorderList(
     overhang: androidx.compose.ui.unit.Dp = 0.dp,
     decoration: (@Composable (T, Int) -> Unit)? = null,
     confirm: ((T) -> Pair<String, String>)? = null,
+    cardTint: (@Composable (T, Color) -> Color)? = null,
     row: @Composable (T) -> Unit,
 ) {
     val swipeOpen = remember { SwipeOpen() }
@@ -350,13 +387,50 @@ fun <T> ReorderList(
         }
     }
 
+    // Remembers the last list, so a removed item can stay a moment to shrink away.
+    val memo = remember { ListMemo<T>() }
+    memo.tick.intValue
+    if (drag.dragging == null) {
+        memo.prev.forEachIndexed { idx, k -> if (k !in byKey && k !in memo.leaving) memo.prevItems[k]?.let { memo.leaving[k] = idx to it } }
+    }
+    memo.leaving.keys.removeAll { it in byKey }
+    memo.prev = incoming
+    memo.prevItems = byKey
+    val display = if (drag.dragging != null) shown else shown.toMutableList().also { list ->
+        memo.leaving.entries.sortedBy { it.value.first }.forEach { (k, v) -> list.add(v.first.coerceAtMost(list.size), k) }
+    }
+    LaunchedEffect(Unit) { memo.firstFrame = false }
+
     Column(Modifier.fillMaxWidth()) {
-        shown.forEachIndexed { i, k ->
-            val item = byKey[k] ?: return@forEachIndexed
+        display.forEachIndexed { i, k ->
+            val item = byKey[k] ?: memo.leaving[k]?.second ?: return@forEachIndexed
             key(k) {
+                // Cards rise in one after another when the list first shows; later ones grow in, and a removed
+                // one shrinks away while the cards below slide up.
+                val firstShow = remember { memo.firstFrame }
+                val seen = remember { MutableTransitionState(false).apply { targetState = true } }
+                val leaving = k in memo.leaving
+                seen.targetState = !leaving
+                LaunchedEffect(leaving, seen.isIdle) {
+                    if (leaving && seen.isIdle && !seen.currentState) {
+                        memo.leaving.remove(k)
+                        memo.tick.intValue++
+                    }
+                }
+                val rise = with(LocalDensity.current) { 18.dp.roundToPx() }
+                AnimatedVisibility(
+                    visibleState = seen,
+                    enter = if (firstShow) {
+                        fadeIn(tween(300, delayMillis = i * 40)) + slideInVertically(tween(300, delayMillis = i * 40, easing = FastOutSlowInEasing)) { rise }
+                    } else {
+                        fadeIn(tween(250)) + expandVertically(tween(250)) + scaleIn(tween(250), initialScale = 0.85f)
+                    },
+                    exit = fadeOut(tween(220)) + shrinkVertically(tween(260)) + scaleOut(tween(220), targetScale = 0.85f),
+                ) {
                 val lifted = drag.dragging == k
                 // The colour follows the card's place in the saved list, so a card keeps its colour while it moves.
-                val tint = if (cards) cardColor(incoming.indexOf(k).coerceAtLeast(0)) else Color.Unspecified
+                val base = if (cards) cardColor(incoming.indexOf(k).coerceAtLeast(0)) else Color.Unspecified
+                val tint = if (cards && cardTint != null) cardTint(item, base) else base
                 Column(
                     Modifier
                         .zIndex(if (lifted) 1f else 0f)
@@ -436,6 +510,7 @@ fun <T> ReorderList(
                     }
                 }
             }
+}
         }
     }
     asking?.let { item ->
@@ -509,7 +584,13 @@ fun PurrSheet(
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 if (subtitle != null) Hint(subtitle, Modifier.padding(top = 4.dp))
             }
-            content(close)
+            // The sheet lands first; its rows fade in just after.
+            val rows = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(Unit) { rows.animateTo(1f, tween(220, delayMillis = 140)) }
+            Column(
+                Modifier.fillMaxWidth().graphicsLayer { alpha = rows.value; translationY = (1f - rows.value) * 8.dp.toPx() },
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { content(close) }
         }
     }
     val color = MaterialTheme.colorScheme.surfaceContainerLowest
@@ -680,4 +761,48 @@ fun ListCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         content = content,
     )
+}
+
+/**
+ * Slides a row to its new place when the list above it changes, such as a bus moving to the top after
+ * you heart it. Use it inside key(...) so each row keeps its own place.
+ */
+fun Modifier.animatePlacement(): Modifier = androidx.compose.ui.composed {
+    val scope = rememberCoroutineScope()
+    val holder = remember { PlacementHolder() }
+    val shift = remember { androidx.compose.animation.core.Animatable(0f) }
+    this
+        .onPlaced { c ->
+            val y = c.positionInParent().y
+            val old = holder.y
+            holder.y = y
+            if (old != null && old != y) {
+                scope.launch {
+                    shift.snapTo(shift.value + (old - y))
+                    shift.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 380f))
+                }
+            }
+        }
+        .graphicsLayer { translationY = shift.value }
+}
+
+private class PlacementHolder {
+    var y: Float? = null
+}
+
+/**
+ * Turns 0 to 1 and back once each time [value] changes after the first look, for a soft flash.
+ */
+@Composable
+fun rememberFlash(value: Any?): Float {
+    val p = remember { androidx.compose.animation.core.Animatable(0f) }
+    var last by remember { mutableStateOf(value) }
+    LaunchedEffect(value) {
+        if (value != last) {
+            last = value
+            p.snapTo(1f)
+            p.animateTo(0f, tween(700))
+        }
+    }
+    return p.value
 }

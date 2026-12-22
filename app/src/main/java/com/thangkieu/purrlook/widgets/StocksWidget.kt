@@ -63,13 +63,17 @@ class StocksWidgetReceiver : AppWidgetProvider() {
             (intent.action == ACTION_NEXT || intent.action == ACTION_PREVIOUS) && id != AppWidgetManager.INVALID_APPWIDGET_ID -> async {
                 val state = Store.get(context)
                 val lists = state.watchlists
-                if (lists.isNotEmpty()) {
+                val manager = AppWidgetManager.getInstance(context)
+                if (lists.size > 1) {
                     val now = indexFor(context, id, state)
-                    val step = if (intent.action == ACTION_NEXT) 1 else -1
-                    val next = (now + step + lists.size) % lists.size
+                    val forward = intent.action == ACTION_NEXT
+                    val next = (now + (if (forward) 1 else -1) + lists.size) % lists.size
                     shown(context).edit().putString(id.toString(), lists[next].id).apply()
+                    // Slide from the old list to the new one, the way the arrow points; plain redraw if that fails.
+                    if (!slide(context, manager, id, state, now, next, forward)) draw(context, manager, id, state)
+                } else {
+                    draw(context, manager, id, state)
                 }
-                draw(context, AppWidgetManager.getInstance(context), id, state)
             }
             else -> super.onReceive(context, intent)
         }
@@ -132,6 +136,26 @@ class StocksWidgetReceiver : AppWidgetProvider() {
                 .getOrElse { StockCard(context, state, id).problem() }
             manager.updateAppWidget(id, views)
         }
+
+        /**
+         * Puts the old and the new list in a flipper, then flips to the new one, so it slides in. A later
+         * redraw (a refresh, a new price) goes back to the plain layout, which looks the same.
+         */
+        private fun slide(context: Context, manager: AppWidgetManager, id: Int, state: AppState, from: Int, to: Int, forward: Boolean): Boolean = runCatching {
+            val layout = if (forward) R.layout.widget_stocks_flip_next else R.layout.widget_stocks_flip_prev
+            val old = StockCard(context, state, id).build(id, from)
+            val new = StockCard(context, state, id).build(id, to)
+            val both = RemoteViews(context.packageName, layout)
+            both.removeAllViews(R.id.flip)
+            both.addView(R.id.flip, old)
+            both.addView(R.id.flip, new)
+            both.setDisplayedChild(R.id.flip, 0)
+            manager.updateAppWidget(id, both)
+            val flip = RemoteViews(context.packageName, layout)
+            flip.setDisplayedChild(R.id.flip, 1)
+            manager.partiallyUpdateAppWidget(id, flip)
+            true
+        }.getOrDefault(false)
 
         internal fun openIntent(context: Context, id: Int, listId: String?): PendingIntent {
             val open = Intent(context, MainActivity::class.java)
