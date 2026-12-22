@@ -39,6 +39,7 @@ object Widgets {
         runCatching { TransitWidget().updateAll(context) }
         runCatching { LockWidgetProvider.updateAll(context, Store.get(context)) }
         runCatching { LunarWidget().updateAll(context) }
+        runCatching { TicTacWidget().updateAll(context) }
     }
 
     fun photoIds(context: Context): IntArray =
@@ -70,7 +71,7 @@ internal fun androidx.activity.ComponentActivity.seeThroughBars() {
     enableEdgeToEdge(statusBarStyle = clear, navigationBarStyle = clear)
 }
 
-/** Forgets the album, place and style kept for widgets that were removed. */
+/** Forgets the album, place, style and game kept for widgets that were removed. */
 internal fun forget(context: Context, ids: IntArray) {
     if (ids.isEmpty()) return
     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {

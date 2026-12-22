@@ -10,7 +10,9 @@ Home-screen widgets for Android: your stocks, your photos, and the next buses wh
 
 - **Lịch âm (lunar calendar):** today's Vietnamese lunar date (like "Mùng 6 tháng 11", năm Bính Ngọ) with this week or this month, Mùng 1 and Rằm marked with a light-red dot and the Buddhist commemorations with a red dot, and the days to keep in the next 30 days. Four designs by size: small, wide (this week), tall (with the list) and large (a month you can page through; tap a date to see it in the header, tap it again or ↺ to come back). All in Vietnamese, offline, no permissions. It uses Android's built-in ICU Chinese calendar, worked out for UTC+8 (China and Singapore); Vietnam's calendar uses UTC+7 and very rarely starts a month a day apart. A table covering 2024 to early 2037 is the fallback, and a test checks it against ICU for every day of 2024 to 2036. It redraws itself just after midnight.
 
-**Widget setup:** adding a stocks, photo or trains-and-buses widget opens its setup screen, and holding the widget and choosing its settings opens it again. It has a preview, a carousel to pick the list, album or place, and the widget's own style: for photos, Fit (Fill or Whole photo), Next photo (On tap or Every 12 s) and Order (Shuffle or As added); for stocks and buses, Look (Phone, Light or Dark) and Background (Solid or See-through). The Photos tab's switches set where a new photo widget starts.
+- **Tic-tac-toe:** a game played on the widget itself. Choose the phone (easy plays at random, hard never loses) or 2 players when you add it, and change it later in the widget's settings, which starts a new game and clears the score. Against the phone you are X. The starting player alternates each game, and each widget keeps its own game and score.
+
+**Widget setup:** adding a stocks, photo, trains-and-buses or tic-tac-toe widget opens its setup screen, and holding the widget and choosing its settings opens it again. It has a preview, a carousel to pick the list, album, place or opponent, and the widget's own style: for photos, Fit (Fill or Whole photo), Next photo (On tap or Every 12 s) and Order (Shuffle or As added); for stocks, buses and tic-tac-toe, Look (Phone, Light or Dark) and Background (Solid or See-through). The Photos tab's switches set where a new photo widget starts.
 
 The app and the widgets follow a Light, Dark or System theme you pick in Settings (the gear on each screen). The look follows the design page: a warm off-white ground, white cards with rounded corners, one teal accent, Space Grotesk for titles and big numbers and Inter for text (both under the SIL Open Font License, in `app/src/main/assets/licenses`). Up is blue with ▲ and down is orange with ▼.
 
@@ -22,7 +24,7 @@ Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore.
 
 1. On your phone, open this repository's **Releases** page (signed in to GitHub) and download **purrlook.apk** from the newest release, called latest.
 2. Open the downloaded file. Android asks whether to allow installing apps from that source. Allow it, then tap **Install**.
-3. Long-press your home screen, tap **Widgets**, find **Purrlook**, and drag out Stocks, Photos, Transport, Lịch âm or Lock screen.
+3. Long-press your home screen, tap **Widgets**, find **Purrlook**, and drag out Stocks, Photos, Transport, Lịch âm, Tic-tac-toe or Lock screen.
 
 Each new build is signed with the same key, so later versions install over the old one and keep your settings.
 
