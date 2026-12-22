@@ -61,7 +61,7 @@ internal fun RefreshButton(nearMe: Boolean = false, busy: Boolean = false, kind:
             Image(
                 provider = ImageProvider(R.drawable.ic_refresh),
                 contentDescription = context.getString(R.string.refresh),
-                colorFilter = ColorFilter.tint(Look.accent),
+                colorFilter = ColorFilter.tint(Look.text),
                 modifier = GlanceModifier.size(18.dp),
             )
         }

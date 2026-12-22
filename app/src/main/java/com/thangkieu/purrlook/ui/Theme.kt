@@ -196,10 +196,26 @@ fun PurrlookTheme(dark: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-val Up = Color(0xFF1D5FD1)
-val Down = Color(0xFFB44A00)
-val UpDark = Color(0xFF8AB4FF)
-val DownDark = Color(0xFFFFA266)
+/** The draft's price colours: green for rising, the suite's rust for falling. */
+val Up = Color(0xFF2F6B3F)
+val Down = Color(0xFFA9432A)
+val UpDark = Color(0xFF8FD3A2)
+val DownDark = Color(0xFFFF9F7F)
+
+/** Rust, the suite's colour for Arr and for "Đổi ›" on Lịch âm. */
+@Composable
+fun rust(): Color = if (LocalDark.current) Color(0xFFFF9F7F) else Color(0xFFA9432A)
+
+private val PastelLight = listOf(Pastel.Sage, Pastel.Sky, Pastel.Butter, Pastel.Lavender, Pastel.Peach)
+private val PastelDark = listOf(Color(0xFF243A30), Color(0xFF253444), Color(0xFF3E3722), Color(0xFF2F2B44), Color(0xFF3F2C24))
+
+/** The pastel card colours in turn (sage, sky, butter, lavender, peach), dimmed in dark. */
+@Composable
+fun pastel(i: Int): Color = (if (LocalDark.current) PastelDark else PastelLight)[Math.floorMod(i, PastelLight.size)]
+
+/** One named pastel, dimmed in dark: 0 sage, 1 sky, 2 butter, 3 lavender, 4 peach. */
+@Composable
+fun butter(): Color = pastel(2)
 
 @Composable
 fun changeColor(direction: Int): Color {

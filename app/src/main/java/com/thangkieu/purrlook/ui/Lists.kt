@@ -19,6 +19,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,6 +45,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -98,6 +105,7 @@ fun CoroutineScope.offerUndo(snackbar: SnackbarHostState, message: String, undo:
  * [subtitle] under it, [actions] and the settings mark on its right. A page with [navigation] (a back
  * button) has no cover. [night] paints Lịch âm's night sky; [coverOverlay] draws on the cover.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PurrScreen(
     title: String,
@@ -106,37 +114,84 @@ fun PurrScreen(
     settings: Boolean = true,
     night: Boolean = false,
     coverOverlay: @Composable BoxScope.() -> Unit = {},
+    titleMenu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    refreshing: Boolean = false,
+    onPullRefresh: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val openSettings = LocalOpenSettings.current
     val c = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-    ) {
-        // A tab opens with the painted cover; a page inside a tab (an album) has a back button instead.
-        if (navigation == null) {
-            PurrCover(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), night = night, overlay = coverOverlay)
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(start = if (navigation == null) 20.dp else 4.dp, end = 8.dp, top = if (navigation == null) 10.dp else 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val page = @Composable {
+        Column(
+            Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
         ) {
-            navigation?.invoke()
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.headlineMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) {
-                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A tab opens with the painted cover; a page inside a tab (an album) has a back button instead.
+            if (navigation == null) {
+                PurrCover(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), night = night, overlay = coverOverlay)
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = if (navigation == null) 20.dp else 4.dp, end = 12.dp, top = if (navigation == null) 10.dp else 8.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                navigation?.invoke()
+                Column(Modifier.weight(1f)) {
+                    if (titleMenu != null) {
+                        // The title is the list's name with a ⌄: tap it for the list's options.
+                        var open by remember { mutableStateOf(false) }
+                        Box {
+                            Row(
+                                Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = "$title options") { open = true },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(title, style = MaterialTheme.typography.headlineMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = c.onSurface, modifier = Modifier.padding(start = 2.dp).size(26.dp))
+                            }
+                            DropdownMenu(expanded = open, onDismissRequest = { open = false }) { titleMenu.invoke(this) { open = false } }
+                        }
+                    } else {
+                        Text(title, style = MaterialTheme.typography.headlineMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (subtitle != null) {
+                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    actions()
+                    if (settings) {
+                        IconButton(onClick = openSettings, modifier = Modifier.size(44.dp)) {
+                            Icon(painterResource(R.drawable.ic_settings_sliders), contentDescription = "Settings", tint = c.onSurface)
+                        }
+                    }
                 }
             }
-            actions()
-            if (settings) {
-                IconButton(onClick = openSettings) {
-                    Icon(painterResource(R.drawable.ic_settings_sliders), contentDescription = "Settings", tint = c.onSurface)
-                }
-            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
         }
-        content()
+    }
+    if (onPullRefresh != null) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, onRefresh = onPullRefresh, modifier = Modifier.fillMaxSize()) { page() }
+    } else {
+        page()
+    }
+}
+
+/** The suite's round white button for a title row, like ↻ on Transport. */
+@Composable
+fun RoundAction(description: String, icon: androidx.compose.ui.graphics.painter.Painter, busy: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.material3.FilledIconButton(
+        onClick = onClick,
+        enabled = enabled && !busy,
+        modifier = Modifier.size(44.dp),
+        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+            containerColor = c.surfaceContainerLowest,
+            contentColor = c.onSurface,
+            disabledContainerColor = c.surfaceContainerLowest,
+            disabledContentColor = c.onSurfaceVariant,
+        ),
+    ) {
+        if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        else Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -146,7 +201,7 @@ fun PurrScreen(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SwipeToDelete(key: Any, onDelete: () -> Boolean, content: @Composable () -> Unit) {
+fun SwipeToDelete(key: Any, onDelete: () -> Boolean, color: Color = Color.Unspecified, content: @Composable () -> Unit) {
     key(key) {
         val remove by rememberUpdatedState(onDelete)
         val state = rememberSwipeToDismissBoxState(
@@ -169,7 +224,7 @@ fun SwipeToDelete(key: Any, onDelete: () -> Boolean, content: @Composable () -> 
                 }
             },
         ) {
-            Box(Modifier.fillMaxWidth().background(c.surfaceContainerLowest)) { content() }
+            Box(Modifier.fillMaxWidth().background(if (color == Color.Unspecified) c.surfaceContainerLowest else color)) { content() }
         }
     }
 }
@@ -188,6 +243,9 @@ private class DragState {
  * A list of rows on one card, edge to edge. Swipe a row left to remove it ([onDelete] null turns that off),
  * hold the ⋮⋮ handle on its right and drag to move it, tap it for [onClick]. Moving saves through
  * [onReorder] with the new order of keys when you let go.
+ *
+ * With [cards] each row is its own rounded card in [cardColor] (the Purr suite's pastel cards), 10 dp
+ * apart: hold anywhere on a card and drag to move it, and the swipe's red stays inside its corners.
  */
 @Composable
 fun <T> ReorderList(
@@ -196,6 +254,11 @@ fun <T> ReorderList(
     onReorder: (List<String>) -> Unit,
     onDelete: ((T) -> Boolean)?,
     onClick: ((T) -> Unit)? = null,
+    cards: Boolean = false,
+    cardColor: @Composable (Int) -> Color = { MaterialTheme.colorScheme.surfaceContainerLowest },
+    cardPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    overhang: androidx.compose.ui.unit.Dp = 0.dp,
+    decoration: (@Composable (T, Int) -> Unit)? = null,
     row: @Composable (T) -> Unit,
 ) {
     val drag = remember { DragState() }
@@ -206,6 +269,7 @@ fun <T> ReorderList(
     val save by rememberUpdatedState(onReorder)
     val shown = if (drag.dragging != null) drag.order.filter { it in byKey } else incoming
     val c = MaterialTheme.colorScheme
+    val cardShape = MaterialTheme.shapes.large
 
     fun finish() {
         val moved = drag.order
@@ -214,82 +278,157 @@ fun <T> ReorderList(
         if (moved != drag.latest) save(moved)
     }
 
+    fun start(k: String) {
+        drag.order = drag.latest
+        drag.dragging = k
+        drag.offset = 0f
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
+    fun move(k: String, dy: Float) {
+        drag.offset += dy
+        val at = drag.order.indexOf(k)
+        if (drag.offset > 0 && at < drag.order.lastIndex) {
+            val next = drag.order[at + 1]
+            val h = drag.heights[next] ?: 0
+            if (h > 0 && drag.offset > h / 2f) {
+                drag.order = drag.order.toMutableList().apply { add(at + 1, removeAt(at)) }
+                drag.offset -= h
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        } else if (drag.offset < 0 && at > 0) {
+            val prev = drag.order[at - 1]
+            val h = drag.heights[prev] ?: 0
+            if (h > 0 && -drag.offset > h / 2f) {
+                drag.order = drag.order.toMutableList().apply { add(at - 1, removeAt(at)) }
+                drag.offset += h
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+    }
+
     Column(Modifier.fillMaxWidth()) {
         shown.forEachIndexed { i, k ->
             val item = byKey[k] ?: return@forEachIndexed
             key(k) {
                 val lifted = drag.dragging == k
+                // The colour follows the card's place in the saved list, so a card keeps its colour while it moves.
+                val tint = if (cards) cardColor(incoming.indexOf(k).coerceAtLeast(0)) else Color.Unspecified
                 Column(
                     Modifier
                         .zIndex(if (lifted) 1f else 0f)
+                        .onSizeChanged { drag.heights[k] = it.height }
+                        .then(if (cards && i > 0) Modifier.padding(top = 10.dp) else Modifier)
                         .graphicsLayer {
                             translationY = if (lifted) drag.offset else 0f
-                            shadowElevation = if (lifted) 8.dp.toPx() else 0f
-                        }
-                        .onSizeChanged { drag.heights[k] = it.height },
+                            shadowElevation = if (lifted && !cards) 8.dp.toPx() else 0f
+                        },
                 ) {
-                    if (i > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = c.outlineVariant)
+                    if (!cards && i > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = c.outlineVariant)
                     val body = @Composable {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .background(if (lifted) c.surfaceContainerHigh else c.surfaceContainerLowest)
-                                .then(if (onClick != null) Modifier.clickable { onClick(item) } else Modifier)
-                                .heightIn(min = 56.dp)
-                                .padding(start = 16.dp, end = if (items.size > 1) 4.dp else 16.dp, top = 12.dp, bottom = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.weight(1f)) { row(item) }
-                            if (items.size > 1) {
-                                Box(
-                                    Modifier
-                                        .size(44.dp)
-                                        .pointerInput(k) {
-                                            detectDragGestures(
-                                                onDragStart = {
-                                                    drag.order = drag.latest
-                                                    drag.dragging = k
-                                                    drag.offset = 0f
-                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                },
-                                                onDrag = { change, amount ->
-                                                    change.consume()
-                                                    drag.offset += amount.y
-                                                    val at = drag.order.indexOf(k)
-                                                    if (drag.offset > 0 && at < drag.order.lastIndex) {
-                                                        val next = drag.order[at + 1]
-                                                        val h = drag.heights[next] ?: 0
-                                                        if (h > 0 && drag.offset > h / 2f) {
-                                                            drag.order = drag.order.toMutableList().apply { add(at + 1, removeAt(at)) }
-                                                            drag.offset -= h
-                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        }
-                                                    } else if (drag.offset < 0 && at > 0) {
-                                                        val prev = drag.order[at - 1]
-                                                        val h = drag.heights[prev] ?: 0
-                                                        if (h > 0 && -drag.offset > h / 2f) {
-                                                            drag.order = drag.order.toMutableList().apply { add(at - 1, removeAt(at)) }
-                                                            drag.offset += h
-                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        }
-                                                    }
-                                                },
+                        if (cards) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(tint)
+                                    .then(if (onClick != null) Modifier.clickable { onClick(item) } else Modifier)
+                                    .then(
+                                        if (items.size > 1) Modifier.pointerInput(k) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = { start(k) },
+                                                onDrag = { change, amount -> change.consume(); move(k, amount.y) },
                                                 onDragEnd = { finish() },
                                                 onDragCancel = { finish() },
                                             )
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(painterResource(R.drawable.ic_drag), contentDescription = "Hold and drag to move", tint = c.onSurfaceVariant)
+                                        } else Modifier,
+                                    )
+                                    .padding(cardPadding),
+                            ) { row(item) }
+                        } else {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(if (lifted) c.surfaceContainerHigh else c.surfaceContainerLowest)
+                                    .then(if (onClick != null) Modifier.clickable { onClick(item) } else Modifier)
+                                    .heightIn(min = 56.dp)
+                                    .padding(start = 16.dp, end = if (items.size > 1) 4.dp else 16.dp, top = 12.dp, bottom = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.weight(1f)) { row(item) }
+                                if (items.size > 1) {
+                                    Box(
+                                        Modifier
+                                            .size(44.dp)
+                                            .pointerInput(k) {
+                                                detectDragGestures(
+                                                    onDragStart = { start(k) },
+                                                    onDrag = { change, amount -> change.consume(); move(k, amount.y) },
+                                                    onDragEnd = { finish() },
+                                                    onDragCancel = { finish() },
+                                                )
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(painterResource(R.drawable.ic_drag), contentDescription = "Hold and drag to move", tint = c.onSurfaceVariant)
+                                    }
                                 }
                             }
                         }
                     }
-                    if (onDelete != null) SwipeToDelete(k, onDelete = { onDelete(item) }) { body() } else body()
+                    val swipe = @Composable {
+                        if (onDelete != null) SwipeToDelete(k, onDelete = { onDelete(item) }, color = tint) { body() } else body()
+                    }
+                    if (cards) {
+                        // The card is clipped to its corners; a decoration (Lịch âm's cat) sits on its top edge, outside the clip.
+                        Box {
+                            Box(Modifier.padding(top = overhang).shadow(if (lifted) 8.dp else 0.dp, cardShape).clip(cardShape)) { swipe() }
+                            if (decoration != null) Box(Modifier.align(Alignment.TopStart).padding(start = 16.dp)) { decoration(item, incoming.indexOf(k)) }
+                        }
+                    } else {
+                        swipe()
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * The suite's dashed add card: a dashed outline and a + with [label], at the end of a list of cards.
+ */
+@Composable
+fun AddCard(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .dashedBorder(c.outline, shape)
+            .clickable(onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = null, tint = c.onSurface, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = c.onSurface)
+    }
+}
+
+/** A 1 dp dashed outline in [shape], like the draft's add pills and cards. */
+fun Modifier.dashedBorder(color: Color, shape: androidx.compose.ui.graphics.Shape): Modifier = drawBehind {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
+    drawPath(
+        path,
+        color,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 1.dp.toPx(),
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+        ),
+    )
 }
 
 /**
@@ -317,13 +456,13 @@ fun PurrSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column {
-                Text(title, style = MaterialTheme.typography.titleLarge)
+                Text(title, style = MaterialTheme.typography.headlineSmall)
                 if (subtitle != null) Hint(subtitle, Modifier.padding(top = 4.dp))
             }
             content(close)
         }
     }
-    val color = MaterialTheme.colorScheme.surfaceContainerLow
+    val color = MaterialTheme.colorScheme.surfaceContainerLowest
     if (scroll) ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = color, content = body)
     else ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = color, content = body)
 }
@@ -423,7 +562,7 @@ fun <T> ReorderChips(
     }
 
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

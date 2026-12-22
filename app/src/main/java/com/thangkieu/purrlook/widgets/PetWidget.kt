@@ -153,7 +153,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val pet = state.petFor(widgetId)
     val small = size.width < 220.dp || size.height < 220.dp
     Column(
-        modifier = GlanceModifier.fillMaxSize().background(Look.background).cornerRadius(24.dp).padding(12.dp),
+        modifier = GlanceModifier.fillMaxSize().background(Look.petGround).cornerRadius(24.dp).padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (pet == null) {

@@ -106,7 +106,7 @@ private fun DaySheet(first: Long, today: Long, dark: Boolean, phone: Boolean, hi
     }
     val red = if (dark) Color(0xFFFF6B5E) else Color(0xFFD7261E)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
         val date = LocalDate.ofEpochDay(day)
         val lunar = PhoneLunar.lunarOf(day)
         val mark = Lunar.markOn(PhoneLunar, day)

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,52 +99,53 @@ fun PhotosScreen() {
     if (open != null) {
         AlbumPage(open, canDelete = s.albums.size > 1, onBack = { openId = null }, onRename = { naming = open })
     } else {
-        PurrScreen("Photos", "${s.albums.sumOf { it.photos.size }} photos in ${s.albums.size} albums") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Albums", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    AddButton("New album") { naming = Album(UUID.randomUUID().toString(), "") }
-                }
-                ListCard {
-                    if (s.albums.isEmpty()) {
-                        Hint("Tap + to make an album.", Modifier.padding(16.dp))
-                    } else {
-                        ReorderList(
-                            items = s.albums,
-                            key = { it.id },
-                            onReorder = { ids ->
-                                scope.launch {
-                                    Store.update(context) { st -> st.copy(albums = ids.mapNotNull { id -> st.albums.firstOrNull { it.id == id } } + st.albums.filter { it.id !in ids }) }
-                                }
-                            },
-                            // Deleting an album removes its photo copies, so it asks first.
-                            onDelete = if (s.albums.size > 1) ({ a -> deleting = a; false }) else null,
-                            onClick = { openId = it.id },
-                        ) { a -> AlbumRow(a) }
+        val photos = s.albums.sumOf { it.photos.size }
+        val albums = if (s.albums.size == 1) "1 album" else "${s.albums.size} albums"
+        // As drafted: a round ink + for a new album, each album as a white card with its first photos,
+        // then the settings new photo widgets start with.
+        PurrScreen(
+            "Photos",
+            "${if (photos == 1) "1 photo" else "$photos photos"} in $albums",
+            actions = { AddButton("New album") { naming = Album(UUID.randomUUID().toString(), "") } },
+        ) {
+            if (s.albums.isEmpty()) {
+                AddCard("New album") { naming = Album(UUID.randomUUID().toString(), "") }
+            } else {
+                ReorderList(
+                    items = s.albums,
+                    key = { it.id },
+                    cards = true,
+                    cardPadding = PaddingValues(14.dp),
+                    onReorder = { ids ->
+                        scope.launch {
+                            Store.update(context) { st -> st.copy(albums = ids.mapNotNull { id -> st.albums.firstOrNull { it.id == id } } + st.albums.filter { it.id !in ids }) }
+                        }
+                    },
+                    // Deleting an album removes its photo copies, so it asks first.
+                    onDelete = if (s.albums.size > 1) ({ a -> deleting = a; false }) else null,
+                    onClick = { openId = it.id },
+                ) { a -> AlbumRow(a) }
+            }
+            Section("New photo widgets", contentPadding = 0.dp) {
+                Column {
+                    Toggle("Slide by itself", "Every 12 seconds", s.slideAuto) { v ->
+                        scope.launch { Store.update(context) { it.copy(slideAuto = v) } }
+                    }
+                    RowDivider()
+                    Toggle("Shuffle", "Off keeps the order you added", s.shuffle) { v ->
+                        scope.launch { Store.update(context) { it.copy(shuffle = v) } }
+                    }
+                    RowDivider()
+                    Toggle("Fill the widget", "Off shows the whole photo", s.fill) { v ->
+                        scope.launch { Store.update(context) { it.copy(fill = v) } }
                     }
                 }
-                if (s.albums.isNotEmpty()) {
-                    Hint(
-                        "Tap an album to see and add photos." +
-                            (if (s.albums.size > 1) " Swipe left to delete it, or hold ⋮⋮ and drag to change the order." else ""),
-                        Modifier.padding(horizontal = 8.dp),
-                    )
-                }
             }
-            Section("New photo widgets", Modifier.padding(top = 6.dp), contentPadding = 0.dp) {
-                Toggle("Slide by itself", "Every 12 seconds while the widget is on screen", s.slideAuto) { v ->
-                    scope.launch { Store.update(context) { it.copy(slideAuto = v) } }
-                }
-                RowDivider()
-                Toggle("Shuffle", "Off shows photos in the order you added them", s.shuffle) { v ->
-                    scope.launch { Store.update(context) { it.copy(shuffle = v) } }
-                }
-                RowDivider()
-                Toggle("Fill the widget", "Off shows the whole photo", s.fill) { v ->
-                    scope.launch { Store.update(context) { it.copy(fill = v) } }
-                }
-                Hint("These are where a new widget starts. Each photo widget keeps its own album, fit, timing and order: hold the widget and choose its settings to change them.", Modifier.padding(16.dp))
-            }
+            Hint(
+                "Tap an album to add photos." + (if (s.albums.size > 1) " Hold one to move it, swipe left to delete it." else "") +
+                    " Each photo widget keeps its own settings: hold the widget to change them.",
+                Modifier.padding(horizontal = 6.dp),
+            )
         }
     }
 
@@ -174,29 +177,27 @@ fun PhotosScreen() {
 private fun AlbumRow(album: Album) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(album.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Hint(if (album.photos.size == 1) "1 photo" else "${album.photos.size} photos")
+            Text(album.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(if (album.photos.size == 1) "1 photo" else "${album.photos.size} photos", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (album.photos.isEmpty()) {
             Hint("No photos yet. Tap to add some.")
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                album.photos.take(4).forEach { name ->
-                    Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                        Thumb(name)
-                    }
-                }
+                // Four squares as drafted; with more photos the last one says how many more.
                 val more = album.photos.size - 4
-                if (more > 0) {
-                    Box(
-                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("+$more", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                album.photos.take(4).forEachIndexed { i, name ->
+                    Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        Thumb(name)
+                        if (i == 3 && more > 0) {
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                                Text("+${more + 1}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
+                            }
+                        }
                     }
                 }
                 // Keep the squares the same size in an album with few photos.
-                repeat(5 - album.photos.size.coerceAtMost(4) - (if (more > 0) 1 else 0)) { Spacer(Modifier.weight(1f)) }
+                repeat(4 - album.photos.size.coerceAtMost(4)) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -263,7 +264,7 @@ private fun AlbumPage(album: Album, canDelete: Boolean, onBack: () -> Unit, onRe
             }
         },
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PhotoGrid(
                 album = album,
                 importing = importing,

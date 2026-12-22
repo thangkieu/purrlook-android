@@ -19,6 +19,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,8 +121,8 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
     }
 
     if (settings) {
-        ModalBottomSheet(onDismissRequest = { settings = false }, containerColor = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ModalBottomSheet(onDismissRequest = { settings = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Settings", style = MaterialTheme.typography.headlineSmall)
                 Overline("Theme")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -137,6 +140,8 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                     }
                 }
                 Hint("System follows your phone's dark mode. The widgets on your home screen use the same choice.")
+                Overline("LTA DataMall key", Modifier.padding(top = 8.dp))
+                KeyRow()
                 Overline("Lock screen widget", Modifier.padding(top = 8.dp))
                 LockStatus()
                 Overline("About", Modifier.padding(top = 8.dp))
@@ -151,7 +156,7 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
 }
 
 /**
- * The Purr suite's floating pill bar: a white pill with the open tab filled in Purrlook's green,
+ * The Purr suite's floating pill bar: a white pill with the open tab filled in ink,
  * showing its icon and name; the other tabs show just their icon.
  */
 @Composable
@@ -163,7 +168,7 @@ private fun PillBar(tab: Int, onTab: (Int) -> Unit) {
                 tabs.forEachIndexed { i, label ->
                     val on = tab == i
                     val weight by animateFloatAsState(if (on) 1.7f else 1f, label = "tabWeight")
-                    val fill by animateColorAsState(if (on) c.primary else Color.Transparent, label = "tabFill")
+                    val fill by animateColorAsState(if (on) c.onSurface else Color.Transparent, label = "tabFill")
                     Row(
                         Modifier.weight(weight).height(52.dp).clip(RoundedCornerShape(26.dp)).background(fill)
                             .selectable(selected = on, role = Role.Tab, onClick = { onTab(i) })
@@ -171,12 +176,12 @@ private fun PillBar(tab: Int, onTab: (Int) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Icon(painterResource(tabIcons[i]), contentDescription = null, tint = if (on) c.onPrimary else c.onSurfaceVariant)
+                        Icon(painterResource(tabIcons[i]), contentDescription = null, tint = if (on) c.surface else c.onSurfaceVariant)
                         AnimatedVisibility(on) {
                             Text(
                                 label,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = c.onPrimary,
+                                color = c.surface,
                                 maxLines = 1,
                                 modifier = Modifier.padding(start = 8.dp),
                             )
@@ -213,6 +218,24 @@ private fun Credit(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(top = 4.dp),
         )
     }
+}
+
+/** The bus times key: whether one is saved, and the box to change it, which opens on Change. */
+@Composable
+private fun KeyRow() {
+    val context = LocalContext.current
+    val state by Store.data(context).collectAsState(initial = null)
+    val s = state ?: return
+    var open by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Hint(
+            if (s.ltaKey.isNotBlank()) "Saved. Bus times and MRT alerts come from LTA DataMall."
+            else "Bus times and MRT alerts need a free key from LTA DataMall (datamall.lta.gov.sg).",
+            Modifier.weight(1f),
+        )
+        androidx.compose.material3.OutlinedButton(onClick = { open = !open }) { Text(if (open) "Close" else if (s.ltaKey.isNotBlank()) "Change" else "Add") }
+    }
+    if (open) KeyEditor(s, onSaved = { open = false })
 }
 
 /** Whether the tap-to-lock widget can work yet, with a button to the setup steps. */

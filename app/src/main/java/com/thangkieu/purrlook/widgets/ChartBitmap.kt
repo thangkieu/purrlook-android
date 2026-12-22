@@ -10,13 +10,13 @@ import android.graphics.Shader
 import com.thangkieu.purrlook.core.Chart
 
 /**
- * Draws today's price line as a picture for the widget: blue when above yesterday's close, orange when below,
+ * Draws today's price line as a picture for the widget: green when above yesterday's close, rust when below,
  * a soft fill under the line, a dashed line at yesterday's close and a dot on the latest price.
  * The middle shades read on both light and dark cards, so the picture doesn't depend on the theme.
  */
 object ChartBitmap {
-    const val UP = 0xFF1D5FD1.toInt()
-    const val DOWN = 0xFFB44A00.toInt()
+    const val UP = 0xFF3F8A55.toInt()
+    const val DOWN = 0xFFC0573B.toInt()
     const val FLAT = 0xFF8A969C.toInt()
 
     fun draw(points: List<Double>, previousClose: Double?, width: Int, height: Int, density: Float): Bitmap? {

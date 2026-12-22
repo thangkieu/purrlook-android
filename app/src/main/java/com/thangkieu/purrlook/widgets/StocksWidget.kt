@@ -307,6 +307,7 @@ private class StockCard(private val context: Context, private val state: AppStat
         tint.text(views, R.id.price, Role.Text)
         views.setTextViewText(R.id.change, Format.percent(q?.changePercent))
         tint.text(views, R.id.change, changeRole(q?.changePercent))
+        tint.changeChip(views, R.id.change, Format.direction(q?.changePercent))
 
         // A wide card puts today's chart beside the price; a small one puts it under, when there's room.
         val density = context.resources.displayMetrics.density
@@ -355,6 +356,7 @@ private class StockCard(private val context: Context, private val state: AppStat
         tint.text(c, R.id.col_price, Role.Text)
         c.setTextViewText(R.id.col_change, Format.percent(q?.changePercent))
         tint.text(c, R.id.col_change, changeRole(q?.changePercent))
+        tint.changeChip(c, R.id.col_change, Format.direction(q?.changePercent))
         val density = context.resources.displayMetrics.density
         val bmp = if (chartHdp >= 24) q?.points?.let {
             ChartBitmap.draw(

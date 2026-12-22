@@ -50,11 +50,11 @@ const val PULSE_FLOOR = 0.3f
 
 /** Rose pink of a favourite's heart, so it doesn't read as the red of "Arr". */
 @Composable
-fun favPink(): Color = if (isDarkSurface()) Color(0xFFFF7FA8) else Color(0xFFD6336C)
+fun favPink(): Color = if (isDarkSurface()) Color(0xFFFF7FA8) else Color(0xFFC0466E)
 
 /** The red of an arriving bus's number and its "Arr": the same as on the bus widget. */
 @Composable
-fun arrText(): Color = if (isDarkSurface()) Color(0xFFFF9A8F) else Color(0xFFB42318)
+fun arrText(): Color = if (isDarkSurface()) Color(0xFFFF9F7F) else Color(0xFFA9432A)
 
 /**
  * How strong an arriving row's band is right now, from [PULSE_FLOOR] to 1, easing in and out. Every row
@@ -83,7 +83,7 @@ fun busIconGreen(): Color = if (isDarkSurface()) Color(0xFF81C784) else Color(0x
 
 /** The light red band of an arriving bus's row: the same colours as on the bus widget. */
 @Composable
-fun arrRed(): Color = if (isDarkSurface()) Color(0xFF5C2B27) else Color(0xFFFDE0DC)
+fun arrRed(): Color = if (isDarkSurface()) Color(0xFF3F2C24) else Color(0xFFF8D3C0)
 
 /**
  * One bus in a list: a heart to make it a favourite, the bus, its number, then up to three times, each in its own column on the right.
@@ -109,7 +109,7 @@ fun BusLine(
     val times = bus.arrivals.filter { it > now - 60_000 }.take(3)
     val anyArr = times.any { ((it - now) / 60_000.0).toInt() <= 0 }
     val pulse = arrPulse(anyArr)
-    val markColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+    val markColor = MaterialTheme.colorScheme.surfaceContainerLow
     val markBand by animateColorAsState(
         if (marked) markColor else markColor.copy(alpha = 0f),
         animationSpec = tween(150),
@@ -120,11 +120,11 @@ fun BusLine(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(band)
             .clickable(onClickLabel = if (marked) "Remove highlight" else "Highlight", onClick = onTap)
-            .heightIn(min = 36.dp)
-            .padding(end = 8.dp),
+            .heightIn(min = 44.dp)
+            .padding(start = 4.dp, end = 10.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -150,7 +150,7 @@ fun BusLine(
         Text(
             bus.no,
             style = numberStyle,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             color = if (anyArr) arrText() else Color.Unspecified,
             maxLines = 1,
             modifier = Modifier.weight(1f),

@@ -20,21 +20,21 @@ enum class Role(val light: Color, val dark: Color, val res: Int) {
     Card(Color(0xFFFFFFFF), Color(0xFF181F23), R.color.w_card),
     Text(Color(0xFF33292B), Color(0xFFEDE8DF), R.color.w_text),
     Muted(Color(0xFF5F5255), Color(0xFFA8A196), R.color.w_muted),
-    Up(Color(0xFF1D5FD1), Color(0xFF8AB4FF), R.color.w_up),
-    Down(Color(0xFFB44A00), Color(0xFFFFA266), R.color.w_down),
+    Up(Color(0xFF2F6B3F), Color(0xFF8FD3A2), R.color.w_up),
+    Down(Color(0xFFA9432A), Color(0xFFFF9F7F), R.color.w_down),
     Accent(Color(0xFF355D43), Color(0xFF9CC7A8), R.color.w_accent),
-    Chip(Color(0xFFDCE8DF), Color(0xFF284433), R.color.w_chip),
+    Chip(Color(0xFFF1EEF0), Color(0xFF232E34), R.color.w_chip),
     Tag(Color(0xFFF1EEF0), Color(0xFF232E34), R.color.w_tag),
     Line(Color(0xFFE7E2E4), Color(0xFF2E383E), R.color.w_line),
     Bus(Color(0xFF4CAF50), Color(0xFF81C784), R.color.w_bus),
     /** The light red band that blinks behind a bus row while its bus is arriving. */
-    Arr(Color(0xFFFDE0DC), Color(0xFF5C2B27), R.color.w_arr),
+    Arr(Color(0xFFF8D3C0), Color(0xFF3F2C24), R.color.w_arr),
     /** The light band behind a bus row you tapped. */
     Mark(Color(0xFFDCE8DF), Color(0xFF284433), R.color.w_mark),
     /** The red of an arriving bus's number and its "Arr". */
-    ArrText(Color(0xFFB42318), Color(0xFFFF9A8F), R.color.w_arr_text),
+    ArrText(Color(0xFFA9432A), Color(0xFFFF9F7F), R.color.w_arr_text),
     /** The heart of a favourite bus: rose pink, so it doesn't read as the red of "Arr". */
-    Fav(Color(0xFFD6336C), Color(0xFFFF7FA8), R.color.w_fav);
+    Fav(Color(0xFFC0466E), Color(0xFFFF7FA8), R.color.w_fav);
 
     fun pick(dark: Boolean) = if (dark) this.dark else light
 }
@@ -57,7 +57,7 @@ fun cardColor(dark: Boolean, backdrop: Backdrop): Color = when (backdrop) {
  * Glance colours for one theme choice. System follows the phone; Light and Dark stay put.
  * See-through lets the wallpaper show through the card.
  */
-class Palette(private val mode: ThemeMode, backdrop: Backdrop = Backdrop.Solid) {
+class Palette(private val mode: ThemeMode, private val backdrop: Backdrop = Backdrop.Solid) {
     private fun of(r: Role): ColorProvider = of(r.light, r.dark)
     /** A colour of its own, light and dark, that follows this widget's look. */
     fun pair(light: Color, dark: Color): ColorProvider = of(light, dark)
@@ -68,6 +68,8 @@ class Palette(private val mode: ThemeMode, backdrop: Backdrop = Backdrop.Solid) 
         ThemeMode.Dark -> ColorProvider(dark)
     }
     val background = of(cardColor(false, backdrop), cardColor(true, backdrop))
+    /** The pet's lavender card from the suite draft, on a solid background; frosted and see-through stay as they are. */
+    val petGround = if (backdrop == Backdrop.Solid) of(Color(0xFFDDD7F0), Color(0xFF2F2B44)) else background
     val text = of(Role.Text)
     val muted = of(Role.Muted)
     val up = of(Role.Up)
@@ -89,9 +91,10 @@ class Palette(private val mode: ThemeMode, backdrop: Backdrop = Backdrop.Solid) 
 
 val LocalPalette = staticCompositionLocalOf { Palette(ThemeMode.System) }
 
-/** Widget colours for the theme you picked in Purrlook. Up is blue and down is orange, each with its own arrow. */
+/** Widget colours for the theme you picked in Purrlook. Up is green and down is rust, as in the suite draft, each with its own arrow. */
 object Look {
     val background: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.background
+    val petGround: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.petGround
     val text: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.text
     val muted: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.muted
     val up: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.up
@@ -161,7 +164,25 @@ class Tint(private val context: Context, private val mode: ThemeMode, private va
     fun chip(views: RemoteViews, id: Int) {
         chipBack(views, id)
         // On System the icon's own colour resource switches with the phone; otherwise tint it outright.
-        if (mode != ThemeMode.System) views.setInt(id, "setColorFilter", Role.Accent.pick(dark).toArgb())
+        if (mode != ThemeMode.System) views.setInt(id, "setColorFilter", Role.Text.pick(dark).toArgb())
+    }
+
+    /** The draft's soft chip behind a price change: sage when up, peach when down, none when flat. */
+    fun changeChip(views: RemoteViews, id: Int, direction: Int) {
+        val bg = when (direction) {
+            1 -> when (mode) {
+                ThemeMode.System -> R.drawable.w_up_chip
+                ThemeMode.Light -> R.drawable.w_up_chip_light
+                ThemeMode.Dark -> R.drawable.w_up_chip_dark
+            }
+            -1 -> when (mode) {
+                ThemeMode.System -> R.drawable.w_down_chip
+                ThemeMode.Light -> R.drawable.w_down_chip_light
+                ThemeMode.Dark -> R.drawable.w_down_chip_dark
+            }
+            else -> 0
+        }
+        views.setInt(id, "setBackgroundResource", bg)
     }
 
     /** Only the round chip behind a view, for one that isn't an image, such as the refresh spinner. */

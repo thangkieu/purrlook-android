@@ -205,7 +205,7 @@ class NearbyActivity : ComponentActivity() {
             }
         }
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
             // About three quarters of the screen at most, so the home screen still shows above it.
             val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.75f).dp
             Column(

@@ -4,6 +4,11 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -119,39 +124,82 @@ fun TransitScreen() {
         if (s.ltaKey.isNotBlank() && place != null && System.currentTimeMillis() - s.transitUpdatedAt > 60_000) refresh()
     }
 
-    PurrScreen("Transport", actions = {
-        if (refreshing) {
-            CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-        } else {
-            IconButton(onClick = { refresh() }, enabled = s.ltaKey.isNotBlank()) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh buses") }
-        }
-    }) {
-        KeySection(s)
-        // Laid out like the stock watchlists: place chips with + New place at the end, then the chosen place's stops.
-        ReorderChips(
-            items = s.places,
-            key = { it.id },
-            onReorder = { ids ->
-                scope.launch {
-                    Store.update(context) { st -> st.copy(places = ids.mapNotNull { id -> st.places.firstOrNull { it.id == id } } + st.places.filter { it.id !in ids }) }
-                }
-            },
-            trailing = { AddPill("New place") { naming = Place(UUID.randomUUID().toString(), "") } },
-        ) { p ->
-            Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text("${p.name} · ${p.stops.size}") })
+    var lines by remember { mutableStateOf(false) }
+    var addingStop by remember { mutableStateOf(false) }
+    var editingStop by remember { mutableStateOf<String?>(null) }
+    var keyOpen by remember { mutableStateOf(false) }
+
+    // As drafted: the place's name is the title (tap it to rename or delete), a round ↻, the place
+    // pills with Near me, a white card per stop with its next buses, then the MRT line card.
+    PurrScreen(
+        place?.name ?: "Transport",
+        when {
+            place == null -> "Next buses"
+            s.transitUpdatedAt > 0 -> "Next buses · Updated " + Format.clock(s.transitUpdatedAt)
+            else -> "Next buses"
+        },
+        titleMenu = if (place == null) null else ({ close ->
+            DropdownMenuItem(text = { Text("Rename place") }, onClick = { close(); naming = place })
+            DropdownMenuItem(text = { Text("Delete place", color = MaterialTheme.colorScheme.error) }, onClick = { close(); deleting = true })
+        }),
+        actions = {
+            RoundAction("Refresh buses", painterResource(R.drawable.ic_refresh), busy = refreshing, enabled = s.ltaKey.isNotBlank()) { refresh() }
+        },
+    ) {
+        if (s.ltaKey.isBlank()) KeyCard { keyOpen = true }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReorderChips(
+                items = s.places,
+                key = { it.id },
+                modifier = Modifier.weight(1f, fill = false),
+                onReorder = { ids ->
+                    scope.launch {
+                        Store.update(context) { st -> st.copy(places = ids.mapNotNull { id -> st.places.firstOrNull { it.id == id } } + st.places.filter { it.id !in ids }) }
+                    }
+                },
+                trailing = {
+                    NearMePill(enabled = s.ltaKey.isNotBlank()) {
+                        context.startActivity(
+                            android.content.Intent(context, com.thangkieu.purrlook.widgets.NearbyActivity::class.java)
+                                .putExtra(com.thangkieu.purrlook.widgets.NearbyActivity.EXTRA_PLACE, place?.id),
+                        )
+                    }
+                    AddPill("New place") { naming = Place(UUID.randomUUID().toString(), "") }
+                },
+            ) { p ->
+                Pill(selected = p.id == place?.id, onClick = { selectedId = p.id }, label = { Text(p.name) })
+            }
         }
         if (place == null) {
-            Hint("Add a place, like Home or Office, then pick its bus stops.", Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-        } else if (s.places.size > 1) {
-            Hint("Hold a place and drag it to change the order.", Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+            Hint("Add a place, like Home or Office, then pick its bus stops.", Modifier.padding(horizontal = 6.dp))
+        } else {
+            StopCards(s, place, onEdit = { editingStop = it }, onChange = ::updatePlace)
+            AddCard("Add a bus stop") { addingStop = true }
+            LineCard(s, place) { lines = true }
+            if (place.stops.isNotEmpty()) {
+                Hint("Tap a stop's name to pick its buses, and a bus to highlight it. Hold a stop to move it, swipe left to remove.", Modifier.padding(horizontal = 6.dp))
+            }
+            s.transitError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp)) }
         }
-        Spacer(Modifier.height(2.dp))
-        if (place != null) {
-            StopsSection(s, place, onRename = { naming = place }, onDelete = { deleting = true }, onChange = ::updatePlace)
-            LinesSection(place, onChange = ::updatePlace)
-            LivePreview(s, place)
-            Section("On your home screen") {
-                Hint("Each Transport widget can show its own place, or Near me for the stops closest to you when you tap ↻. Hold the widget and choose its settings to switch.")
+    }
+
+    if (keyOpen) {
+        PurrSheet(
+            "LTA DataMall key",
+            onClose = { keyOpen = false },
+            subtitle = "Bus times and train alerts come from LTA DataMall. It needs a free key, which LTA emails you after you sign up at datamall.lta.gov.sg. The key stays on this phone.",
+        ) { close -> KeyEditor(s, onSaved = close) }
+    }
+    if (place != null) {
+        editingStop?.let { code ->
+            place.stops.firstOrNull { it.code == code }?.let { stop -> StopSheet(s, stop, ::updatePlace, onClose = { editingStop = null }) }
+        }
+        if (addingStop) AddStopSheet(s, place, ::updatePlace, onClose = { addingStop = false })
+        if (lines) {
+            PurrSheet("MRT line alerts", onClose = { lines = false }, subtitle = "Pick the lines you take from ${place.name}. A disruption on one of them shows here and on the widget.") { close ->
+                LinePicker(place, onChange = ::updatePlace)
+                Note("LTA doesn't publish live train arrival times, so this shows line alerts only. Bus times are live.")
+                SheetButton("Done", onClick = close)
             }
         }
     }
@@ -192,41 +240,45 @@ fun TransitScreen() {
     }
 }
 
-/** One line that says whether a key is saved; tap it to add or change the key in a bottom sheet. */
+/** Shown until a key is saved: a sage card that opens the key sheet. Later the key lives in Settings. */
 @Composable
-private fun KeySection(s: AppState) {
-    var editing by remember { mutableStateOf(false) }
-    // A key is only saved once LTA accepted it, so a saved key is a working one.
-    val connected = s.ltaKey.isNotBlank()
-    Section("LTA DataMall key") {
-        Row(
-            Modifier.fillMaxWidth().clickable { editing = true }.heightIn(min = 40.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                if (connected) Icons.Filled.CheckCircle else Icons.Filled.Info,
-                contentDescription = null,
-                tint = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(if (connected) "Connected" else "Not added yet", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text(if (connected) "Change" else "Add key", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+private fun KeyCard(onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(pastel(0)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Add your LTA DataMall key", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold))
+            Text("Bus times and train alerts need a free key.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!connected) Hint("Bus times and train alerts need a free key from LTA DataMall.")
-    }
-    if (editing) {
-        PurrSheet(
-            "LTA DataMall key",
-            onClose = { editing = false },
-            subtitle = "Bus times and train alerts come from LTA DataMall. It needs a free key, which LTA emails you after you sign up at datamall.lta.gov.sg. The key stays on this phone.",
-        ) { close -> KeyEditor(s, onSaved = close) }
+        Text("Add ›", style = MaterialTheme.typography.labelLarge, color = rust())
     }
 }
 
-/** The key box and its check-and-save button. */
+/** Near me as drafted: a soft green pill with a pin, which opens the buses at the stops around you. */
 @Composable
-private fun KeyEditor(s: AppState, onSaved: () -> Unit) {
+private fun NearMePill(enabled: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .heightIn(min = 38.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(c.primaryContainer)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_pin), contentDescription = null, tint = c.primary, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Near me", style = MaterialTheme.typography.labelLarge, color = c.primary)
+    }
+}
+
+/** The key box and its check-and-save button. Settings uses it too. */
+@Composable
+internal fun KeyEditor(s: AppState, onSaved: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var draft by remember(s.ltaKey) { mutableStateOf(s.ltaKey) }
@@ -278,74 +330,108 @@ private fun shownBuses(s: AppState, stop: Stop): String {
     }
 }
 
+/**
+ * Each stop as a white card, as drafted: its name and code, then its buses with hearts and times.
+ * Tap the name to pick the stop's buses, tap a bus to highlight it, hold a card to move it and
+ * swipe it left to remove it (with Undo).
+ */
 @Composable
-private fun StopsSection(s: AppState, place: Place, onRename: () -> Unit, onDelete: () -> Unit, onChange: ((Place) -> Place) -> Unit) {
+private fun StopCards(s: AppState, place: Place, onEdit: (String) -> Unit, onChange: ((Place) -> Place) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
-    var adding by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<String?>(null) }
-    // The same title row as a stock list: the place's name, + to add a stop, and ⋮ to rename or delete.
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(place.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        AddButton("Add a bus stop to ${place.name}") { adding = true }
-        ChipMenu("place", onRename = onRename, onDelete = onDelete)
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // The row you tapped, as stop code|bus number. Tap it again to clear.
+    var marked by rememberSaveable(place.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            now = System.currentTimeMillis()
+        }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ListCard {
-            if (place.stops.isEmpty()) {
-                Hint("Tap + to find a stop near you or search for one.", Modifier.padding(16.dp))
-            } else {
-                ReorderList(
-                    items = place.stops,
-                    key = { it.code },
-                    onReorder = { order -> onChange { p -> p.copy(stops = order.mapNotNull { c -> p.stops.firstOrNull { it.code == c } } + p.stops.filter { it.code !in order }) } },
-                    onDelete = { stop ->
-                        val at = place.stops.indexOfFirst { it.code == stop.code }
-                        val id = place.id
-                        onChange { p -> p.copy(stops = p.stops.filter { it.code != stop.code }) }
-                        scope.offerUndo(snackbar, "Removed ${stop.name}") {
-                            Store.update(context) { st ->
-                                st.copy(places = st.places.map { p ->
-                                    if (p.id != id || p.stops.any { it.code == stop.code }) p
-                                    else p.copy(stops = p.stops.toMutableList().apply { add(at.coerceIn(0, size), stop) })
-                                })
-                            }
-                        }
-                        true
-                    },
-                    onClick = { editing = it.code },
-                ) { stop ->
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            Spacer(Modifier.width(8.dp))
-                            Hint(stop.code)
-                        }
-                        Text(
-                            shownBuses(s, stop),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+    if (place.stops.isEmpty()) return
+    ReorderList(
+        items = place.stops,
+        key = { it.code },
+        cards = true,
+        cardPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 8.dp),
+        onReorder = { order -> onChange { p -> p.copy(stops = order.mapNotNull { c -> p.stops.firstOrNull { it.code == c } } + p.stops.filter { it.code !in order }) } },
+        onDelete = { stop ->
+            val at = place.stops.indexOfFirst { it.code == stop.code }
+            val id = place.id
+            onChange { p -> p.copy(stops = p.stops.filter { it.code != stop.code }) }
+            scope.offerUndo(snackbar, "Removed ${stop.name}") {
+                Store.update(context) { st ->
+                    st.copy(places = st.places.map { p ->
+                        if (p.id != id || p.stops.any { it.code == stop.code }) p
+                        else p.copy(stops = p.stops.toMutableList().apply { add(at.coerceIn(0, size), stop) })
+                    })
                 }
             }
-        }
-        if (place.stops.isNotEmpty()) {
-            Hint(
-                "Tap a stop to pick its buses. Swipe left to remove it." + if (place.stops.size > 1) " Hold ⋮⋮ and drag to change the order." else "",
-                Modifier.padding(horizontal = 8.dp),
-            )
+            true
+        },
+    ) { stop ->
+        Column {
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Pick buses for ${stop.name}") { onEdit(stop.code) }
+                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Text(
+                    stop.name,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stop.code, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 2.dp))
+            }
+            val services = Favs.order(s.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }, s.favBuses)
+            if (services.isEmpty()) {
+                Hint(if (s.transitUpdatedAt == 0L) "Not loaded yet" else "No buses right now", Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+            }
+            services.forEach { bus ->
+                val key = Favs.rowKey(stop.code, bus.no)
+                BusLine(
+                    bus = bus,
+                    now = now,
+                    fav = bus.no in s.favBuses,
+                    onFav = { scope.launch { Store.update(context) { st -> st.copy(favBuses = Favs.toggle(st.favBuses, bus.no)) } } },
+                    marked = marked == key,
+                    onTap = { marked = if (marked == key) null else key },
+                    timeWidth = 60.dp,
+                    numberStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                    timeStyle = MaterialTheme.typography.bodyLarge,
+                    laterColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
-    editing?.let { code ->
-        place.stops.firstOrNull { it.code == code }?.let { stop ->
-            StopSheet(s, stop, onChange, onClose = { editing = null })
+}
+
+/** The MRT card as drafted: a sage card that says whether your lines are running; tap it to pick lines. */
+@Composable
+private fun LineCard(s: AppState, place: Place, onClick: () -> Unit) {
+    val hit = Lta.affects(s.lineStatus, place.lines)
+    val text = when {
+        place.lines.isEmpty() -> "Pick the MRT lines you take to see their alerts here."
+        hit.isNotEmpty() -> "Disrupted: " + hit.joinToString(", ") { Lta.LINES[it] ?: it }
+        s.lineStatus == null -> "Line alerts show once LTA has answered."
+        place.lines.size == 1 -> "${Lta.LINES[place.lines.first()] ?: place.lines.first()} is running normally."
+        else -> "All your MRT lines are running normally."
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(if (hit.isNotEmpty()) pastel(4) else pastel(0)).clickable(onClickLabel = "Pick MRT lines", onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_tab_transit), contentDescription = null, tint = if (hit.isNotEmpty()) rust() else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = if (hit.isNotEmpty()) rust() else MaterialTheme.colorScheme.onSurface, fontWeight = if (hit.isNotEmpty()) FontWeight.SemiBold else null)
+            if (hit.isNotEmpty()) s.lineStatus?.message?.takeIf { it.isNotBlank() }?.let { Hint(it) }
         }
     }
-    if (adding) AddStopSheet(s, place, onChange, onClose = { adding = false })
 }
 
 /** Pick which buses a stop shows: a bottom sheet of bus numbers to tick. */
@@ -355,7 +441,7 @@ private fun StopSheet(s: AppState, stop: Stop, onChange: ((Place) -> Place) -> U
     val services = s.arrivals[stop.code].orEmpty().map { it.no }.union(stop.hidden).toList()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stop.name, style = MaterialTheme.typography.titleLarge)
             Hint("Stop ${stop.code} · ${stop.road}")
@@ -452,7 +538,7 @@ private fun AddStopSheet(s: AppState, place: Place, onChange: ((Place) -> Place)
         }
     }
 
-    ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column(
             Modifier.fillMaxWidth().sheetScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -513,76 +599,16 @@ private fun AddStopSheet(s: AppState, place: Place, onChange: ((Place) -> Place)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LinesSection(place: Place, onChange: ((Place) -> Place) -> Unit) {
-    Section("MRT line alerts") {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Lta.LINES.forEach { (code, name) ->
-                val on = code in place.lines
-                Pill(
-                    selected = on,
-                    onClick = { onChange { p -> p.copy(lines = if (on) p.lines - code else p.lines + code) } },
-                    label = { Text(name) },
-                    small = true,
-                )
-            }
-        }
-        Hint("Pick the lines you take from here. A disruption on one of them shows on the widget in orange.")
-        Note("LTA doesn't publish live train arrival times, so this version shows line alerts only. Bus times are live.")
-    }
-}
-
-@Composable
-private fun LivePreview(s: AppState, place: Place) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    // The row you tapped, as stop code|bus number. Tap it again to clear.
-    var marked by rememberSaveable(place.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(15_000)
-            now = System.currentTimeMillis()
-        }
-    }
-    Section("Next buses") {
-        if (place.stops.isEmpty()) Hint("Add a bus stop above.")
-        place.stops.forEachIndexed { i, stop ->
-            if (i > 0) RowDivider()
-            Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stop.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.width(8.dp))
-                    Hint(stop.code)
-                }
-                val services = Favs.order(s.arrivals[stop.code].orEmpty().filter { it.no !in stop.hidden }, s.favBuses)
-                if (services.isEmpty()) Hint(if (s.transitUpdatedAt == 0L) "Not loaded yet" else "No buses right now")
-                services.forEach { bus ->
-                    val key = Favs.rowKey(stop.code, bus.no)
-                    BusLine(
-                        bus = bus,
-                        now = now,
-                        fav = bus.no in s.favBuses,
-                        onFav = { scope.launch { Store.update(context) { st -> st.copy(favBuses = Favs.toggle(st.favBuses, bus.no)) } } },
-                        marked = marked == key,
-                        onTap = { marked = if (marked == key) null else key },
-                        timeWidth = 64.dp,
-                        numberStyle = MaterialTheme.typography.bodyLarge,
-                        timeStyle = MaterialTheme.typography.bodyMedium,
-                        laterColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        val hit = Lta.affects(s.lineStatus, place.lines)
-        if (hit.isNotEmpty()) {
-            Text("Disrupted: " + hit.joinToString(", ") { Lta.LINES[it] ?: it }, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-            s.lineStatus?.message?.takeIf { it.isNotBlank() }?.let { Hint(it) }
-        } else if (place.lines.isNotEmpty() && s.lineStatus != null) {
-            Hint("No line alerts")
-        }
-        when {
-            s.transitError != null -> Text(s.transitError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            s.transitUpdatedAt > 0 -> Hint("Updated " + Format.clock(s.transitUpdatedAt))
+private fun LinePicker(place: Place, onChange: ((Place) -> Place) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Lta.LINES.forEach { (code, name) ->
+            val on = code in place.lines
+            Pill(
+                selected = on,
+                onClick = { onChange { p -> p.copy(lines = if (on) p.lines - code else p.lines + code) } },
+                label = { Text(name) },
+                small = true,
+            )
         }
     }
 }

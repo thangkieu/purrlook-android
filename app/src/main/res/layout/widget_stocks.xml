@@ -36,7 +36,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:fontFamily="@font/be_vietnam_pro_bold"
+                android:fontFamily="sans-serif"
+        android:textStyle="bold"
                 android:maxLines="1"
                 android:textColor="@color/w_accent"
                 android:textSize="13sp" />
@@ -46,7 +47,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:fontFamily="@font/be_vietnam_pro_regular"
+                android:fontFamily="sans-serif"
                 android:maxLines="1"
                 android:textColor="@color/w_muted"
                 android:textSize="11sp" />
@@ -91,7 +92,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
-                        android:fontFamily="@font/be_vietnam_pro_bold"
+                        android:fontFamily="sans-serif"
+        android:textStyle="bold"
                         android:maxLines="1"
                         android:textColor="@color/w_text"
                         android:textSize="15sp" />
@@ -101,7 +103,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
-                        android:fontFamily="@font/be_vietnam_pro_regular"
+                        android:fontFamily="sans-serif"
                         android:maxLines="1"
                         android:maxWidth="150dp"
                         android:textColor="@color/w_muted"
@@ -112,7 +114,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:fontFamily="@font/nunito_bold"
+                        android:fontFamily="sans-serif"
+        android:textStyle="bold"
                         android:fontFeatureSettings="tnum"
                         android:includeFontPadding="false"
                         android:maxLines="1"
@@ -121,10 +124,14 @@
 
                     <TextView
                         android:id="@+id/change"
+        android:paddingStart="7dp"
+        android:paddingEnd="7dp"
+        android:paddingTop="1dp"
+        android:paddingBottom="1dp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:fontFamily="@font/be_vietnam_pro_semibold"
+                        android:fontFamily="sans-serif-medium"
                         android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:textSize="14sp" />
@@ -185,7 +192,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:ellipsize="end"
-            android:fontFamily="@font/be_vietnam_pro_regular"
+            android:fontFamily="sans-serif"
             android:maxLines="1"
             android:textColor="@color/w_muted"
             android:textSize="11sp" />

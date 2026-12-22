@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The suite's little cat, calm face, for the Lịch âm event cards. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="40dp" android:viewportWidth="100" android:viewportHeight="84">
+    <path android:pathData="M14,50C12,36 14,18 18,10C20,6 24,7 27,10L38,20C46,17.5 54,17.5 62,20L73,10C76,7 80,6 82,10C86,18 88,36 86,50C86,70 70,80 50,80C30,80 14,70 14,50Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FF33292B" android:strokeWidth="3" android:strokeLineJoin="round" />
+    <path android:pathData="M27,43Q33,50 39,43M61,43Q67,50 73,43" android:fillColor="#00000000" android:strokeColor="#FF33292B" android:strokeWidth="3" android:strokeLineCap="round" />
+    <path android:pathData="M44,53Q47,57 50,53.5Q53,57 56,53" android:fillColor="#00000000" android:strokeColor="#FF33292B" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ProvideTextStyle
@@ -97,30 +99,42 @@ fun Section(
     title: String? = null,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
-    contentPadding: androidx.compose.ui.unit.Dp = 14.dp,
+    contentPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (title != null) {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-                action?.invoke()
+    // The suite's card: 22 dp corners, its title inside at the top in Nunito.
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = color),
+    ) {
+        Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (title != null) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(start = if (contentPadding == 0.dp) 16.dp else 0.dp, end = if (contentPadding == 0.dp) 8.dp else 0.dp, top = if (contentPadding == 0.dp) 12.dp else 0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    action?.invoke()
+                }
             }
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        ) {
-            Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+            content()
         }
     }
 }
 
-/** A round green + button for a section's title row, as in the Purr suite. */
+/** A round ink + button, as in the Purr suite's drafts. */
 @Composable
 fun AddButton(description: String, onClick: () -> Unit) {
-    androidx.compose.material3.FilledIconButton(onClick = onClick) {
+    androidx.compose.material3.FilledIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp),
+        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.onSurface,
+            contentColor = MaterialTheme.colorScheme.surface,
+        ),
+    ) {
         Icon(Icons.Filled.Add, contentDescription = description)
     }
 }
@@ -141,7 +155,7 @@ fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, 
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = if (small) 32.dp else 38.dp),
         leadingIcon = if (selected && small) ({ Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }) else null,
         shape = androidx.compose.foundation.shape.CircleShape,
         colors = FilterChipDefaults.filterChipColors(
@@ -159,15 +173,21 @@ fun Pill(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, 
     )
 }
 
-/** Material's assist chip with a +, at the end of a row of chips. */
+/** The suite's dashed round + at the end of a row of pills, like New list. */
 @Composable
 fun AddPill(description: String, onClick: () -> Unit) {
-    AssistChip(
-        onClick = onClick,
-        label = { Text(description) },
-        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
-        shape = androidx.compose.foundation.shape.CircleShape,
-    )
+    val c = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(38.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .dashedBorder(c.outline, androidx.compose.foundation.shape.CircleShape)
+            .clickable(onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = null, tint = c.onSurface, modifier = Modifier.size(18.dp))
+    }
 }
 
 /** A ⋮ button for renaming or deleting the selected album or place, so the chips row stays clean. */
@@ -190,15 +210,15 @@ fun ChipMenu(what: String, onRename: () -> Unit, onDelete: (() -> Unit)?, onReor
     }
 }
 
-/** Text boxes as on the design page: white, 14dp corners, a grey edge that turns teal while typing. */
-val FieldShape = RoundedCornerShape(14.dp)
+/** The suite's fields are soft grey pills with no line until you type in them. */
+val FieldShape = RoundedCornerShape(26.dp)
 
 @Composable
 fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+    unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
 )
 
 /** A thin line between rows in a card. */
@@ -210,16 +230,16 @@ fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVa
 fun PriceChart(points: List<Double>, previousClose: Double?, modifier: Modifier = Modifier, thin: Boolean = false) {
     if (points.size < 2) return
     val baseColor = MaterialTheme.colorScheme.outline
+    val upColor = changeColor(1)
+    val downColor = changeColor(-1)
     Canvas(modifier) {
         val pad = if (thin) 2.dp.toPx() else 4.dp.toPx()
         val plot = Chart.plot(points, previousClose, size.width, size.height, pad) ?: return@Canvas
-        val color = Color(
-            when (plot.direction) {
-                1 -> ChartBitmap.UP
-                -1 -> ChartBitmap.DOWN
-                else -> ChartBitmap.FLAT
-            },
-        )
+        val color = when (plot.direction) {
+            1 -> upColor
+            -1 -> downColor
+            else -> Color(ChartBitmap.FLAT)
+        }
         val line = Path().apply {
             plot.xs.indices.forEach { i -> if (i == 0) moveTo(plot.xs[i], plot.ys[i]) else lineTo(plot.xs[i], plot.ys[i]) }
         }

@@ -64,6 +64,7 @@ import androidx.glance.unit.ColorProvider
 import androidx.glance.visibility
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.Lunar
+import com.thangkieu.purrlook.core.Chay
 import com.thangkieu.purrlook.core.LunarDate
 import com.thangkieu.purrlook.core.LunarMark
 import com.thangkieu.purrlook.core.LunarSource
@@ -106,7 +107,7 @@ object PhoneLunar : LunarSource {
     }
 }
 
-/** The calendar's own red-on-white colours, with a dark twin; Light, Dark or the phone's setting as Purrlook's theme says. */
+/** The calendar's colours in the Purr suite look, with a dark twin; Light, Dark or the phone's setting as Purrlook's theme says. */
 private class Ink(mode: ThemeMode) {
     private val m = mode
     private fun c(day: Long, night: Long): ColorProvider = when (m) {
@@ -114,20 +115,22 @@ private class Ink(mode: ThemeMode) {
         ThemeMode.Light -> ColorProvider(Color(day))
         ThemeMode.Dark -> ColorProvider(Color(night))
     }
-    val ground = c(0xFFFFFFFF, 0xFF1C1B1B)
-    val ink = c(0xFF1F1A17, 0xFFF3EEEA)
-    val soft = c(0xFF5E5650, 0xFFBDB4AD)
-    val muted = c(0xFF6B635D, 0xFFA39A93)
-    val box = c(0xFFF4F1EF, 0xFF2A2827)
-    val accent = c(0xFFD7261E, 0xFFFF6B5E)
-    val onAccent = c(0xFFFFFFFF, 0xFF1C1B1B)
-    val tint = c(0xFFF4B8B0, 0xFF7A302B)
-    val onTint = c(0xFF8E1712, 0xFFFFB4AB)
-    val dot = c(0xFFEE8A80, 0xFFB85A52)
+    // The Purr suite's colours: white card and ink, rust for the day and the feasts, peach and butter tints.
+    val ground = c(0xFFFFFFFF, 0xFF181F23)
+    val ink = c(0xFF33292B, 0xFFEDE8DF)
+    val soft = c(0xFF5F5255, 0xFFA8A196)
+    val muted = c(0xFF6E6265, 0xFF9A938A)
+    val box = c(0xFFF1EEF0, 0xFF232E34)
+    val accent = c(0xFFA9432A, 0xFFFF9F7F)
+    val onAccent = c(0xFFFFFFFF, 0xFF111619)
+    val tint = c(0xFFF8D3C0, 0xFF3F2C24)
+    val onTint = c(0xFF6E2512, 0xFFFFDBCF)
+    val dot = c(0xFFD98C76, 0xFFB8705C)
+    val butter = c(0xFFF7E1A0, 0xFF3E3722)
 }
 
 /** Today, its lunar date and the days to keep, worked out once per drawing. */
-private class Today(val src: LunarSource, val phone: Map<Long, List<Int>> = emptyMap()) {
+private class Today(val src: LunarSource, val phone: Map<Long, List<Int>> = emptyMap(), val chay: Boolean = false) {
     val date: LocalDate = LocalDate.now(ZoneId.systemDefault())
     val n: Long = date.toEpochDay()
     val lunar: LunarDate? = src.lunarOf(n)
@@ -165,7 +168,8 @@ class LunarWidget : GlanceAppWidget() {
             val offset = prefs[OFFSET] ?: 0
             val week = prefs[WEEK] ?: 0
             val phone = if (state.phoneEvents) phoneDots(context, offset, week, state.hiddenCalendars) else emptyMap()
-            LunarContent(Ink(state.themeMode), offset, week, prefs[SEL], phone)
+            val chay = runCatching { Chay.isChay(PhoneLunar, LocalDate.now().toEpochDay(), state.chaySet, state.chayDays) }.getOrDefault(false)
+            LunarContent(Ink(state.themeMode), offset, week, prefs[SEL], phone, chay)
         }
     }
 }
@@ -286,12 +290,12 @@ class LunarPick : ActionCallback {
 // ---- Drawing ----
 
 @Composable
-private fun LunarContent(k: Ink, offset: Int, week: Int, sel: Long?, phone: Map<Long, List<Int>>) {
+private fun LunarContent(k: Ink, offset: Int, week: Int, sel: Long?, phone: Map<Long, List<Int>>, chay: Boolean = false) {
     val size = LocalSize.current
     val w = size.width.value
     val h = size.height.value
     val pad = if (w < 150 || h < 130) 16f else 20f
-    val t = Today(PhoneLunar, phone)
+    val t = Today(PhoneLunar, phone, chay)
     Box(
         GlanceModifier.fillMaxSize().background(k.ground).cornerRadius(24.dp).padding(pad.dp),
     ) {
@@ -367,6 +371,14 @@ private fun Head(t: Today, k: Ink, iw: Float): Float {
 private fun Small(t: Today, k: Ink, iw: Float, ih: Float) {
     Column(GlanceModifier.fillMaxSize()) {
         var used = Head(t, k, iw)
+        if (t.chay) {
+            // As drafted: a butter chip on a vegetarian day.
+            Spacer(GlanceModifier.height(4.dp))
+            Box(GlanceModifier.background(k.butter).cornerRadius(10.dp).padding(horizontal = 9.dp, vertical = 2.dp)) {
+                T("Ăn chay hôm nay", 12, k.ink, FontWeight.Medium)
+            }
+            used += 26f
+        }
         val feast = t.mark?.takeIf { it.major }
         if (feast != null) {
             Spacer(GlanceModifier.height(4.dp))

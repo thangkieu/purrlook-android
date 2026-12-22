@@ -4,6 +4,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -100,52 +104,39 @@ fun StocksScreen() {
         if (System.currentTimeMillis() - s.quotesUpdatedAt > 5 * 60_000) refresh()
     }
 
-    val subtitle = when {
-        s.quotesUpdatedAt > 0 -> "Delayed · updated " + Format.clock(s.quotesUpdatedAt)
-        else -> "Delayed prices"
-    }
+    val count = if (list.symbols.size == 1) "1 ticker" else "${list.symbols.size} tickers"
+    val subtitle = if (s.quotesUpdatedAt > 0) "$count · Updated " + Format.clock(s.quotesUpdatedAt) else count
 
-    PurrScreen("Stocks", subtitle, actions = {
-        if (refreshing) {
-            CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-        } else {
-            IconButton(onClick = { refresh() }) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh prices") }
-        }
-    }) {
-
+    // As drafted: the list's name is the title (tap it for its options), pills to switch list, then a
+    // pastel card per ticker. Pull down to refresh the prices.
+    PurrScreen(
+        list.name,
+        subtitle,
+        titleMenu = { close ->
+            DropdownMenuItem(text = { Text("Rename list") }, onClick = { close(); naming = list })
+            if (s.watchlists.size > 1) {
+                DropdownMenuItem(text = { Text("Delete list", color = MaterialTheme.colorScheme.error) }, onClick = { close(); deleting = true })
+            }
+        },
+        refreshing = refreshing,
+        onPullRefresh = { refresh() },
+    ) {
         ReorderChips(
             items = s.watchlists,
             key = { it.id },
             onReorder = { ids -> change { st -> st.copy(watchlists = ids.mapNotNull { id -> st.list(id) } + st.watchlists.filter { it.id !in ids }) } },
             trailing = { AddPill("New list") { naming = Watchlist(UUID.randomUUID().toString(), "") } },
         ) { w ->
-            Pill(selected = w.id == list.id, onClick = { selectedId = w.id }, label = { Text("${w.name} · ${w.symbols.size}") })
+            Pill(selected = w.id == list.id, onClick = { selectedId = w.id }, label = { Text(w.name) })
         }
-        if (s.watchlists.size > 1) {
-            Hint("Hold a list and drag it to change the order.", Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-        }
-        Spacer(Modifier.height(2.dp))
 
-        TickersSection(
-            state = s,
-            list = list,
-            onRename = { naming = list },
-            onDelete = if (s.watchlists.size > 1) ({ deleting = true }) else null,
-            onAdd = { adding = true },
-            onChange = { f -> change { it.updateList(list.id, f) } },
-        )
+        TickerCards(state = s, list = list, onChange = { f -> change { it.updateList(list.id, f) } })
+        AddCard("Add a ticker") { adding = true }
 
         s.stocksError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp))
         }
-
-        Section("On your home screen") {
-            Hint("The Stocks widget shows one list at a time. Tap the arrows at its top right to change list. A list with one ticker shows today's chart, and so does a small widget, for the list's first ticker. Two tickers sit side by side, each with its chart. A wide widget with three or more tickers shows the first with its chart on the left and the rest on the right.")
-        }
-        Hint(
-            "Prices come from Yahoo Finance's free feed, delayed about 15 minutes. It isn't an official service, so a ticker can stop updating now and then.",
-            Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-        )
+        Hint("Free prices, about 15 minutes behind. Hold a card to move it, swipe left to remove.", Modifier.padding(horizontal = 6.dp))
     }
 
     naming?.let { w ->
@@ -190,72 +181,38 @@ fun StocksScreen() {
     }
 }
 
+/** The list's tickers as pastel cards: hold one to move it, swipe it left to remove it (with Undo). */
 @Composable
-private fun TickersSection(
-    state: AppState,
-    list: Watchlist,
-    onRename: () -> Unit,
-    onDelete: (() -> Unit)?,
-    onAdd: () -> Unit,
-    onChange: ((Watchlist) -> Watchlist) -> Unit,
-) {
+private fun TickerCards(state: AppState, list: Watchlist, onChange: ((Watchlist) -> Watchlist) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
-    var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(list.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        AddButton("Add a ticker to ${list.name}", onAdd)
-        Box {
-            IconButton(onClick = { menu = true }) {
-                Icon(Icons.Filled.MoreVert, contentDescription = "List options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Rename list") }, onClick = { menu = false; onRename() })
-                if (onDelete != null) {
-                    DropdownMenuItem(text = { Text("Delete list", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
-                }
-            }
-        }
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ListCard(Modifier.animateContentSize()) {
-            if (list.symbols.isEmpty()) {
-                Hint("Nothing in this list yet. Tap + to add a ticker.", Modifier.padding(16.dp))
-            } else {
-                ReorderList(
-                    items = list.symbols,
-                    key = { it },
-                    onReorder = { order -> onChange { w -> w.copy(symbols = order.filter { it in w.symbols } + w.symbols.filter { it !in order }) } },
-                    onDelete = { symbol ->
-                        val at = list.symbols.indexOf(symbol)
-                        val id = list.id
-                        onChange { it.copy(symbols = it.symbols - symbol) }
-                        scope.offerUndo(snackbar, "Removed ${Format.shortSymbol(symbol)}") {
-                            Store.update(context) { st ->
-                                st.updateList(id) { w ->
-                                    if (symbol in w.symbols) w
-                                    else w.copy(symbols = w.symbols.toMutableList().apply { add(at.coerceIn(0, size), symbol) })
-                                }
-                            }
-                        }
-                        true
-                    },
-                ) { symbol ->
-                    if (list.symbols.size == 1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Single(state, symbol) }
-                    } else {
-                        TickerRow(state, symbol)
+    if (list.symbols.isEmpty()) return
+    ReorderList(
+        items = list.symbols,
+        key = { it },
+        cards = true,
+        cardColor = { pastel(it) },
+        onReorder = { order -> onChange { w -> w.copy(symbols = order.filter { it in w.symbols } + w.symbols.filter { it !in order }) } },
+        onDelete = { symbol ->
+            val at = list.symbols.indexOf(symbol)
+            val id = list.id
+            onChange { it.copy(symbols = it.symbols - symbol) }
+            scope.offerUndo(snackbar, "Removed ${Format.shortSymbol(symbol)}") {
+                Store.update(context) { st ->
+                    st.updateList(id) { w ->
+                        if (symbol in w.symbols) w
+                        else w.copy(symbols = w.symbols.toMutableList().apply { add(at.coerceIn(0, size), symbol) })
                     }
                 }
             }
-        }
-        if (list.symbols.isNotEmpty()) {
-            Hint(
-                if (list.symbols.size > 1) "Swipe a ticker left to remove it. Hold ⋮⋮ and drag to change the order, which the widget follows."
-                else "Swipe the ticker left to remove it from this list.",
-                Modifier.padding(horizontal = 8.dp),
-            )
+            true
+        },
+    ) { symbol ->
+        if (list.symbols.size == 1) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Single(state, symbol) }
+        } else {
+            TickerRow(state, symbol)
         }
     }
 }
@@ -266,8 +223,12 @@ private fun Single(state: AppState, symbol: String) {
     val q = state.quotes[symbol]
     Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            Text(Format.shortSymbol(symbol), style = MaterialTheme.typography.titleLarge)
-            Hint(listOf(Format.market(symbol), state.displayName(symbol)).filter { it.isNotBlank() }.joinToString(" · "))
+            Text(Format.shortSymbol(symbol), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold))
+            Text(
+                listOf(state.displayName(symbol), Format.market(symbol)).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
     Row(verticalAlignment = Alignment.Bottom) {
@@ -275,12 +236,7 @@ private fun Single(state: AppState, symbol: String) {
         Spacer(Modifier.width(6.dp))
         Text(q?.currency ?: "", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
         Spacer(Modifier.width(10.dp))
-        Text(
-            Format.percent(q?.changePercent),
-            style = MaterialTheme.typography.titleMedium,
-            color = changeColor(Format.direction(q?.changePercent)),
-            modifier = Modifier.padding(bottom = 3.dp),
-        )
+        Box(Modifier.padding(bottom = 4.dp)) { ChangeChip(q?.changePercent) }
     }
     if ((q?.points?.size ?: 0) >= 2) {
         PriceChart(q!!.points, q.previousClose, Modifier.fillMaxWidth().height(150.dp))
@@ -290,26 +246,45 @@ private fun Single(state: AppState, symbol: String) {
     }
 }
 
+/** One ticker card as drafted: code and name, today's line, then the price and a chip with the change. */
 @Composable
 private fun TickerRow(state: AppState, symbol: String) {
     val q = state.quotes[symbol]
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(Format.shortSymbol(symbol), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(Format.shortSymbol(symbol), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold), color = c.onSurface, maxLines = 1)
             Text(
-                listOf(Format.market(symbol), state.displayName(symbol)).filter { it.isNotBlank() }.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                state.displayName(symbol).ifBlank { Format.market(symbol) },
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                color = c.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (q != null) PriceChart(q.points, q.previousClose, Modifier.size(width = 56.dp, height = 28.dp), thin = true)
-        Column(Modifier.width(96.dp), horizontalAlignment = Alignment.End) {
-            Text(q?.let { Format.price(it.price, it.currency) } ?: "–", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(Format.percent(q?.changePercent), color = changeColor(Format.direction(q?.changePercent)), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        if (q != null) PriceChart(q.points, q.previousClose, Modifier.size(width = 84.dp, height = 30.dp), thin = true)
+        Column(Modifier.widthIn(min = 86.dp), horizontalAlignment = Alignment.End) {
+            Text(
+                q?.let { Format.price(it.price, it.currency) } ?: "–",
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.ExtraBold),
+                color = c.onSurface,
+                maxLines = 1,
+            )
+            ChangeChip(q?.changePercent)
         }
     }
+}
+
+/** "▲ 0.52%" on a small white chip, green when up and rust when down. */
+@Composable
+private fun ChangeChip(percent: Double?) {
+    Text(
+        Format.percent(percent),
+        style = MaterialTheme.typography.labelMedium,
+        color = changeColor(Format.direction(percent)),
+        maxLines = 1,
+        modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 8.dp, vertical = 1.dp),
+    )
 }
 
 /** Search Yahoo for a ticker and tap it to add it to [list]: a bottom sheet with the keyboard up. */
