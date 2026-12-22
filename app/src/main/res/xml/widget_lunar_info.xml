@@ -4,6 +4,7 @@
     android:configure="com.thangkieu.purrlook.widgets.LunarSetupActivity"
     android:widgetFeatures="reconfigurable|configuration_optional"
     android:description="@string/widget_lunar_description"
+    android:previewLayout="@layout/widget_preview_lunar"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="110dp"
     android:minHeight="110dp"

@@ -19,4 +19,10 @@
     <color name="w_arr_soft">#4DFDE0DC</color>
     <color name="w_arr_text">#FFB42318</color>
     <color name="w_fav">#FFD6336C</color>
+    <color name="w_heat_bg">#FFFCEBD2</color>
+    <color name="w_heat_text">#FF8A4B00</color>
+    <color name="w_lunar">#FFD7261E</color>
+    <color name="w_on_lunar">#FFFFFFFF</color>
+    <color name="w_preview_photo">#FFC9D6D2</color>
+    <color name="w_on_accent">#FFFFFFFF</color>
 </resources>
