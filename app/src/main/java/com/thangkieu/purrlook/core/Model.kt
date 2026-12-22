@@ -52,6 +52,9 @@ data class AppState(
     /** The bus row you tapped on each bus widget, as stop code|bus number. Tap again to clear. */
     val busMark: Map<Int, String> = emptyMap(),
 
+    /** The game and score on each tic-tac-toe widget, by widget id. */
+    val games: Map<Int, TicTacToe> = emptyMap(),
+
     /** Lịch âm shows events from the phone's calendars. Off until you turn it on in the widget's setup. */
     val phoneEvents: Boolean = false,
     /** Phone calendars you unticked, by calendar id. */
@@ -99,12 +102,17 @@ data class AppState(
     fun autoFor(widgetId: Int): Boolean = styleFor(widgetId).auto ?: slideAuto
     fun shuffleFor(widgetId: Int): Boolean = styleFor(widgetId).shuffle ?: shuffle
 
+    fun gameFor(widgetId: Int): TicTacToe = games[widgetId] ?: TicTacToe()
+    fun withGame(widgetId: Int, change: (TicTacToe) -> TicTacToe): AppState =
+        copy(games = games + (widgetId to change(gameFor(widgetId))))
+
     /** Forgets everything kept for widgets you removed from the home screen. */
     fun withoutWidgets(ids: Collection<Int>): AppState = copy(
         widgetAlbum = widgetAlbum - ids.toSet(),
         widgetPlace = widgetPlace - ids.toSet(),
         widgetStyle = widgetStyle - ids.toSet(),
         busMark = busMark - ids.toSet(),
+        games = games - ids.toSet(),
     )
 
     companion object {

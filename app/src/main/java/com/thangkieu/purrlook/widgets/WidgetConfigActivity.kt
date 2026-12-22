@@ -69,6 +69,9 @@ import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backdrop
 import com.thangkieu.purrlook.core.withBackdrop
 import com.thangkieu.purrlook.core.Format
+import com.thangkieu.purrlook.core.GameMode
+import com.thangkieu.purrlook.core.Mark
+import com.thangkieu.purrlook.core.TicTacToe
 import com.thangkieu.purrlook.core.ThemeMode
 import com.thangkieu.purrlook.core.WidgetStyle
 import com.thangkieu.purrlook.data.Photos
@@ -84,9 +87,10 @@ private enum class Kind(val title: String, val pick: String) {
     Photo("Photo widget", "Album"),
     Transit("Transport", "Place"),
     Stocks("Stocks", "List"),
+    TicTac("Tic-tac-toe", "Play against"),
 }
 
-/** One card in the carousel: an album, a place or a watchlist. */
+/** One card in the carousel: an album, a place, a watchlist or who to play against. */
 private data class Item(
     val id: String,
     val title: String,
@@ -97,9 +101,9 @@ private data class Item(
 )
 
 /**
- * The setup screen for the photo, transport, and stock widgets. It opens when you add one,
+ * The setup screen for the photo, transport, stock and tic-tac-toe widgets. It opens when you add one,
  * and again when you hold the widget and choose its settings. A preview on top, a carousel to pick
- * the album, place or list, and the widget's own style options.
+ * the album, place, list or opponent, and the widget's own style options.
  */
 class WidgetConfigActivity : ComponentActivity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -117,6 +121,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val kind = when {
             provider.endsWith("PhotoWidgetProvider") -> Kind.Photo
             provider.endsWith("StocksWidgetReceiver") -> Kind.Stocks
+            provider.endsWith("TicTacWidgetReceiver") -> Kind.TicTac
             else -> Kind.Transit
         }
         val state = runCatching { runBlocking { Store.get(this@WidgetConfigActivity) } }.getOrDefault(AppState())
@@ -141,6 +146,7 @@ class WidgetConfigActivity : ComponentActivity() {
                     item == null -> styled
                     kind == Kind.Photo -> styled.copy(widgetAlbum = styled.widgetAlbum + (widgetId to item))
                     kind == Kind.Transit -> styled.copy(widgetPlace = styled.widgetPlace + (widgetId to item))
+                    kind == Kind.TicTac -> styled.withGame(widgetId) { it.withMode(GameMode.valueOf(item)) }
                     else -> styled
                 }
             }
@@ -156,6 +162,7 @@ class WidgetConfigActivity : ComponentActivity() {
                         val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(widgetId)
                         TransitWidget().update(context, glanceId)
                     }
+                    Kind.TicTac -> TicTacWidget().update(context, GlanceAppWidgetManager(context).getGlanceIdBy(widgetId))
                 }
             }
             setResult(Activity.RESULT_OK, resultIntent())
@@ -172,6 +179,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
         Kind.Photo -> state.widgetAlbum[widgetId]
         Kind.Transit -> state.widgetPlace[widgetId]
         Kind.Stocks -> listId
+        Kind.TicTac -> state.games[widgetId]?.mode?.name
     }
     var selected by remember { mutableStateOf(current?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id) }
     var look by remember { mutableStateOf(state.lookFor(widgetId)) }
@@ -180,7 +188,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
     var auto by remember { mutableStateOf(state.autoFor(widgetId)) }
     var shuffle by remember { mutableStateOf(state.shuffleFor(widgetId)) }
     // A widget that already has settings is being changed, not added.
-    val existing = widgetId in state.widgetStyle || widgetId in state.widgetAlbum || widgetId in state.widgetPlace || listId != null
+    val existing = widgetId in state.widgetStyle || widgetId in state.widgetAlbum || widgetId in state.widgetPlace || widgetId in state.games || listId != null
     val chosen = items.firstOrNull { it.id == selected }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -211,7 +219,8 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                 // Every card keeps its full width, so names never get squeezed or cut; swipe for more.
                 HorizontalUncontainedCarousel(
                     state = carousel,
-                    itemWidth = 168.dp,
+                    // Three short names: narrower, so the third shows without swiping.
+                    itemWidth = if (kind == Kind.TicTac) 128.dp else 168.dp,
                     itemSpacing = 10.dp,
                     modifier = Modifier.fillMaxWidth().height(148.dp),
                 ) { i ->
@@ -239,7 +248,11 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                 }
                 Text(
                     chosen?.let { "${it.title} · ${it.caption}" }.orEmpty() +
-                        if (kind == Kind.Stocks && items.size > 1) ". The arrows on the widget still switch lists." else "",
+                        when {
+                            kind == Kind.Stocks && items.size > 1 -> ". The arrows on the widget still switch lists."
+                            kind == Kind.TicTac && current != null && current != selected -> ". Starts a new game and clears the score."
+                            else -> ""
+                        },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp),
@@ -286,6 +299,11 @@ private fun itemsFor(kind: Kind, state: AppState): List<Item> = when (kind) {
     Kind.Stocks -> state.watchlists.map { w ->
         Item(w.id, w.name, count(w.symbols.size, "ticker"), lines = w.symbols.map { Format.shortSymbol(it) })
     }
+    Kind.TicTac -> listOf(
+        Item(GameMode.Easy.name, GameMode.Easy.label, "Random moves"),
+        Item(GameMode.Hard.name, GameMode.Hard.label, "Never loses"),
+        Item(GameMode.Two.name, GameMode.Two.label, "Take turns"),
+    )
 }
 
 /** One choice in the carousel: a photo with its name, or an icon, the name and a count. Long names end in "…". */
@@ -314,6 +332,7 @@ private fun CarouselCard(item: Item, kind: Kind) {
             when {
                 item.pin -> Icon(Icons.Filled.LocationOn, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
                 kind == Kind.Transit -> Icon(painterResource(R.drawable.ic_bus), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                kind == Kind.TicTac -> Icon(painterResource(R.drawable.ic_mark_x), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
                 else -> Icon(painterResource(R.drawable.ic_tab_stocks), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
             }
         }
@@ -416,6 +435,43 @@ private fun PreviewPanel(kind: Kind, state: AppState, item: Item?, look: ThemeMo
                     }
                 }
             }
+            Kind.TicTac -> MockGame(card, item?.id?.let { GameMode.valueOf(it) } ?: GameMode.Easy, dark)
+        }
+    }
+}
+
+/** A game with two moves made, in the mode that is picked. */
+@Composable
+private fun MockGame(card: Color, mode: GameMode, dark: Boolean) {
+    val game = TicTacToe(mode).copy(board = List(9) { if (it == 4) Mark.X else if (it == 2) Mark.O else null })
+    Row(
+        Modifier.height(130.dp).clip(RoundedCornerShape(24.dp)).background(card).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            for (row in game.board.chunked(3)) {
+                Row {
+                    for (mark in row) {
+                        Box(
+                            Modifier.size(35.dp).padding(2.dp).clip(RoundedCornerShape(8.dp)).background(Role.Tag.pick(dark)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (mark != null) {
+                                Image(
+                                    painterResource(markIcon(mark)),
+                                    contentDescription = null,
+                                    colorFilter = ColorFilter.tint((if (mark == Mark.X) Role.Accent else Role.Down).pick(dark)),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Column(Modifier.padding(start = 14.dp, end = 4.dp)) {
+            Text(gameStatus(game), color = Role.Text.pick(dark), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(gameScore(game, short = true), color = Role.Muted.pick(dark), fontSize = 12.sp, maxLines = 1)
         }
     }
 }

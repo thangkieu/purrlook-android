@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tic-tac-toe. It changes only when tapped, so it never updates by itself. Any smaller and a square would be under 48dp. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_tictac_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:configure="com.thangkieu.purrlook.widgets.WidgetConfigActivity"
+    android:widgetFeatures="reconfigurable"
+    android:minWidth="180dp"
+    android:minHeight="220dp"
+    android:minResizeWidth="168dp"
+    android:minResizeHeight="220dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="3"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

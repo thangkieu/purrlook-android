@@ -77,6 +77,11 @@ class Palette(private val mode: ThemeMode, backdrop: Backdrop = Backdrop.Solid) 
     val mark = of(Role.Mark)
     val fav = of(Role.Fav)
     val arrText = of(Role.ArrText)
+    val tag = of(Role.Tag)
+    /** Tic-tac-toe: X, O, and either one drawn on a winning square, which is filled with the mark's own colour. */
+    val markX = accent
+    val markO = down
+    val onMark = of(Role.Card)
 }
 
 val LocalPalette = staticCompositionLocalOf { Palette(ThemeMode.System) }
@@ -96,6 +101,10 @@ object Look {
     val mark: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.mark
     val fav: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.fav
     val arrText: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.arrText
+    val tag: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.tag
+    val markX: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.markX
+    val markO: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.markO
+    val onMark: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.onMark
 }
 
 /**
