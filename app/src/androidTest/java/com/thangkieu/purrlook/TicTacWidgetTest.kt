@@ -102,7 +102,14 @@ class TicTacWidgetTest {
         throw AssertionError("Never saw $what; texts=${texts()} names=$names")
     }
 
-    private fun tap(name: String) = assertTrue("$name takes a tap", onMain { named(name)?.performClick() == true })
+    /** The view that takes the tap for [name]: Glance puts the click on a parent of the view with the name. */
+    private fun target(name: String): View? {
+        var v: View? = named(name)
+        while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
+        return v?.takeIf { it !== view }
+    }
+
+    private fun tap(name: String) = assertTrue("$name takes a tap", onMain { target(name)?.performClick() == true })
 
     private fun tapSquare(square: Int) {
         val name = "Row ${square / 3 + 1}, column ${square % 3 + 1}, empty"
@@ -115,8 +122,9 @@ class TicTacWidgetTest {
     fun twoPlayersPlayToAWinAndStartAgain() {
         start(GameMode.Two)
         waitFor("X's turn") { "X's turn" in texts() && squares("empty") == 9 }
-        val small = onMain { all().filter { it.hasOnClickListeners() && (it.width < px(48) - 1 || it.height < px(48) - 1) } }
-        assertTrue("every tap target is 48dp: ${small.map { "${it.contentDescription} ${it.width}x${it.height}" }}", small.isEmpty())
+        val targets = onMain { all().filter { it !== view && it.hasOnClickListeners() }.map { it.width to it.height } }
+        assertEquals("nine squares and New game take taps", 10, targets.size)
+        assertTrue("every tap target is 48dp (${px(48)}px): $targets", targets.all { (w, h) -> w >= px(48) - 1 && h >= px(48) - 1 })
         val tile = onMain { named("Row 2, column 2, empty")!!.let { it.width to it.height } }
         assertEquals("squares are square", tile.first, tile.second)
 
@@ -125,7 +133,7 @@ class TicTacWidgetTest {
         listOf(3, 1, 4, 2).forEach(::tapSquare)
         waitFor("X wins") { "X wins" in texts() && "X 1 · O 0 · D 0" in texts() }
         assertEquals("three squares highlighted", 3, squares("winning square"))
-        assertEquals("no square takes a tap after the end", false, onMain { named("Row 3, column 3, empty")!!.hasOnClickListeners() })
+        assertTrue("no square takes a tap after the end", onMain { target("Row 3, column 3, empty") == null })
 
         tap("New game")
         waitFor("O starting the next game") { "O's turn" in texts() && squares("empty") == 9 && "X 1 · O 0 · D 0" in texts() }
