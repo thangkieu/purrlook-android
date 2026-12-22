@@ -126,14 +126,15 @@ private fun WeatherContent(state: AppState, widgetId: Int) {
         }
         Spacer(GlanceModifier.height(8.dp))
         val words = spot?.area?.let { state.weather.nowcast[it] }
-        when {
+        // A Glance column holds at most 10 parts, so each layout sits in its own columns.
+        Column(modifier = GlanceModifier.fillMaxWidth()) { when {
             spot == null -> Note(state.weatherNote ?: "Tap ↻ to find your area")
             state.weather.updatedAt == 0L -> Note(state.weatherError ?: "Tap ↻ to load the weather")
             words == null -> Note("No 2-hour forecast for this area right now")
             tall -> Tall(state, spot, words)
             wide -> Wide(state, spot, words)
             else -> Small(state, spot, words)
-        }
+        } }
     }
 }
 
@@ -212,12 +213,14 @@ private fun Wide(state: AppState, spot: WeatherSpot, words: String) {
 
 @Composable
 private fun Tall(state: AppState, spot: WeatherSpot, words: String) {
-    NowRow(state, spot, words, 44)
-    Spacer(GlanceModifier.height(10.dp))
-    HeatChip(state, spot, showWbgt = true)
+    Column(modifier = GlanceModifier.fillMaxWidth()) {
+        NowRow(state, spot, words, 44)
+        Spacer(GlanceModifier.height(10.dp))
+        HeatChip(state, spot, showWbgt = true)
+    }
     val region = Nea.region(spot.lat, spot.lon)
     val periods = state.weather.periodsFrom(System.currentTimeMillis()).filter { region in it.regions }
-    if (periods.isNotEmpty()) {
+    if (periods.isNotEmpty()) Column(modifier = GlanceModifier.fillMaxWidth()) {
         Spacer(GlanceModifier.height(12.dp))
         Text(
             "Today in the ${region.replaceFirstChar { it.uppercase() }} region",
@@ -241,7 +244,7 @@ private fun Tall(state: AppState, spot: WeatherSpot, words: String) {
         }
     }
     val days = state.weather.days.take(4)
-    if (days.isNotEmpty()) {
+    if (days.isNotEmpty()) Column(modifier = GlanceModifier.fillMaxWidth()) {
         Spacer(GlanceModifier.height(12.dp))
         Text("Next 4 days", style = TextStyle(color = Look.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
         Spacer(GlanceModifier.height(6.dp))
