@@ -62,8 +62,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-private val tabs = listOf("Stocks", "Photos", "Transport")
-private val tabIcons = listOf(R.drawable.ic_tab_stocks, R.drawable.ic_tab_photos, R.drawable.ic_tab_transit)
+private val tabs = listOf("Stocks", "Photos", "Transport", "Lịch âm")
+private val tabIcons = listOf(R.drawable.ic_tab_stocks, R.drawable.ic_tab_photos, R.drawable.ic_tab_transit, R.drawable.ic_tab_lunar)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,7 +116,8 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                     when (t) {
                         0 -> StocksScreen()
                         1 -> PhotosScreen()
-                        else -> TransitScreen()
+                        2 -> TransitScreen()
+                        else -> LunarScreen()
                     }
                 }
             }

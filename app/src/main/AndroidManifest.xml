@@ -22,6 +22,11 @@
     <!-- Lịch âm can show events already on the phone, only after you turn it on in the widget's
          settings. Read only: Purrlook never adds or changes events. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Lịch âm reminders: notifications at 8 PM and 8 AM, on time, and set again after a restart. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".PurrlookApplication"
@@ -259,5 +264,16 @@
             android:name=".widgets.PhotoWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
+            <receiver
+            android:name=".work.ReminderReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
     </application>
 </manifest>

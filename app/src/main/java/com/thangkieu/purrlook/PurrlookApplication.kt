@@ -8,5 +8,6 @@ class PurrlookApplication : Application() {
         super.onCreate()
         Refresh.schedule(this)
         com.thangkieu.purrlook.widgets.PetTick.schedule(this)
+        com.thangkieu.purrlook.work.Reminders.scheduleSoon(this)
     }
 }

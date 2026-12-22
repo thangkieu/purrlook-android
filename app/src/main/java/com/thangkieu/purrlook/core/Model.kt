@@ -65,6 +65,16 @@ data class AppState(
     /** Phone calendars you unticked, by calendar id. */
     val hiddenCalendars: List<Long> = emptyList(),
 
+    /** Which days of the lunar month you eat vegetarian, set on the Lịch âm tab. */
+    val chaySet: ChaySet = ChaySet.Off,
+    /** Your own days, for [ChaySet.Custom]. */
+    val chayDays: List<Int> = emptyList(),
+    /** A reminder at 8 PM the evening before, and at 8 AM on the day. */
+    val chayEve: Boolean = true,
+    val chayDay: Boolean = true,
+    /** Days of the lunar calendar you added, such as a giỗ, with their own reminders. */
+    val lunarEvents: List<LunarEvent> = emptyList(),
+
     /** The last weather fetched from NEA, for the weather widget. */
     val weather: Weather = Weather(),
     val weatherError: String? = null,
