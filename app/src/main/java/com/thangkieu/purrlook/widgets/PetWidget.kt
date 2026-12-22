@@ -167,7 +167,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
         val zone = ZoneId.systemDefault()
         val p = pet.at(now)
         val mood = pet.mood(now, zone)
-        if (small) Small(p, mood, now, size.height) else Large(p, mood, now, zone, size.width, size.height)
+        if (small) Small(p, mood, now, size.width, size.height) else Large(p, mood, now, zone, size.width, size.height)
     }
 }
 
@@ -185,14 +185,22 @@ private fun Sprite(pet: Pet, mood: Mood, box: Dp) {
     }
 }
 
+/**
+ * 2×2: only the pet, as big as fits. A tap on it does what it needs most (feed, play or clean),
+ * the same as the one button the small widget used to have.
+ */
 @Composable
-private fun Small(pet: Pet, mood: Mood, now: Long, height: Dp) {
-    Text(pet.name, style = TextStyle(color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1, modifier = GlanceModifier.fillMaxWidth())
-    val box = (height - 12.dp * 2 - 18.dp - 48.dp - 4.dp).coerceIn(40.dp, 160.dp)
-    Sprite(pet, mood, box)
-    Spacer(GlanceModifier.height(4.dp))
-    Row(modifier = GlanceModifier.fillMaxWidth()) {
-        CareButton(pet, pet.mostNeeded(now), urgent = true, modifier = GlanceModifier.defaultWeight())
+private fun Small(pet: Pet, mood: Mood, now: Long, width: Dp, height: Dp) {
+    val what = pet.mostNeeded(now)
+    val label = "${what.label} ${pet.name}"
+    val box = (minOf(width, height) - 12.dp * 2).coerceIn(40.dp, 200.dp)
+    Box(
+        modifier = GlanceModifier.fillMaxSize()
+            .clickable(actionRunCallback<CareCallback>(actionParametersOf(CareCallback.CARE to what.name)))
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Sprite(pet, mood, box)
     }
 }
 

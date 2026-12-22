@@ -35,7 +35,9 @@ class TicTacWidgetTest {
     private var id = 0
 
     @Before
-    fun setUp() {
+    fun setUp() = place(WIDTH, HEIGHT)
+
+    private fun place(width: Int, height: Int) {
         inst.runOnMainSync {
             host = AppWidgetHost(ctx, 4545)
             host.startListening()
@@ -47,16 +49,16 @@ class TicTacWidgetTest {
         )
         // The smallest size the widget can be resized to, where every tap target must still be 48dp.
         manager.updateAppWidgetOptions(id, Bundle().apply {
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, WIDTH)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, WIDTH)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, HEIGHT)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, HEIGHT)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, width)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height)
         })
         val activity = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         inst.runOnMainSync {
             view = host.createView(ctx, id, manager.getAppWidgetInfo(id))
             view.setPadding(0, 0, 0, 0)
-            activity.addContentView(view, FrameLayout.LayoutParams(px(WIDTH), px(HEIGHT)))
+            activity.addContentView(view, FrameLayout.LayoutParams(px(width), px(height)))
         }
     }
 
@@ -149,6 +151,23 @@ class TicTacWidgetTest {
         waitFor("the phone's opening move") { squares(", X") == 0 && squares(", O") == 1 }
     }
 
+    /** A 2×2 widget: the board alone, still 48dp squares, and a tap on the board after the end starts again. */
+    @Test
+    fun twoByTwoShowsTheBoardAlone() {
+        inst.runOnMainSync { host.deleteAppWidgetId(id); (view.parent as ViewGroup).removeView(view) }
+        place(SMALL_W, SMALL_H)
+        start(GameMode.Two)
+        waitFor("the board alone") { squares("empty") == 9 && "X's turn" !in texts() && "New game" !in texts() }
+        val targets = onMain { all().filter { it !== view && it.hasOnClickListeners() }.map { it.width to it.height } }
+        assertEquals("nine squares take taps", 9, targets.size)
+        assertTrue("every square is 48dp (${px(48)}px): $targets", targets.all { (w, h) -> w >= px(48) - 1 && h >= px(48) - 1 })
+        listOf(0, 3, 1, 4, 2).forEach(::tapSquare)
+        waitFor("the end label") { texts().any { it == "X wins · Play again" } }
+        tap("New game")
+        waitFor("a fresh board") { squares("empty") == 9 && texts().none { it.endsWith("Play again") } }
+        assertEquals("the score still counts", 1, saved().xWins)
+    }
+
     @Test
     fun removingTheWidgetForgetsItsGame() {
         start(GameMode.Two)
@@ -159,5 +178,7 @@ class TicTacWidgetTest {
     private companion object {
         const val WIDTH = 168
         const val HEIGHT = 220
+        const val SMALL_W = 170
+        const val SMALL_H = 180
     }
 }

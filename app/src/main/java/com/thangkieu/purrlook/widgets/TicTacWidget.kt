@@ -136,6 +136,11 @@ private fun TicTacContent(game: TicTacToe) {
     val h = size.height.value - 2 * PAD
     val under = minOf(w, h - TAP - GAP)
     val beside = minOf(h, w - SIDE)
+    // Too small to give the grid 48dp squares beside the words: show the board alone, as at 2×2.
+    if (maxOf(under, beside) < 3 * TAP) {
+        BoardOnly(game, minOf(size.width.value, size.height.value) - 2 * SMALL_PAD)
+        return
+    }
     Box(
         modifier = GlanceModifier.fillMaxSize().background(Look.background).cornerRadius(24.dp).padding(PAD.dp),
         contentAlignment = Alignment.Center,
@@ -159,6 +164,38 @@ private fun TicTacContent(game: TicTacToe) {
                 Spacer(GlanceModifier.height(GAP.dp))
                 Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
                     Grid(game, under)
+                }
+            }
+        }
+    }
+}
+
+private const val SMALL_PAD = 8
+
+/**
+ * 2×2: the board fills the widget, with no words or score. When the game is over, a label says how it
+ * ended, and a tap anywhere on the board starts the next game.
+ */
+@Composable
+private fun BoardOnly(game: TicTacToe, side: Float) {
+    var outer = GlanceModifier.fillMaxSize().background(Look.background).cornerRadius(24.dp).padding(SMALL_PAD.dp)
+    if (game.over) {
+        val label = LocalContext.current.getString(R.string.new_game)
+        outer = outer.clickable(actionRunCallback<NewGameCallback>()).semantics { contentDescription = label }
+    }
+    Box(modifier = outer, contentAlignment = Alignment.Center) {
+        Grid(game, side)
+        if (game.over) {
+            Box(modifier = GlanceModifier.fillMaxSize().padding(bottom = 4.dp), contentAlignment = Alignment.BottomCenter) {
+                Box(
+                    modifier = GlanceModifier.height(32.dp).cornerRadius(16.dp).background(Look.accent).padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "${gameStatus(game)} · Play again",
+                        style = TextStyle(color = Look.onMark, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
                 }
             }
         }

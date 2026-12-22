@@ -120,12 +120,20 @@ class PetWidgetTest {
     }
 
     @Test
-    fun smallShowsThePetAndOneButton() {
+    fun smallShowsOnlyThePetAndATapCaresForIt() {
         place(150, 160, food = 20.0)
-        assertTrue("small widget never showed the pet and one button", waitFor("small") {
-            val t = texts()
-            "Miu" in t && "Feed" in t && "Play" !in t && "Clean" !in t
+        assertTrue("small widget never showed the pet alone", waitFor("small") {
+            val t = texts(); val n = names()
+            n.any { it.startsWith("Miu, ") } && "Miu" !in t && "Feed" !in t && "Play" !in t && "Clean" !in t
         })
+        val pet = onMain {
+            var v: View? = all().firstOrNull { it.contentDescription?.toString() == "Feed Miu" }
+            while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
+            v
+        }
+        assertTrue("a tap on the pet feeds it", onMain { pet?.performClick() == true })
+        assertTrue("fed", waitFor("fed") { runBlocking { Store.get(ctx).pets[Species.Cat]!!.food } > 50 })
+        assertTrue("eating picture", waitFor("eating") { names().contains("Miu, eating") })
     }
 
     companion object {

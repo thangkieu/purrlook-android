@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tic-tac-toe. It changes only when tapped, so it never updates by itself. Any smaller and a square would be under 48dp. -->
+<!-- Tic-tac-toe. It changes only when tapped, so it never updates by itself. At 2×2 it shows the board alone. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_tictac_description"
     android:previewLayout="@layout/widget_preview_tictac"
@@ -8,8 +8,8 @@
     android:widgetFeatures="reconfigurable"
     android:minWidth="180dp"
     android:minHeight="220dp"
-    android:minResizeWidth="168dp"
-    android:minResizeHeight="220dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
     android:targetCellWidth="3"
     android:targetCellHeight="3"
     android:resizeMode="horizontal|vertical"
