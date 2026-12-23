@@ -13,7 +13,19 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Certificates of the key that signed the app up to build 93, and of the key that signs it now.
+      # Phones that have the app only accept an update signed by the new key with proof from the old one.
+      OLD_SIGNER_SHA256: 880a39ed31f6799056342a13f7a29fa075bff6be8a7ec16750db59d89722172e
+      SIGNER_SHA256: a34a8174ec9fb8611eb1a92afc1a76a0659f450f8927d35a7f93d67cf4cafcfa
     steps:
+      - name: Check the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a version tag. Use v1.4.0 for a release or v1.4.0-beta.1 for a test build."
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -21,7 +33,37 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Test and build
-        run: ./gradlew --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest
+        run: ./gradlew --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PURRLOOK_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PURRLOOK_KEYSTORE_PASSWORD }}
+        run: |
+          export PURRLOOK_KEYSTORE_FILE="$RUNNER_TEMP/purrlook.keystore"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export PURRLOOK_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$PURRLOOK_KEYSTORE_FILE"
+          else
+            echo "::warning::The signing secrets are missing, so this build uses a practice key and can't be published."
+            export PURRLOOK_KEYSTORE_PASSWORD=practice
+            keytool -genkeypair -keystore "$PURRLOOK_KEYSTORE_FILE" -storetype PKCS12 -storepass practice \
+              -alias purrlook -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Practice"
+          fi
+          mkdir signed
+          OLD_KEY_ONLY=1 scripts/sign-apk.sh app/build/outputs/apk/debug/app-debug.apk signed/purrlook-old-key.apk
+          scripts/sign-apk.sh app/build/outputs/apk/debug/app-debug.apk signed/purrlook-test.apk
+          scripts/sign-apk.sh app/build/outputs/apk/release/app-release.apk signed/purrlook-release.apk
+          rm "$PURRLOOK_KEYSTORE_FILE" signed/*.idsig
+      - name: Check the signing key
+        run: |
+          for apk in signed/purrlook-test.apk signed/purrlook-release.apk; do
+            if scripts/check-signer.sh "$apk"; then continue; fi
+            if [ "$GITHUB_REF" = refs/heads/main ] || [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::$apk could not update the installed app, so it won't be published. Check the PURRLOOK_KEYSTORE_BASE64 and PURRLOOK_KEYSTORE_PASSWORD secrets and SIGNER_SHA256."
+              exit 1
+            fi
+            echo "::warning::$apk does not have the pinned Purrlook key. That is fine for a check, but it can't be published."
+          done
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -33,6 +75,11 @@ jobs:
         with:
           name: purrlook-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload signed APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: purrlook-signed
+          path: signed
       - name: Upload on-device test APK
         uses: actions/upload-artifact@v4
         with:
@@ -114,48 +161,84 @@ jobs:
             widget-test.txt
             widget-test-log.txt
 
+  key-update:
+    # Updates an app signed with the old key to these builds, on the oldest Android it runs on and a recent one.
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        api-level: [28, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: purrlook-signed
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Update on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: default
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
+          script: scripts/test-key-update.sh
+
   release:
-    # Puts the newest APK that passed the emulator check on the Releases page, as purrlook.apk.
-    needs: smoke
+    # Puts the newest test build of main on the Releases page as purrlook.apk, under the rolling "latest" tag.
+    # purrspective.uk downloads from that tag, so keep it until the site reads the version releases below.
+    # Once there is a full version release, this one is marked pre-release so it never hides that one.
+    needs: [smoke, key-update]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: purrlook-apk
+          name: purrlook-signed
       - name: Publish latest APK
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          mv app-debug.apk purrlook.apk
+          mv purrlook-test.apk purrlook.apk
+          versions=$(gh release list --limit 100 --exclude-drafts --exclude-pre-releases --json tagName --jq '[.[] | select(.tagName | startswith("v"))] | length')
+          flag=()
+          if [ "$versions" -gt 0 ]; then flag=(--prerelease); fi
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest purrlook.apk --title "Purrlook (build ${{ github.run_number }})" \
             --notes "Newest build from main. Download purrlook.apk on your phone and open it to install or update." \
-            --target "${{ github.sha }}"
+            --target "${{ github.sha }}" "${flag[@]}"
 
   versioned-release:
-    # A v* tag (like v1.0.0) gets its own release with purrlook.apk, next to the rolling "latest" one.
-    needs: smoke
+    # A version tag gets its own release with the signed release build as purrlook.apk.
+    # v1.4.0 is a normal release. A tag with a suffix, like v1.4.0-beta.1, is a test build and is marked pre-release.
+    needs: [smoke, key-update]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: purrlook-apk
+          name: purrlook-signed
       - name: Publish tagged APK
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          mv app-debug.apk purrlook.apk
-          notes=".github/release-notes/${{ github.ref_name }}.md"
-          if [ -f "$notes" ]; then flag=(--notes-file "$notes"); else flag=(--notes "Purrlook ${{ github.ref_name }}"); fi
-          tag="${{ github.ref_name }}"
+          mv purrlook-release.apk purrlook.apk
+          tag="$GITHUB_REF_NAME"
+          case "$tag" in *-*) kind=(--prerelease) ;; *) kind=(--latest) ;; esac
+          notes=".github/release-notes/$tag.md"
+          if [ -f "$notes" ]; then text=(--notes-file "$notes"); else text=(--notes "Purrlook $tag"); fi
           if gh release view "$tag" >/dev/null 2>&1; then
             # The release page already exists (made with the tag): add this build's APK to it.
             gh release upload "$tag" purrlook.apk --clobber
+            gh release edit "$tag" "${kind[@]}"
           else
-            gh release create "$tag" purrlook.apk --title "Purrlook $tag" --verify-tag "${flag[@]}"
+            gh release create "$tag" purrlook.apk --title "Purrlook $tag" --verify-tag "${kind[@]}" "${text[@]}"
           fi

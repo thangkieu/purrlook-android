@@ -180,7 +180,7 @@ class BusWidgetTest {
     @Test
     fun timesEndAtTheSameRightEdge() {
         assertTrue("buses drawn: ${texts()}", waitFor("buses") { texts().containsAll(listOf("10", "66", "143")) })
-        val edges = onMain {
+        fun timeEdges() = onMain {
             all().filterIsInstance<TextView>()
                 // The last text on each row: "Arr" alone when the widget shows one time, else "… min".
                 .filter { it.isShown && (it.text.endsWith("min") || it.text.toString() == "Arr") }
@@ -190,10 +190,13 @@ class BusWidgetTest {
                     tv.text.toString() to right
                 }
         }
+        fun spread(e: List<Pair<String, Float>>) = e.maxOf { it.second } - e.minOf { it.second }
+        // The texts are set a moment before the rows are laid out again, so give the places time to settle.
+        waitFor("times in line") { timeEdges().let { it.size == 3 && spread(it) <= 2f } }
+        val edges = timeEdges()
         Log.i(TAG, "time right edges=$edges")
         assertEquals("three time texts: $edges", 3, edges.size)
-        val spread = edges.maxOf { it.second } - edges.minOf { it.second }
-        assertTrue("times end together: $edges", spread <= 2f)
+        assertTrue("times end together: $edges", spread(edges) <= 2f)
         val rowRight = onMain {
             val row = rowOf("10")!!
             IntArray(2).also { row.getLocationInWindow(it) }[0] + row.width
