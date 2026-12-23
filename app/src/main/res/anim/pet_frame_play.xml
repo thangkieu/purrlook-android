@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One frame of Play: on show for 80 ms. The next frame shows the same millisecond this one goes. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
+    <alpha android:duration="80" android:interpolator="@anim/pet_at_once" android:fromAlpha="0" android:toAlpha="1" />
+    <alpha android:duration="1" android:interpolator="@android:anim/linear_interpolator" android:startOffset="80" android:fromAlpha="1" android:toAlpha="0" />
+</set>

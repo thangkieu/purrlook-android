@@ -127,23 +127,25 @@ data class Pet(
         )
     }
 
+    /** The button tapped in the last few seconds before [now], or null once its picture is over. */
+    fun justTapped(now: Long): Care? = lastCare.takeIf { now - lastCareAt in 0 until PetConfig.JUST_TAPPED_MS }
+
     /** Which picture shows at [now]: the first rule that fits. */
     fun mood(now: Long, zone: ZoneId): Mood {
         val p = at(now)
-        val sinceTap = now - lastCareAt
         val c = config
-        return when {
-            lastCare != null && sinceTap in 0 until c.JUST_TAPPED_MS -> when (lastCare) {
-                Care.Feed -> Mood.Eating
-                Care.Play -> Mood.Playing
-                Care.Clean -> Mood.Happy
+        return when (justTapped(now)) {
+            Care.Feed -> Mood.Eating
+            Care.Play -> Mood.Playing
+            Care.Clean -> Mood.Happy
+            null -> when {
+                asleep(now, zone) -> Mood.Sleeping
+                p.food < c.HUNGRY_BELOW -> Mood.Hungry
+                p.clean < c.DIRTY_BELOW -> Mood.Dirty
+                p.fun_ < c.SAD_BELOW -> Mood.Sad
+                p.food >= c.HAPPY_FROM && p.fun_ >= c.HAPPY_FROM && p.clean >= c.HAPPY_FROM -> Mood.Happy
+                else -> Mood.Neutral
             }
-            asleep(now, zone) -> Mood.Sleeping
-            p.food < c.HUNGRY_BELOW -> Mood.Hungry
-            p.clean < c.DIRTY_BELOW -> Mood.Dirty
-            p.fun_ < c.SAD_BELOW -> Mood.Sad
-            p.food >= c.HAPPY_FROM && p.fun_ >= c.HAPPY_FROM && p.clean >= c.HAPPY_FROM -> Mood.Happy
-            else -> Mood.Neutral
         }
     }
 

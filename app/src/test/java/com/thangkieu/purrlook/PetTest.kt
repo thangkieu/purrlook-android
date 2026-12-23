@@ -63,6 +63,17 @@ class PetTest {
         assertEquals(Mood.Neutral, pet(food = 69.0, fn = 70.0, clean = 70.0).mood(noon, zone))
     }
 
+    @Test fun aMoveShowsOnlyForAMomentAfterItsTap() {
+        Care.entries.forEach { c ->
+            val p = pet().care(c, noon, zone)
+            assertEquals(c, p.justTapped(noon))
+            assertEquals(c, p.justTapped(noon + PetConfig.JUST_TAPPED_MS - 1))
+            assertEquals(null, p.justTapped(noon + PetConfig.JUST_TAPPED_MS))
+            assertEquals(null, p.justTapped(noon - 1))
+        }
+        assertEquals(null, pet().justTapped(noon))
+    }
+
     @Test fun aCareDayNeedsAFeedAndAPlayOrCleanOnTheSameDay() {
         var p = pet()
         p = p.care(Care.Feed, at(2026, 12, 22, 23, 50), zone)

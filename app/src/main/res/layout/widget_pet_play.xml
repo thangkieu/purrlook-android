@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The drawn move for Play, 32 frames of 80 ms, then a still picture. Glance can't animate, so the launcher
+  plays this once by itself, from one widget update. PetMoves says which drawing each frame shows.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pet_move"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_run_once">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_first_play_once">
+                <ImageView android:id="@+id/pet_first" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_frame_play_once">
+                <ImageView android:id="@+id/pet_f0" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f1" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f2" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f3" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f4" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f5" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f6" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f7" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f8" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f9" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f10" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f11" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f12" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f13" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f14" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f15" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f16" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f17" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f18" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f19" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f20" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f21" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f22" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f23" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f24" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f25" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f26" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f27" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f28" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f29" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f30" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+                <ImageView android:id="@+id/pet_f31" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            </FrameLayout>
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_ball_home_once">
+                <ImageView android:src="@drawable/pet_ball_home" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+            </FrameLayout>
+        </FrameLayout>
+    </FrameLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_ball_once">
+        <ImageView android:src="@drawable/pet_ball" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+    </FrameLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_rest_play_once">
+        <ImageView android:id="@+id/pet_main" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+    </FrameLayout>
+</FrameLayout>

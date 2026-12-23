@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jumps to the end value at the very start. -->
+<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android" android:pathData="M0,0 L0.001,1 L1,1" />

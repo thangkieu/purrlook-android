@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One frame of Feed: on show for 170 ms. The next frame shows the same millisecond this one goes. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
+    <alpha android:duration="170" android:interpolator="@anim/pet_at_once" android:fromAlpha="0" android:toAlpha="1" />
+    <alpha android:duration="1" android:interpolator="@android:anim/linear_interpolator" android:startOffset="170" android:fromAlpha="1" android:toAlpha="0" />
+</set>
