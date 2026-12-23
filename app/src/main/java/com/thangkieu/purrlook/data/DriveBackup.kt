@@ -12,11 +12,7 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import com.thangkieu.purrlook.core.Backup
-import com.thangkieu.purrlook.widgets.Widgets
 import com.thangkieu.purrlook.work.BackupWorker
-import com.thangkieu.purrlook.work.Kind
-import com.thangkieu.purrlook.work.Refresh
-import com.thangkieu.purrlook.work.Reminders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,8 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
@@ -57,7 +51,6 @@ object DriveBackup {
     private const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val one = Mutex()
     private val now = MutableStateFlow(DriveStatus())
     val status: StateFlow<DriveStatus> = now
 
@@ -69,7 +62,7 @@ object DriveBackup {
         now.update { it.copy(on = p.getBoolean("on", false), lastAt = p.getLong("lastAt", 0), note = it.note ?: p.getString("note", null)) }
     }
 
-    private fun install(context: Context): String {
+    internal fun install(context: Context): String {
         val p = prefs(context)
         return p.getString("install", null) ?: UUID.randomUUID().toString().also { p.edit().putString("install", it).apply() }
     }
@@ -141,7 +134,7 @@ object DriveBackup {
     private suspend fun work(context: Context, job: Job, token: String?) {
         if (token == null) throw BackupProblem("Google didn't let Purrlook in. Try again.")
         try {
-            one.withLock {
+            Restore.one {
                 val steps = BackupSteps(Drive(token), Photos.dir(context))
                 if (job == Job.Restore) restore(context, steps) else save(context, steps, job == Job.Replace)
             }
@@ -169,22 +162,10 @@ object DriveBackup {
 
     private suspend fun restore(context: Context, steps: BackupSteps) {
         val backup = withContext(Dispatchers.IO) { steps.fetch() }
-        val dir = Photos.dir(context)
-        val have = backup.photos.filter { java.io.File(dir, it).exists() }.toSet()
-        var before = emptySet<String>()
-        val after = Store.update(context) { s ->
-            before = s.albums.flatMap { it.photos }.toSet()
-            backup.over(s, have)
-        }
-        Photos.delete(context, before - after.albums.flatMap { it.photos }.toSet())
-        Widgets.restyle(context)
-        Widgets.redraw(context)
-        Widgets.redrawPhotos(context)
-        Reminders.schedule(context)
-        Refresh.now(context, Kind.All)
+        Restore.apply(context, backup)
         // From here on this phone keeps the backup up to date.
         runCatching { save(context, steps, replace = true) }.onFailure { if (it is CancellationException) throw it }
-        now.update { it.copy(note = "Restored. Your LTA key isn't in the backup, so add it again if this phone doesn't have it.") }
+        now.update { it.copy(note = Restore.DONE) }
     }
 
     private fun fail(context: Context, why: String) {

@@ -13,6 +13,7 @@ import com.thangkieu.purrlook.data.Drive
 import com.thangkieu.purrlook.data.HttpException
 import com.thangkieu.purrlook.data.Vault
 import com.thangkieu.purrlook.data.VaultFile
+import com.thangkieu.purrlook.data.ZipBackup
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -145,6 +146,56 @@ class BackupTest {
         val steps = BackupSteps(vault, phone())
         assertThrows(BackupProblem::class.java) { runBlocking { steps.fetch() } }
         assertThrows(BackupProblem::class.java) { runBlocking { steps.save(state, "a", 6, replace = false) } }
+    }
+
+    private fun zip(s: AppState, dir: File) = java.io.ByteArrayOutputStream().also { ZipBackup.write(s, "a", 5, dir, it) }.toByteArray()
+
+    private fun zipOf(vararg entries: Pair<String, String>) = java.io.ByteArrayOutputStream().also { out ->
+        java.util.zip.ZipOutputStream(out).use { z ->
+            entries.forEach { (n, t) -> z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(t.encodeToByteArray()); z.closeEntry() }
+        }
+    }.toByteArray()
+
+    @Test fun aZipBringsBackListsAndPhotos() {
+        val bytes = zip(state, phone("one.jpg", "two.jpg"))
+        val dir = phone()
+        val b = ZipBackup.read(bytes.inputStream(), tmp.newFolder(), dir)
+        assertEquals(state.watchlists, b.watchlists)
+        assertEquals(state.albums, b.albums)
+        assertEquals(setOf("one.jpg", "two.jpg"), dir.list()!!.toSet())
+        assertEquals("photo one.jpg", File(dir, "one.jpg").readText())
+    }
+
+    @Test fun aZipLeavesOutThePhotoThatIsGoneAndTheKey() {
+        val b = ZipBackup.read(zip(state, phone("one.jpg")).inputStream(), tmp.newFolder(), phone())
+        assertEquals(listOf("one.jpg"), b.albums.single().photos)
+        val text = java.util.zip.ZipInputStream(zip(state, phone()).inputStream()).let { it.nextEntry; it.readBytes().decodeToString() }
+        assertFalse(text.contains("secret-key"))
+    }
+
+    @Test fun aBrokenOrForeignZipChangesNothing() {
+        val whole = zip(state, phone("one.jpg", "two.jpg"))
+        val bad = listOf(
+            whole.copyOf(whole.size / 2),
+            "not a zip".encodeToByteArray(),
+            zipOf("readme.txt" to "hello"),
+            zipOf(BackupSteps.MANIFEST to "{oops"),
+            zipOf(BackupSteps.MANIFEST to """{"install":"a","madeAt":1,"albums":[{"id":"x","name":"x","photos":["one.jpg"]}]}"""),
+        )
+        for (b in bad) {
+            val dir = phone()
+            assertThrows(IOException::class.java) { ZipBackup.read(b.inputStream(), tmp.newFolder(), dir) }
+            assertEquals(0, dir.list()!!.size)
+        }
+    }
+
+    @Test fun aZipCantWriteOutsideThePhotos() {
+        val root = tmp.newFolder()
+        val work = File(root, "work").apply { mkdirs() }
+        val dir = File(root, "photos").apply { mkdirs() }
+        ZipBackup.read(zipOf("photos/../../evil.jpg" to "x", "../evil.jpg" to "x", BackupSteps.MANIFEST to """{"install":"a","madeAt":1}""").inputStream(), work, dir)
+        assertEquals(setOf("work", "photos"), root.list()!!.toSet())
+        assertEquals(0, work.list()!!.size + dir.list()!!.size)
     }
 
     /** Answers each request in turn with a canned reply and keeps what was sent. */

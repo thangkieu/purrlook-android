@@ -2,7 +2,6 @@ package com.thangkieu.purrlook.data
 
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backup
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
@@ -22,22 +21,30 @@ interface Vault {
 /** A problem to show as it is. */
 class BackupProblem(message: String) : IOException(message)
 
-/** The steps of a backup and a restore, apart from Android so they can be tested. */
-class BackupSteps(private val vault: Vault, private val photos: File) {
+/** A backup as text, the same in Google Drive and in a backup file. */
+object BackupJson {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    /** The newest backup in the folder, or null when there is none. */
-    suspend fun latest(files: List<VaultFile>? = null): Backup? {
-        val file = manifests(files ?: vault.list()).firstOrNull() ?: return null
+    fun write(backup: Backup): ByteArray = json.encodeToString(Backup.serializer(), backup).encodeToByteArray()
+
+    fun read(text: String): Backup {
         val backup = try {
-            json.decodeFromString(Backup.serializer(), vault.text(file.id))
-        } catch (e: SerializationException) {
-            throw BackupProblem("The backup in Google Drive can't be read by this version of Purrlook. Update Purrlook and try again.")
+            json.decodeFromString(Backup.serializer(), text)
         } catch (e: IllegalArgumentException) {
-            throw BackupProblem("The backup in Google Drive can't be read by this version of Purrlook. Update Purrlook and try again.")
+            // SerializationException is one of these.
+            throw BackupProblem("This version of Purrlook can't read the backup. Update Purrlook and try again.")
         }
         if (backup.version > Backup.VERSION) throw BackupProblem("The backup was made by a newer Purrlook. Update Purrlook and try again.")
         return backup
+    }
+}
+
+/** The steps of a backup and a restore, apart from Android so they can be tested. */
+class BackupSteps(private val vault: Vault, private val photos: File) {
+    /** The newest backup in the folder, or null when there is none. */
+    suspend fun latest(files: List<VaultFile>? = null): Backup? {
+        val file = manifests(files ?: vault.list()).firstOrNull() ?: return null
+        return BackupJson.read(vault.text(file.id))
     }
 
     /**
@@ -53,7 +60,7 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
             val f = File(photos, name)
             if (f.exists()) vault.put(name, "image/jpeg", f.readBytes())
         }
-        vault.put(MANIFEST, "application/json", json.encodeToString(Backup.serializer(), backup).encodeToByteArray())
+        vault.put(MANIFEST, "application/json", BackupJson.write(backup))
         // Tidying up can wait for the next backup if it fails.
         val old = before.filter { it.name == MANIFEST || it.name !in backup.photos }
         for (f in old) runCatching { vault.delete(f.id) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }

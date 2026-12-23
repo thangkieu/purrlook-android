@@ -1,5 +1,6 @@
 package com.thangkieu.purrlook.ui
 
+import android.net.Uri
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -21,12 +22,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.thangkieu.purrlook.data.DriveBackup
 import com.thangkieu.purrlook.data.DriveStatus
+import com.thangkieu.purrlook.data.FileBackup
+import java.time.LocalDate
 
 /** Google Drive backup in Settings: turn it on, back up now, restore. */
 @Composable
@@ -97,6 +101,46 @@ internal fun BackupCard(status: DriveStatus, onSave: () -> Unit, onRestore: () -
                 TextButton(enabled = idle, onClick = onOff) { Text("Turn off") }
             }
         }
+    }
+}
+
+/** A backup as one zip file: export it anywhere, import it on any phone. No Google account needed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BackupFileSettings() {
+    val context = LocalContext.current
+    val status by FileBackup.status.collectAsState()
+    var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { FileBackup.export(context, it) }
+    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked = it }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Hint("One zip file with the same things as the Google Drive backup, photos included. Anyone who has the file can open it.")
+        status.note?.let { Note(it) }
+        status.busy?.let {
+            Hint(it)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = status.busy == null, onClick = {
+                // A phone without a file picker has nothing to open.
+                runCatching { export.launch("purrlook-backup-${LocalDate.now()}.zip") }
+            }) { Text("Export") }
+            OutlinedButton(enabled = status.busy == null, onClick = {
+                // Some file apps label a zip differently. Purrlook checks what's inside.
+                runCatching { import.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+            }) { Text("Import") }
+        }
+    }
+    picked?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { picked = null },
+            title = { Text("Import this backup?") },
+            text = { Text("It replaces the lists, places, photos, pets and lunar days on this phone.") },
+            confirmButton = { TextButton(onClick = { picked = null; FileBackup.import(context, uri) }) { Text("Import") } },
+            dismissButton = { TextButton(onClick = { picked = null }) { Text("Cancel") } },
+        )
     }
 }
 

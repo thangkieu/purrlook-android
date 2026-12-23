@@ -161,6 +161,8 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                 KeyRow()
                 Overline("Google Drive backup", Modifier.padding(top = 8.dp))
                 BackupSettings()
+                Overline("Backup file", Modifier.padding(top = 8.dp))
+                BackupFileSettings()
                 Overline("Lock screen widget", Modifier.padding(top = 8.dp))
                 LockStatus()
                 Overline("About", Modifier.padding(top = 8.dp))
