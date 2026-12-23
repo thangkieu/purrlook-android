@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The frames take turns: each starts when the one before it is done.
+     Keep 16 or 32 of them: with other counts Android rounds some start times, which leaves a blank blink. -->
+<layoutAnimation xmlns:android="http://schemas.android.com/apk/res/android" android:animation="@anim/pet_frame_clean" android:delay="100%" />

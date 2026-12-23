@@ -1,3 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- To and fro 2 times, ending where it began: bites. -->
-<cycleInterpolator xmlns:android="http://schemas.android.com/apk/res/android" android:cycles="2" />

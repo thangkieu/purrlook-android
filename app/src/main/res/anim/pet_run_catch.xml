@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Play, part 3: jumps back to the middle with the ball, and stays there. -->
-<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
-    <alpha android:duration="1" android:interpolator="@android:anim/linear_interpolator" android:startOffset="1866" android:fromAlpha="0" android:toAlpha="1" />
-    <scale android:duration="400" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="1866" android:fromXScale="0.8" android:toXScale="1" android:fromYScale="0.8" android:toYScale="1" android:pivotX="50%" android:pivotY="100%" />
-    <translate android:duration="400" android:interpolator="@android:anim/bounce_interpolator" android:startOffset="1866" android:fromYDelta="-5%" android:toYDelta="0" />
-    <translate android:duration="400" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="1866" android:fromXDelta="18%" android:toXDelta="0" />
-</set>

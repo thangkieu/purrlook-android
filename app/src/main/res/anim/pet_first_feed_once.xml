@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plays pet_first_feed once. -->
+<layoutAnimation xmlns:android="http://schemas.android.com/apk/res/android" android:animation="@anim/pet_first_feed" android:delay="0" />

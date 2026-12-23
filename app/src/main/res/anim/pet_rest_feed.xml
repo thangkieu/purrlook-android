@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The still picture after the last frame of Feed, 16 frames of 170 ms. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
+    <alpha android:duration="1" android:interpolator="@android:anim/linear_interpolator" android:startOffset="2720" android:fromAlpha="0" android:toAlpha="1" />
+</set>

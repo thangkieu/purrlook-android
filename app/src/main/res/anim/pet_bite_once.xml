@@ -1,3 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Plays pet_bite once, when the picture first shows. -->
-<layoutAnimation xmlns:android="http://schemas.android.com/apk/res/android" android:animation="@anim/pet_bite" android:delay="0" />

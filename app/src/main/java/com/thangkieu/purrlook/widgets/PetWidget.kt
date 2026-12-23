@@ -131,7 +131,7 @@ class PetTickWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     }
 }
 
-/** A tap on Feed, Play or Clean. The pet bites, runs or shakes once, within about 3 seconds, then shows its usual picture. */
+/** A tap on Feed, Play or Clean. The pet eats, plays or shakes for about 3 seconds, then shows its usual picture. */
 class CareCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val what = parameters[CARE]?.let { name -> Care.entries.firstOrNull { it.name == name } } ?: return
@@ -193,24 +193,18 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     }
 }
 
-/**
- * Prototype: the short move just after a tap, made only by moving the pictures there are. Feed bites,
- * Play runs after a ball, Clean shakes off water. The launcher plays it once and it ends on a still pet.
- */
-private fun moveViews(context: Context, pet: Pet, what: Care, mood: Mood, box: Dp): RemoteViews {
+/** The drawn move just after a tap. The launcher plays it once and it ends on a still pet. */
+private fun moveViews(context: Context, pet: Pet, what: Care, frames: List<Int>, mood: Mood, box: Dp): RemoteViews {
     val layout = when (what) {
-        Care.Feed -> R.layout.widget_pet_bite
-        Care.Play -> R.layout.widget_pet_run
-        Care.Clean -> R.layout.widget_pet_shake
+        Care.Feed -> R.layout.widget_pet_feed
+        Care.Play -> R.layout.widget_pet_play
+        Care.Clean -> R.layout.widget_pet_clean
     }
     val views = RemoteViews(context.packageName, layout)
     views.setContentDescription(R.id.pet_move, "${pet.name}, ${moodWords[mood]}")
+    views.setImageViewResource(R.id.pet_first, frames.first())
+    frames.forEachIndexed { i, frame -> views.setImageViewResource(PetMoves.FRAME_VIEWS[i], frame) }
     views.setImageViewResource(R.id.pet_main, PetArt.of(pet.species, pet.stage, mood))
-    if (what == Care.Play) {
-        val running = PetArt.of(pet.species, pet.stage, Mood.Happy)
-        views.setImageViewResource(R.id.pet_out, running)
-        views.setImageViewResource(R.id.pet_back, running)
-    }
     // A baby is smaller than its box; the space goes on top so its feet stay on the ground.
     val top = box.value * (1 - PetArt.scale(pet.stage)) * context.resources.displayMetrics.density
     views.setViewPadding(R.id.pet_move, 0, top.toInt(), 0, 0)
@@ -220,9 +214,10 @@ private fun moveViews(context: Context, pet: Pet, what: Care, mood: Mood, box: D
 @Composable
 private fun Sprite(pet: Pet, mood: Mood, now: Long, box: Dp) {
     val move = pet.justTapped(now)
-    if (move != null) {
+    val frames = move?.let { PetMoves.frames(pet.species, pet.stage, it) }
+    if (move != null && frames != null) {
         // The full width, so the pet has room to run.
-        AndroidRemoteViews(moveViews(LocalContext.current, pet, move, mood, box), modifier = GlanceModifier.fillMaxWidth().height(box))
+        AndroidRemoteViews(moveViews(LocalContext.current, pet, move, frames, mood, box), modifier = GlanceModifier.fillMaxWidth().height(box))
         return
     }
     val side = box * PetArt.scale(pet.stage)
