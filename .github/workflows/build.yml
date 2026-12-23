@@ -44,12 +44,10 @@ jobs:
             export PURRLOOK_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
             printf '%s' "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$PURRLOOK_KEYSTORE_FILE"
           else
-            echo "::warning::The signing secrets are missing, so this build uses practice keys and can't be published."
+            echo "::warning::The signing secrets are missing, so this build uses a practice key and can't be published."
             export PURRLOOK_KEYSTORE_PASSWORD=practice
-            for name in purrlook-old purrlook; do
-              keytool -genkeypair -keystore "$PURRLOOK_KEYSTORE_FILE" -storetype PKCS12 -storepass practice \
-                -alias "$name" -keyalg RSA -keysize 2048 -validity 2 -dname "CN=$name"
-            done
+            keytool -genkeypair -keystore "$PURRLOOK_KEYSTORE_FILE" -storetype PKCS12 -storepass practice \
+              -alias purrlook -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Practice"
           fi
           mkdir signed
           OLD_KEY_ONLY=1 scripts/sign-apk.sh app/build/outputs/apk/debug/app-debug.apk signed/purrlook-old-key.apk

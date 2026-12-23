@@ -45,7 +45,7 @@ git push origin v1.4.0
 
 ### The signing key
 
-The key is not in the repo. `scripts/make-signing-key.sh` made it, and the workflow reads it from two repository secrets, `PURRLOOK_KEYSTORE_BASE64` and `PURRLOOK_KEYSTORE_PASSWORD`. Up to build 93 the app was signed with an older key, so each build also carries proof that the old key handed over to the new one. That is how phones with the old app can update without losing data. Once a phone has a build with the new key, it refuses builds signed with only the old one.
+The key is not in the repo. The workflow reads it from two repository secrets, `PURRLOOK_KEYSTORE_BASE64` (a PKCS12 keystore as base64, with the key named `purrlook`) and `PURRLOOK_KEYSTORE_PASSWORD`. Up to build 93 the app was signed with an older key, so each build also carries proof that the old key handed over to the new one. That is how phones with the old app can update without losing data. Once a phone has a build with the new key, it refuses builds signed with only the old one.
 
 `SIGNER_SHA256` in `build.yml` pins the new key's certificate. Builds of main and tags stop before publishing if the key is missing or different. Keep a private backup of the keystore and password: without them the app can't be updated in place.
 
