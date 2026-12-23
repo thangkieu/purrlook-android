@@ -74,6 +74,8 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    // Google sign-in for the Drive backup. The Drive calls themselves are plain HTTPS.
+    implementation(libs.play.services.auth)
 
     testImplementation(libs.junit)
     testImplementation(libs.icu4j)

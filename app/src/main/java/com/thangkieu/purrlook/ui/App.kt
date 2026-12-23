@@ -159,6 +159,8 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                 Hint("System follows your phone's dark mode. The widgets on your home screen use the same choice.")
                 Overline("LTA DataMall key", Modifier.padding(top = 8.dp))
                 KeyRow()
+                Overline("Google Drive backup", Modifier.padding(top = 8.dp))
+                BackupSettings()
                 Overline("Lock screen widget", Modifier.padding(top = 8.dp))
                 LockStatus()
                 Overline("About", Modifier.padding(top = 8.dp))
