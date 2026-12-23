@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Play: the ball rolls left and bounces back past the pet, which turns and chases it. At the right it bounces
-     again, back to the pet's feet. -->
-<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
-    <translate android:duration="600" android:interpolator="@android:anim/decelerate_interpolator" android:fromXDelta="0" android:toXDelta="-38%" />
-    <translate android:duration="560" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="760" android:fromXDelta="0" android:toXDelta="76%" />
-    <translate android:duration="280" android:interpolator="@android:anim/decelerate_interpolator" android:startOffset="1720" android:fromXDelta="0" android:toXDelta="-35%" />
-    <alpha android:duration="1" android:interpolator="@android:anim/linear_interpolator" android:startOffset="2000" android:fromAlpha="1" android:toAlpha="0" />
-</set>

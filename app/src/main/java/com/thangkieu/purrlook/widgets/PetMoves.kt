@@ -6,7 +6,7 @@ import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Stage
 
 /**
- * The drawn moves just after a tap: six drawings each for Feed (eats), Play (runs after a ball) and Clean
+ * The drawn moves just after a tap: six drawings each for Feed (eats), Play (runs after a butterfly) and Clean
  * (shakes off water), and the order they show in. A pet without drawings yet keeps its still picture.
  */
 object PetMoves {
