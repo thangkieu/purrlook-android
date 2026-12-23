@@ -246,10 +246,19 @@ private fun BusCell(bus: BusService, now: Long, times: Int, fav: Boolean, key: S
                     maxLines = 1,
                     modifier = GlanceModifier.defaultWeight(),
                 )
+            } else if (afterArr.isEmpty()) {
+                // Laid out like the plain times above. In a row of its own, "Arr" could end short of the edge
+                // after an update.
+                Text(
+                    "Arr",
+                    style = TextStyle(color = Look.arrText, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End),
+                    maxLines = 1,
+                    modifier = GlanceModifier.defaultWeight(),
+                )
             } else {
                 Row(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.End, verticalAlignment = Alignment.CenterVertically) {
                     Text("Arr", style = TextStyle(color = Look.arrText, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                    if (afterArr.isNotEmpty()) Text(afterArr, style = TextStyle(color = Look.text, fontSize = 15.sp), maxLines = 1)
+                    Text(afterArr, style = TextStyle(color = Look.text, fontSize = 15.sp), maxLines = 1)
                 }
             }
         }

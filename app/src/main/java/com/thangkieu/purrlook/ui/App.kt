@@ -1,28 +1,9 @@
 package com.thangkieu.purrlook.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.offset
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -38,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -64,7 +44,6 @@ import android.content.Intent
 import com.thangkieu.purrlook.lock.LockActivity
 import com.thangkieu.purrlook.lock.LockAdmin
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -75,7 +54,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.ThemeMode
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.widgets.Widgets
@@ -84,9 +62,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-private val tabs = listOf("Stocks", "Photos", "Transport", "Lịch âm")
-private val tabIcons = listOf(R.drawable.ic_tab_stocks, R.drawable.ic_tab_photos, R.drawable.ic_tab_transit, R.drawable.ic_tab_lunar)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
@@ -94,6 +69,9 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
     var settings by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    // Read once for all tabs. If each tab read it itself, a tab would open empty and fill in a frame later,
+    // in the middle of the animations.
+    val saved = remember { Store.data(context) }.collectAsState(initial = null)
     // Whatever you change in the app shows on the widgets straight away.
     LaunchedEffect(Unit) {
         // Photo widgets redraw only when an album or a photo setting changed, so a new price or bus
@@ -121,16 +99,18 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                     tab,
                     transitionSpec = {
                         val dir = if (targetState > initialState) 1 else -1
-                                        (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { w -> dir * (w / 24) }) togetherWith
+                        (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { w -> dir * (w / 24) }) togetherWith
                             (fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { w -> -dir * (w / 24) })
                     },
                     label = "tab",
                 ) { t ->
-                    when (t) {
-                        0 -> StocksScreen()
-                        1 -> PhotosScreen()
-                        2 -> TransitScreen()
-                        else -> LunarScreen()
+                    saved.value?.let { s ->
+                        when (t) {
+                            0 -> StocksScreen(s)
+                            1 -> PhotosScreen(s)
+                            2 -> TransitScreen(s)
+                            else -> LunarScreen(s)
+                        }
                     }
                 }
             }
@@ -171,74 +151,6 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                 }
                 Hint("Purrlook $version · prices from Yahoo Finance's free feed, buses and alerts from LTA DataMall")
                 Credit(Modifier.fillMaxWidth().padding(top = 12.dp))
-            }
-        }
-    }
-}
-
-/**
- * The Purr suite's floating pill bar: a white pill with the open tab filled in ink,
- * showing its icon and name; the other tabs show just their icon.
- */
-@Composable
-private fun PillBar(tab: Int, onTab: (Int) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    // Where each tab sits, so the ink pill can glide from the old tab to the new one, as drafted.
-    val spots = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
-    val pillX = remember { androidx.compose.animation.core.Animatable(0f) }
-    val pillW = remember { androidx.compose.animation.core.Animatable(0f) }
-    val target = spots[tab]
-    LaunchedEffect(target) {
-        val (x, w) = target ?: return@LaunchedEffect
-        if (pillW.value == 0f) {
-            pillX.snapTo(x); pillW.snapTo(w)
-        } else {
-            val spec = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.8f, stiffness = 400f)
-            launch { pillX.animateTo(x, spec) }
-            launch { pillW.animateTo(w, spec) }
-        }
-    }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp)) {
-        Surface(shape = RoundedCornerShape(32.dp), color = c.surfaceContainerLowest, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
-            Box(Modifier.padding(6.dp)) {
-                if (pillW.value > 0f) {
-                    Box(
-                        Modifier
-                            .offset { androidx.compose.ui.unit.IntOffset(pillX.value.toInt(), 0) }
-                            .width(with(density) { pillW.value.toDp() })
-                            .height(52.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .background(c.onSurface),
-                    )
-                }
-                Row(Modifier.selectableGroup()) {
-                    tabs.forEachIndexed { i, label ->
-                        val on = tab == i
-                        val weight by animateFloatAsState(if (on) 1.7f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f), label = "tabWeight")
-                        val tint by animateColorAsState(if (on) c.surface else c.onSurfaceVariant, tween(200), label = "tabTint")
-                        Row(
-                            Modifier.weight(weight).height(52.dp)
-                                .onPlaced { spots[i] = it.positionInParent().x to it.size.width.toFloat() }
-                                .clip(RoundedCornerShape(26.dp))
-                                .selectable(selected = on, role = Role.Tab, onClick = { onTab(i) })
-                                .semantics { contentDescription = label },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(painterResource(tabIcons[i]), contentDescription = null, tint = tint)
-                            AnimatedVisibility(on) {
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = c.surface,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(start = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                }
             }
         }
     }

@@ -56,7 +56,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,11 +81,9 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 @Composable
-fun StocksScreen() {
+fun StocksScreen(s: AppState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state by Store.data(context).collectAsState(initial = null)
-    val s = state ?: return
     var refreshing by remember { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val list = s.list(selectedId) ?: s.watchlists.first()
