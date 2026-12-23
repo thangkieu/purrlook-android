@@ -16,6 +16,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -56,10 +57,13 @@ import androidx.work.WorkerParameters
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Care
+import com.thangkieu.purrlook.core.Gift
+import com.thangkieu.purrlook.core.Gifts
 import com.thangkieu.purrlook.core.Mood
 import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.PetConfig
-import com.thangkieu.purrlook.core.Stage
+import com.thangkieu.purrlook.core.PetMove
+import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.data.Store
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -131,24 +135,38 @@ class PetTickWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     }
 }
 
-/** A tap on Feed, Play or Clean. The pet eats, plays or shakes for about 3 seconds, then shows its usual picture. */
+/** Changes the pet on a widget after a tap. It moves for about 3 seconds, then shows its usual picture. */
+private suspend fun tapped(context: Context, glanceId: GlanceId, change: (AppState, Species, Long, ZoneId) -> AppState) {
+    val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+    PetClock.touch()
+    val now = PetClock.now.value
+    val zone = ZoneId.systemDefault()
+    val state = Store.update(context) { st -> st.widgetPet[id]?.let { change(st, it, now, zone) } ?: st }
+    // Every widget showing this pet shows the same state.
+    PetWidget().updateAll(context)
+    if (state.widgetPet[id] == null) return
+    delay(PetConfig.JUST_TAPPED_MS + 200)
+    PetClock.touch()
+    PetWidget().updateAll(context)
+}
+
+/** A tap on the pet itself. */
+class StrokeCallback : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
+        tapped(context, glanceId) { st, species, now, zone -> st.withPet(species) { it.stroke(now, zone) } }
+}
+
+/** A tap on the gift beside the pet puts it in the album. */
+class GiftCallback : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
+        tapped(context, glanceId) { st, species, now, zone -> Gifts.pickUp(st, species, now, zone) }
+}
+
+/** A tap on Feed, Play or Clean. */
 class CareCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val what = parameters[CARE]?.let { name -> Care.entries.firstOrNull { it.name == name } } ?: return
-        val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
-        PetClock.touch()
-        val now = PetClock.now.value
-        val zone = ZoneId.systemDefault()
-        val state = Store.update(context) { st ->
-            val species = st.widgetPet[id] ?: return@update st
-            st.withPet(species) { it.care(what, now, zone) }
-        }
-        // Every widget showing this pet shows the same state.
-        PetWidget().updateAll(context)
-        if (state.widgetPet[id] == null) return
-        delay(PetConfig.JUST_TAPPED_MS + 200)
-        PetClock.touch()
-        PetWidget().updateAll(context)
+        tapped(context, glanceId) { st, species, now, zone -> st.withPet(species) { it.care(what, now, zone) } }
     }
 
     companion object {
@@ -156,9 +174,11 @@ class CareCallback : ActionCallback {
     }
 }
 
-/** "Baby cat · 2 care days to grow", "Adult dog", or when it's asleep. */
+/** "Baby cat · 2 care days to grow", "Adult dog", when it's asleep, or what you just picked up. */
 internal fun petLine(pet: Pet, now: Long, zone: ZoneId): String {
+    pet.justFound(now)?.let { return "You found: ${it.label}" }
     if (Pet.asleep(now, zone)) return "Asleep till ${PetConfig.SLEEP_UNTIL}:00"
+    if (pet.napping(now, zone)) return "Napping till ${PetConfig.NAP_UNTIL}:00"
     val kind = "${pet.stage.label} ${pet.species.label.lowercase()}"
     val left = pet.toNextStage ?: return kind
     return "$kind · $left care ${if (left == 1) "day" else "days"} to grow"
@@ -189,22 +209,19 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
         val zone = ZoneId.systemDefault()
         val p = pet.at(now)
         val mood = pet.mood(now, zone)
-        if (small) Small(p, mood, now, size.width, size.height) else Large(p, mood, now, zone, size.width, size.height)
+        // Out of the way while the pet moves.
+        val gift = if (pet.justMoved(now) == null) Gifts.waiting(state, pet.species, now, zone) else null
+        if (small) Small(p, mood, gift, now, zone, size.width, size.height) else Large(p, mood, gift, now, zone, size.width, size.height)
     }
 }
 
 /** The drawn move just after a tap. The launcher plays it once and it ends on a still pet. */
-private fun moveViews(context: Context, pet: Pet, what: Care, frames: List<Int>, mood: Mood, box: Dp): RemoteViews {
-    val layout = when (what) {
-        Care.Feed -> R.layout.widget_pet_feed
-        Care.Play -> R.layout.widget_pet_play
-        Care.Clean -> R.layout.widget_pet_clean
-    }
-    val views = RemoteViews(context.packageName, layout)
+private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<Int>, mood: Mood, box: Dp): RemoteViews {
+    val views = RemoteViews(context.packageName, PetMoves.layout(move))
     views.setContentDescription(R.id.pet_move, "${pet.name}, ${moodWords[mood]}")
     views.setImageViewResource(R.id.pet_first, frames.first())
     frames.forEachIndexed { i, frame -> views.setImageViewResource(PetMoves.FRAME_VIEWS[i], frame) }
-    views.setImageViewResource(R.id.pet_main, PetArt.of(pet.species, pet.stage, mood))
+    views.setImageViewResource(R.id.pet_main, if (PetMoves.endsOnMood(move)) PetArt.of(pet.species, pet.stage, mood) else frames.last())
     // A baby is smaller than its box; the space goes on top so its feet stay on the ground.
     val top = box.value * (1 - PetArt.scale(pet.stage)) * context.resources.displayMetrics.density
     views.setViewPadding(R.id.pet_move, 0, top.toInt(), 0, 0)
@@ -213,7 +230,7 @@ private fun moveViews(context: Context, pet: Pet, what: Care, frames: List<Int>,
 
 @Composable
 private fun Sprite(pet: Pet, mood: Mood, now: Long, box: Dp) {
-    val move = pet.justTapped(now)
+    val move = pet.justMoved(now)
     val frames = move?.let { PetMoves.frames(pet.species, pet.stage, it) }
     if (move != null && frames != null) {
         // The full width, so the pet has room to run.
@@ -232,34 +249,53 @@ private fun Sprite(pet: Pet, mood: Mood, now: Long, box: Dp) {
     }
 }
 
-/**
- * 2×2: only the pet, as big as fits. A tap on it does what it needs most (feed, play or clean),
- * the same as the one button the small widget used to have.
- */
+/** The pet with whatever it left at its side. The gift is a tap target of its own. */
 @Composable
-private fun Small(pet: Pet, mood: Mood, now: Long, width: Dp, height: Dp) {
-    val what = pet.mostNeeded(now)
-    val label = "${what.label} ${pet.name}"
-    val box = (minOf(width, height) - 12.dp * 2).coerceIn(40.dp, 200.dp)
-    Box(
-        modifier = GlanceModifier.fillMaxSize()
-            .clickable(actionRunCallback<CareCallback>(actionParametersOf(CareCallback.CARE to what.name)))
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Sprite(pet, mood, now, box)
+private fun PetAndGift(pet: Pet, mood: Mood, gift: Gift?, now: Long, box: Dp, label: String, tap: Action, modifier: GlanceModifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.BottomEnd) {
+        Box(
+            modifier = GlanceModifier.fillMaxSize().clickable(tap).semantics { contentDescription = label },
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Sprite(pet, mood, now, box)
+        }
+        if (gift != null) {
+            Box(
+                modifier = GlanceModifier.size(48.dp).clickable(actionRunCallback<GiftCallback>())
+                    .semantics { contentDescription = "Pick up the ${gift.label}" },
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Image(provider = ImageProvider(PetArt.of(gift)), contentDescription = null, modifier = GlanceModifier.size(40.dp))
+            }
+        }
     }
 }
 
+private fun careAction(what: Care) = actionRunCallback<CareCallback>(actionParametersOf(CareCallback.CARE to what.name))
+
+/** 2×2: only the pet, as big as fits. A tap on it does what it needs most, or strokes it when it needs nothing. */
 @Composable
-private fun Large(pet: Pet, mood: Mood, now: Long, zone: ZoneId, width: Dp, height: Dp) {
-    Column(modifier = GlanceModifier.fillMaxWidth()) {
+private fun Small(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, width: Dp, height: Dp) {
+    val what = pet.smallTap(now, zone)
+    val label = "${what?.label ?: "Stroke"} ${pet.name}"
+    val box = (minOf(width, height) - 12.dp * 2).coerceIn(40.dp, 200.dp)
+    val tap = if (what != null) careAction(what) else actionRunCallback<StrokeCallback>()
+    PetAndGift(pet, mood, gift, now, box, label, tap, GlanceModifier.fillMaxSize())
+}
+
+@Composable
+private fun Large(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, width: Dp, height: Dp) {
+    // The name opens the album of what the pet has given you.
+    Column(modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current)))) {
         Text(pet.name, style = TextStyle(color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         Text(petLine(pet, now, zone), style = TextStyle(color = Look.muted, fontSize = 11.sp), maxLines = 1)
     }
     // What's left after the name, bars and buttons goes to the picture.
     val box = (height - 12.dp * 2 - 36.dp - 54.dp - 52.dp - 8.dp).coerceIn(48.dp, 220.dp)
-    Sprite(pet, mood, now, box)
+    PetAndGift(
+        pet, mood, gift, now, box, "Stroke ${pet.name}", actionRunCallback<StrokeCallback>(),
+        GlanceModifier.fillMaxWidth().height(box),
+    )
     val track = (width - 12.dp * 2 - 46.dp).coerceAtLeast(20.dp)
     Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Need("Food", pet.food, Color(0xFFD99400), track)
@@ -301,7 +337,7 @@ private fun CareButton(pet: Pet, what: Care, urgent: Boolean, modifier: GlanceMo
     val label = "${what.label} ${pet.name}"
     Box(
         modifier = modifier.height(48.dp)
-            .clickable(actionRunCallback<CareCallback>(actionParametersOf(CareCallback.CARE to what.name)))
+            .clickable(careAction(what))
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

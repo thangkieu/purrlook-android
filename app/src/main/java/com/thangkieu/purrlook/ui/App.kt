@@ -54,8 +54,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.ThemeMode
 import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.widgets.PetAlbumActivity
 import com.thangkieu.purrlook.widgets.Widgets
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -143,6 +145,10 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                 BackupSettings()
                 Overline("Backup file", Modifier.padding(top = 8.dp))
                 BackupFileSettings()
+                if (saved.value?.pets.orEmpty().isNotEmpty()) {
+                    Overline("Pet album", Modifier.padding(top = 8.dp))
+                    PetAlbumRow(saved.value?.gifts.orEmpty().count { it.value > 0 })
+                }
                 Overline("Lock screen widget", Modifier.padding(top = 8.dp))
                 LockStatus()
                 Overline("About", Modifier.padding(top = 8.dp))
@@ -199,6 +205,16 @@ private fun KeyRow() {
         androidx.compose.material3.OutlinedButton(onClick = { open = !open }) { Text(if (open) "Close" else if (s.ltaKey.isNotBlank()) "Change" else "Add") }
     }
     if (open) KeyEditor(s, onSaved = { open = false })
+}
+
+/** How many gifts your pets have given you, with a button to see them. */
+@Composable
+private fun PetAlbumRow(found: Int) {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Hint("$found of ${Gift.entries.size} gifts found. Your pet leaves one the morning after a good day.", Modifier.weight(1f))
+        androidx.compose.material3.OutlinedButton(onClick = { context.startActivity(PetAlbumActivity.open(context)) }) { Text("Open") }
+    }
 }
 
 /** Whether the tap-to-lock widget can work yet, with a button to the setup steps. */
