@@ -234,7 +234,8 @@ jobs:
           tag="$GITHUB_REF_NAME"
           case "$tag" in *-*) kind=(--prerelease) ;; *) kind=(--latest) ;; esac
           notes=".github/release-notes/$tag.md"
-          if [ -f "$notes" ]; then text=(--notes-file "$notes"); else text=(--notes "Purrlook $tag"); fi
+          # Without written notes, say how to install it and list the pull requests since the last release.
+          if [ -f "$notes" ]; then text=(--notes-file "$notes"); else text=(--generate-notes --notes "Download \`purrlook.apk\` on your phone and open it to install or update."); fi
           if gh release view "$tag" >/dev/null 2>&1; then
             # The release page already exists (made with the tag): add this build's APK to it.
             gh release upload "$tag" purrlook.apk --clobber
