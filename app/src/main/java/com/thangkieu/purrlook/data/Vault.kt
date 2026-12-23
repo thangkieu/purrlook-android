@@ -2,6 +2,7 @@ package com.thangkieu.purrlook.data
 
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backup
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
@@ -12,8 +13,7 @@ data class VaultFile(val id: String, val name: String, val createdAt: String = "
 /** Where backups are kept: Purrlook's own folder in Google Drive, or a pretend one in tests. */
 interface Vault {
     suspend fun list(): List<VaultFile>
-    suspend fun text(id: String): String
-    suspend fun download(id: String, to: File)
+    suspend fun get(id: String): ByteArray
     suspend fun put(name: String, type: String, bytes: ByteArray)
     suspend fun delete(id: String)
 }
@@ -21,9 +21,9 @@ interface Vault {
 /** A problem to show as it is. */
 class BackupProblem(message: String) : IOException(message)
 
-/** A backup as text, the same in Google Drive and in a backup file. */
+/** A backup as text, the same in Google Drive (once unlocked) and in a backup file. */
 object BackupJson {
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun write(backup: Backup): ByteArray = json.encodeToString(Backup.serializer(), backup).encodeToByteArray()
 
@@ -39,50 +39,66 @@ object BackupJson {
     }
 }
 
-/** The steps of a backup and a restore, apart from Android so they can be tested. */
+/** The steps of a Google Drive backup and restore, apart from Android so they can be tested. */
 class BackupSteps(private val vault: Vault, private val photos: File) {
-    /** The newest backup in the folder, or null when there is none. */
-    suspend fun latest(files: List<VaultFile>? = null): Backup? {
-        val file = manifests(files ?: vault.list()).firstOrNull() ?: return null
-        return BackupJson.read(vault.text(file.id))
+
+    /** The newest backup in the folder, still locked, or null when there is none. */
+    suspend fun latest(files: List<VaultFile>? = null): Sealed? {
+        val file = (files ?: vault.list()).filter { it.name == SEALED }.maxByOrNull { it.createdAt } ?: return null
+        val sealed = try {
+            BackupJson.json.decodeFromString(Sealed.serializer(), vault.get(file.id).decodeToString())
+        } catch (e: IllegalArgumentException) {
+            throw BackupProblem("This version of Purrlook can't read the backup. Update Purrlook and try again.")
+        }
+        if (sealed.format > Sealed.FORMAT) throw BackupProblem("The backup was made by a newer Purrlook. Update Purrlook and try again.")
+        return sealed
     }
 
     /**
-     * Saves [state] and the photos Drive doesn't have yet. Returns null when saved, or the backup already
-     * there when another install made it and [replace] is off. The old backup goes only once the new one is in.
+     * Saves [state] and the photos Drive doesn't have yet, all locked with [lock]. Returns null when saved,
+     * or the backup already there when another install made it and [replace] is off. The old backup goes
+     * only once the new one is in, so a new password that fails halfway leaves the old backup whole.
      */
-    suspend fun save(state: AppState, install: String, now: Long, replace: Boolean): Backup? {
+    suspend fun save(state: AppState, install: String, now: Long, lock: Lock, replace: Boolean): Sealed? {
         val before = vault.list()
         if (!replace) latest(before)?.takeIf { it.install != install }?.let { return it }
         val backup = Backup.of(state, install, now)
         val there = before.map { it.name }.toSet()
-        for (name in backup.photos - there) {
+        val wanted = backup.photos.associateBy { photoName(lock, it) }
+        for ((remote, name) in wanted) {
             val f = File(photos, name)
-            if (f.exists()) vault.put(name, "image/jpeg", f.readBytes())
+            if (remote !in there && f.exists()) vault.put(remote, BINARY, lock.close(f.readBytes(), remote))
         }
-        vault.put(MANIFEST, "application/json", BackupJson.write(backup))
+        val sealed = BackupJson.json.encodeToString(Sealed.serializer(), Sealed.of(backup, lock))
+        vault.put(SEALED, "application/json", sealed.encodeToByteArray())
         // Tidying up can wait for the next backup if it fails.
-        val old = before.filter { it.name == MANIFEST || it.name !in backup.photos }
-        for (f in old) runCatching { vault.delete(f.id) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        for (f in before.filter { it.name !in wanted }) {
+            runCatching { vault.delete(f.id) }.onFailure { if (it is CancellationException) throw it }
+        }
         return null
     }
 
     /**
-     * Fetches the newest backup's photos, then returns it. Nothing on the phone changes until every photo
-     * is here; a photo that never reached Drive is skipped.
+     * Unlocks [sealed] and fetches its photos, then returns it. Nothing Purrlook shows changes until every
+     * photo is here; a photo that never reached Drive is skipped. Throws [WrongPassword] before fetching any.
      */
-    suspend fun fetch(): Backup {
-        val files = vault.list()
-        val backup = latest(files) ?: throw BackupProblem("There's no Purrlook backup in this Google account.")
-        val byName = files.associateBy { it.name }
+    suspend fun fetch(sealed: Sealed, lock: Lock): Backup {
+        val backup = sealed.open(lock)
+        val byName = vault.list().associateBy { it.name }
         photos.mkdirs()
         for (name in backup.photos) {
             val to = File(photos, name)
-            val from = byName[name] ?: continue
+            val remote = photoName(lock, name)
+            val from = byName[remote] ?: continue
             if (to.exists()) continue
+            val plain = try {
+                lock.open(vault.get(from.id), remote)
+            } catch (e: WrongPassword) {
+                throw BackupProblem("A photo in the backup is damaged, so nothing was restored.")
+            }
             val part = File(photos, "$name.part")
             try {
-                vault.download(from.id, part)
+                part.writeBytes(plain)
                 if (!part.renameTo(to)) throw IOException("Couldn't save a photo")
             } finally {
                 part.delete()
@@ -91,9 +107,13 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
         return backup
     }
 
-    private fun manifests(files: List<VaultFile>) = files.filter { it.name == MANIFEST }.sortedByDescending { it.createdAt }
+    private fun photoName(lock: Lock, name: String) = "${lock.tag}.$name"
 
     companion object {
+        /** The backup inside an exported zip. */
         const val MANIFEST = "purrlook-backup.json"
+        /** The locked backup in Google Drive. */
+        const val SEALED = "purrlook-backup.locked"
+        private const val BINARY = "application/octet-stream"
     }
 }

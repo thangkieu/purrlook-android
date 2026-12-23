@@ -9,7 +9,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -43,14 +42,8 @@ class Drive(private val token: String, private val base: String = "https://www.g
         return out
     }
 
-    override suspend fun text(id: String): String =
-        call("GET", "/drive/v3/files/$id?alt=media") { it.inputStream.use { s -> s.readBytes().decodeToString() } }
-
-    override suspend fun download(id: String, to: File) {
-        call("GET", "/drive/v3/files/$id?alt=media") { c ->
-            c.inputStream.use { from -> to.outputStream().use { from.copyTo(it) } }
-        }
-    }
+    override suspend fun get(id: String): ByteArray =
+        call("GET", "/drive/v3/files/$id?alt=media") { it.inputStream.use { s -> s.readBytes() } }
 
     override suspend fun put(name: String, type: String, bytes: ByteArray) {
         val about = buildJsonObject {

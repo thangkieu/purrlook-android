@@ -7,12 +7,15 @@ import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Watchlist
+import com.thangkieu.purrlook.data.BackupJson
 import com.thangkieu.purrlook.data.BackupProblem
 import com.thangkieu.purrlook.data.BackupSteps
 import com.thangkieu.purrlook.data.Drive
 import com.thangkieu.purrlook.data.HttpException
+import com.thangkieu.purrlook.data.Lock
 import com.thangkieu.purrlook.data.Vault
 import com.thangkieu.purrlook.data.VaultFile
+import com.thangkieu.purrlook.data.WrongPassword
 import com.thangkieu.purrlook.data.ZipBackup
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -38,10 +41,9 @@ class BackupTest {
         var failOn: String? = null
         private var n = 0
         override suspend fun list() = files.values.map { it.first }
-        override suspend fun text(id: String) = files.getValue(id).second.decodeToString()
-        override suspend fun download(id: String, to: File) {
+        override suspend fun get(id: String): ByteArray {
             if (files.getValue(id).first.name == failOn) throw IOException("cut off")
-            to.writeBytes(files.getValue(id).second)
+            return files.getValue(id).second
         }
         override suspend fun put(name: String, type: String, bytes: ByteArray) {
             if (name == failOn) throw IOException("cut off")
@@ -64,16 +66,22 @@ class BackupTest {
 
     private fun phone(vararg photos: String): File = tmp.newFolder().also { d -> photos.forEach { File(d, it).writeText("photo $it") } }
 
+    private val lock = Lock.of("mèo mun 9", ByteArray(16) { 1 }, 100_000)
+    private fun remote(name: String, l: Lock = lock) = "${l.tag}.$name"
+    private suspend fun BackupSteps.fetchLatest(l: Lock = lock) = fetch(latest()!!, l)
+
     @Test fun aNewPhoneGetsEverythingBackButTheKeyAndWidgets() = runBlocking {
         val vault = Pretend()
-        assertNull(BackupSteps(vault, phone("one.jpg", "two.jpg")).save(state, "old", 5, replace = false))
-        val saved = vault.files.values.single { it.first.name == BackupSteps.MANIFEST }.second.decodeToString()
-        assertFalse(saved.contains("secret-key"))
-        assertFalse(saved.contains("103.8"))
+        assertNull(BackupSteps(vault, phone("one.jpg", "two.jpg")).save(state, "old", 5, lock, replace = false))
 
         val dir = phone()
-        val backup = BackupSteps(vault, dir).fetch()
+        val steps = BackupSteps(vault, dir)
+        // A new phone has only the password.
+        val backup = steps.fetchLatest(steps.latest()!!.lockFor("mèo mun 9"))
         assertEquals("photo two.jpg", File(dir, "two.jpg").readText())
+        val text = String(BackupJson.write(backup))
+        assertFalse(text.contains("secret-key"))
+        assertFalse(text.contains("103.8"))
         val mine = AppState(ltaKey = "mine", widgetAlbum = mapOf(9 to "fav")).migrated()
         val after = backup.over(mine, backup.photos)
         assertEquals(state.watchlists, after.watchlists)
@@ -84,24 +92,70 @@ class BackupTest {
         assertEquals(mapOf(9 to "fav"), after.widgetAlbum)
     }
 
+    @Test fun nothingInDriveCanBeReadWithoutThePassword() = runBlocking {
+        val vault = Pretend()
+        val dir = phone()
+        BackupSteps(vault, phone("one.jpg", "two.jpg")).save(state, "old", 5, lock, replace = false)
+        for ((f, bytes) in vault.files.values) {
+            val t = bytes.toString(Charsets.ISO_8859_1)
+            assertFalse(f.name, listOf("VOO", "Home", "Mimi", "photo one", "photo two").any { it in t })
+        }
+        val steps = BackupSteps(vault, dir)
+        val wrong = steps.latest()!!.lockFor("meo mun 9")
+        assertTrue(runCatching { steps.fetchLatest(wrong) }.exceptionOrNull() is WrongPassword)
+        assertEquals(0, dir.list()!!.size)
+    }
+
+    @Test fun aChangedBackupOrPhotoIsRefused() = runBlocking {
+        val vault = Pretend()
+        BackupSteps(vault, phone("one.jpg", "two.jpg")).save(state, "old", 5, lock, replace = false)
+        val steps = BackupSteps(vault, phone())
+        assertTrue(runCatching { steps.latest()!!.copy(madeAt = 99).open(lock) }.exceptionOrNull() is WrongPassword)
+        // Two photos swapped around in Drive.
+        val (a, b) = listOf("one.jpg", "two.jpg").map { n -> vault.files.values.single { it.first.name == remote(n) } }
+        vault.files[a.first.id] = a.first to b.second
+        assertTrue(runCatching { steps.fetchLatest() }.exceptionOrNull() is BackupProblem)
+    }
+
+    @Test fun aNewPasswordLocksEverythingAgain() = runBlocking {
+        val vault = Pretend()
+        val steps = BackupSteps(vault, phone("one.jpg", "two.jpg"))
+        steps.save(state, "a", 5, lock, replace = false)
+        val newer = Lock.of("another one", ByteArray(16) { 2 }, 100_000)
+        steps.save(state, "a", 6, newer, replace = false)
+        assertEquals(listOf(remote("one.jpg", newer), remote("two.jpg", newer), BackupSteps.SEALED).sorted(), vault.names())
+        assertFalse(steps.latest()!!.fits(lock))
+        val dir = phone()
+        BackupSteps(vault, dir).fetchLatest(newer)
+        assertEquals("photo one.jpg", File(dir, "one.jpg").readText())
+    }
+
+    @Test fun theSamePasswordTypedTwoWaysIsTheSame() {
+        val salt = ByteArray(16)
+        assertEquals(Lock.of("m\u00E8o", salt, 100_000).saved(), Lock.of("me\u0300o", salt, 100_000).saved())
+        assertEquals(lock.saved(), Lock.restore(lock.saved())!!.saved())
+        assertNull(Lock.restore("junk"))
+        assertNull(Lock.restore(null))
+    }
+
     @Test fun anotherPhonesBackupIsNotOverwrittenUnlessAsked() = runBlocking {
         val vault = Pretend()
         val steps = BackupSteps(vault, phone("one.jpg", "two.jpg"))
-        steps.save(state, "old", 5, replace = false)
+        steps.save(state, "old", 5, lock, replace = false)
         val before = vault.files.toMap()
-        assertEquals("old", steps.save(AppState().migrated(), "new", 6, replace = false)?.install)
+        assertEquals("old", steps.save(AppState().migrated(), "new", 6, lock, replace = false)?.install)
         assertEquals(before, vault.files.toMap())
-        assertNull(steps.save(AppState().migrated(), "new", 6, replace = true))
+        assertNull(steps.save(AppState().migrated(), "new", 6, lock, replace = true))
         assertEquals("new", steps.latest()?.install)
     }
 
     @Test fun photosGoUpOnceAndLeaveWithTheAlbum() = runBlocking {
         val vault = Pretend()
         val steps = BackupSteps(vault, phone("one.jpg", "two.jpg"))
-        steps.save(state, "a", 5, replace = false)
-        val first = vault.files.entries.single { it.value.first.name == "one.jpg" }.key
-        steps.save(state.copy(albums = listOf(Album("fav", "Favourites", listOf("one.jpg")))), "a", 6, replace = false)
-        assertEquals(listOf("one.jpg", BackupSteps.MANIFEST), vault.names())
+        steps.save(state, "a", 5, lock, replace = false)
+        val first = vault.files.entries.single { it.value.first.name == remote("one.jpg") }.key
+        steps.save(state.copy(albums = listOf(Album("fav", "Favourites", listOf("one.jpg")))), "a", 6, lock, replace = false)
+        assertEquals(listOf(remote("one.jpg"), BackupSteps.SEALED).sorted(), vault.names())
         assertTrue(first in vault.files)
         assertEquals(6L, steps.latest()?.madeAt)
     }
@@ -109,28 +163,31 @@ class BackupTest {
     @Test fun aBackupCutOffHalfwayKeepsTheOldOne() {
         val vault = Pretend()
         val steps = BackupSteps(vault, phone("one.jpg", "two.jpg"))
-        runBlocking { steps.save(state, "a", 5, replace = false) }
-        vault.failOn = BackupSteps.MANIFEST
-        assertThrows(IOException::class.java) { runBlocking { steps.save(state.copy(albums = emptyList()), "a", 6, replace = false) } }
-        assertEquals(5L, runBlocking { steps.latest() }?.madeAt)
-        assertEquals(listOf("one.jpg", BackupSteps.MANIFEST, "two.jpg"), vault.names())
+        runBlocking { steps.save(state, "a", 5, lock, replace = false) }
+        val names = vault.names()
+        val newer = Lock.of("another one", ByteArray(16) { 2 }, 100_000)
+        vault.failOn = remote("two.jpg", newer)
+        assertThrows(IOException::class.java) { runBlocking { steps.save(state, "a", 6, newer, replace = false) } }
+        vault.failOn = null
+        assertTrue(vault.names().containsAll(names))
+        assertEquals(state.watchlists, runBlocking { steps.fetchLatest() }.watchlists)
     }
 
     @Test fun aRestoreCutOffHalfwayLeavesNoBrokenPhoto() {
         val vault = Pretend()
-        runBlocking { BackupSteps(vault, phone("one.jpg", "two.jpg")).save(state, "a", 5, replace = false) }
-        vault.failOn = "two.jpg"
+        runBlocking { BackupSteps(vault, phone("one.jpg", "two.jpg")).save(state, "a", 5, lock, replace = false) }
+        vault.failOn = remote("two.jpg")
         val dir = phone()
-        assertThrows(IOException::class.java) { runBlocking { BackupSteps(vault, dir).fetch() } }
+        assertThrows(IOException::class.java) { runBlocking { BackupSteps(vault, dir).fetchLatest() } }
         assertFalse(File(dir, "two.jpg").exists())
         assertFalse(File(dir, "two.jpg.part").exists())
     }
 
     @Test fun aPhotoThatNeverReachedDriveIsDropped() = runBlocking {
         val vault = Pretend()
-        BackupSteps(vault, phone("one.jpg")).save(state, "a", 5, replace = false)
+        BackupSteps(vault, phone("one.jpg")).save(state, "a", 5, lock, replace = false)
         val dir = phone()
-        val backup = BackupSteps(vault, dir).fetch()
+        val backup = BackupSteps(vault, dir).fetchLatest()
         val have = backup.photos.filter { File(dir, it).exists() }.toSet()
         assertEquals(listOf("one.jpg"), backup.over(AppState(), have).albums.single().photos)
     }
@@ -142,10 +199,12 @@ class BackupTest {
 
     @Test fun aNewerBackupAsksForAnUpdate() {
         val vault = Pretend()
-        runBlocking { vault.put(BackupSteps.MANIFEST, "application/json", """{"version":99,"install":"a","madeAt":1}""".encodeToByteArray()) }
+        val newer = """{"format":99,"install":"a","madeAt":1,"salt":"","rounds":1,"data":""}"""
+        runBlocking { vault.put(BackupSteps.SEALED, "application/json", newer.encodeToByteArray()) }
         val steps = BackupSteps(vault, phone())
-        assertThrows(BackupProblem::class.java) { runBlocking { steps.fetch() } }
-        assertThrows(BackupProblem::class.java) { runBlocking { steps.save(state, "a", 6, replace = false) } }
+        assertThrows(BackupProblem::class.java) { runBlocking { steps.latest() } }
+        assertThrows(BackupProblem::class.java) { runBlocking { steps.save(state, "a", 6, lock, replace = false) } }
+        assertThrows(BackupProblem::class.java) { BackupJson.read("""{"version":99,"install":"a","madeAt":1}""") }
     }
 
     private fun zip(s: AppState, dir: File) = java.io.ByteArrayOutputStream().also { ZipBackup.write(s, "a", 5, dir, it) }.toByteArray()

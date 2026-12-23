@@ -11,7 +11,6 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
-import com.thangkieu.purrlook.core.Backup
 import com.thangkieu.purrlook.work.BackupWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,10 +36,20 @@ data class DriveStatus(
     /** Why the last try didn't work, or a short "Restored." */
     val note: String? = null,
     /** Another install's backup, waiting for you to restore or replace it. */
-    val found: Backup? = null,
+    val found: Sealed? = null,
+    /** A password to ask for before going on. */
+    val ask: Ask? = null,
     /** Google's own sign-in screen, waiting to be opened. */
     val signIn: PendingIntent? = null,
 )
+
+/** Which password Settings asks for. */
+sealed interface Ask {
+    /** A new password, to lock backups from now on. */
+    data object New : Ask
+    /** The password of the backup in Drive. [wrong] after a try that didn't open it. */
+    data class Unlock(val backup: Sealed, val wrong: Boolean = false) : Ask
+}
 
 /** Google Drive backup: signing in, backing up each day, and restoring. */
 object DriveBackup {
@@ -54,8 +63,12 @@ object DriveBackup {
     private val now = MutableStateFlow(DriveStatus())
     val status: StateFlow<DriveStatus> = now
 
-    /** What to go on with once you've signed in. */
+    /** What to go on with once you've signed in, or typed a password. */
     private var waiting: Job? = null
+
+    /** The key made from your password, kept in Purrlook's private storage so the daily backup can run. */
+    private fun lock(context: Context): Lock? = Lock.restore(prefs(context).getString("lock", null))
+    private fun keep(context: Context, lock: Lock) = prefs(context).edit().putString("lock", lock.saved()).apply()
 
     fun load(context: Context) {
         val p = prefs(context)
@@ -70,18 +83,15 @@ object DriveBackup {
     /** Runs in the background, so closing Settings doesn't stop it. */
     fun start(context: Context, job: Job) {
         val app = context.applicationContext
+        background(app, if (job == Job.Restore) "Restoring…" else "Backing up…") { go(app, job) }
+    }
+
+    private fun background(app: Context, doing: String, work: suspend () -> Unit) {
         if (now.value.busy != null) return
-        now.update { it.copy(busy = if (job == Job.Restore) "Restoring…" else "Backing up…", note = null, found = null) }
+        now.update { it.copy(busy = doing, note = null, found = null, ask = null) }
         scope.launch {
             try {
-                val auth = authorize(app)
-                val pending = auth.pendingIntent
-                if (auth.hasResolution() && pending != null) {
-                    waiting = job
-                    now.update { it.copy(signIn = pending) }
-                } else {
-                    work(app, job, auth.accessToken)
-                }
+                work()
             } catch (e: Exception) {
                 fail(app, words(e))
             } finally {
@@ -89,6 +99,49 @@ object DriveBackup {
             }
         }
     }
+
+    private suspend fun go(app: Context, job: Job) {
+        val auth = authorize(app)
+        val pending = auth.pendingIntent
+        if (auth.hasResolution() && pending != null) {
+            waiting = job
+            now.update { it.copy(signIn = pending) }
+        } else {
+            work(app, job, auth.accessToken)
+        }
+    }
+
+    fun changePassword() {
+        waiting = Job.Save
+        now.update { it.copy(ask = Ask.New, note = null) }
+    }
+
+    /** You typed the password asked for: go on with the backup or restore. */
+    fun password(context: Context, ask: Ask, password: String) {
+        val app = context.applicationContext
+        when (ask) {
+            Ask.New -> {
+                val job = waiting ?: Job.Save
+                background(app, "Backing up…") {
+                    keep(app, Lock.new(password))
+                    go(app, job)
+                }
+            }
+            is Ask.Unlock -> background(app, "Restoring…") {
+                val lock = ask.backup.lockFor(password)
+                try {
+                    ask.backup.open(lock)
+                    // The password is right, so this phone uses it from now on.
+                    keep(app, lock)
+                    go(app, Job.Restore)
+                } catch (e: WrongPassword) {
+                    now.update { it.copy(ask = ask.copy(wrong = true)) }
+                }
+            }
+        }
+    }
+
+    fun cancelPassword() = now.update { it.copy(ask = null) }
 
     /** Google's sign-in screen has been opened, so it isn't opened twice. */
     fun signInShown() = now.update { it.copy(signIn = null) }
@@ -149,10 +202,20 @@ object DriveBackup {
 
     private suspend fun save(context: Context, steps: BackupSteps, replace: Boolean) {
         val at = System.currentTimeMillis()
-        val other = withContext(Dispatchers.IO) { steps.save(Store.get(context), install(context), at, replace) }
+        val lock = lock(context)
+        val other = withContext(Dispatchers.IO) {
+            if (lock != null) steps.save(Store.get(context), install(context), at, lock, replace)
+            // No password yet. If the account already holds a backup, you may want that one instead of a new password.
+            else if (replace) null else steps.latest()?.takeIf { it.install != install(context) }
+        }
         if (other != null) {
             fail(context, "This Google account holds a backup from another phone or an earlier install.")
             now.update { it.copy(found = other) }
+            return
+        }
+        if (lock == null) {
+            waiting = if (replace) Job.Replace else Job.Save
+            now.update { it.copy(ask = Ask.New) }
             return
         }
         prefs(context).edit().putBoolean("on", true).putLong("lastAt", at).remove("note").apply()
@@ -161,7 +224,14 @@ object DriveBackup {
     }
 
     private suspend fun restore(context: Context, steps: BackupSteps) {
-        val backup = withContext(Dispatchers.IO) { steps.fetch() }
+        val sealed = withContext(Dispatchers.IO) { steps.latest() }
+            ?: throw BackupProblem("There's no Purrlook backup in this Google account.")
+        val lock = lock(context)
+        if (lock == null || !sealed.fits(lock)) {
+            now.update { it.copy(ask = Ask.Unlock(sealed)) }
+            return
+        }
+        val backup = withContext(Dispatchers.IO) { steps.fetch(sealed, lock) }
         Restore.apply(context, backup)
         // From here on this phone keeps the backup up to date.
         runCatching { save(context, steps, replace = true) }.onFailure { if (it is CancellationException) throw it }
@@ -180,6 +250,7 @@ object DriveBackup {
 
     private fun words(e: Exception): String = when {
         e is BackupProblem -> e.message.orEmpty()
+        e is WrongPassword -> "The backup can't be opened. It may be damaged."
         e is ApiException && e.statusCode == CommonStatusCodes.DEVELOPER_ERROR ->
             "Google doesn't know this build of Purrlook yet. Its signing key has to be added in Google Cloud."
         e is ApiException && e.statusCode == CommonStatusCodes.CANCELED -> "Sign-in was cancelled."
