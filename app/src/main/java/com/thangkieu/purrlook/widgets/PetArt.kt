@@ -78,6 +78,6 @@ object PetArt {
         Gift.National -> R.drawable.pet_gift_national
     }
 
-    /** A baby is drawn at 75% of its box; young and adult fill it. */
-    fun scale(stage: Stage): Float = if (stage == Stage.Baby) 0.75f else 1f
+    /** The puppy fills its picture, so it is shown at 75% of its box. The kitten is already drawn small in its own. */
+    fun scale(species: Species, stage: Stage): Float = if (species == Species.Dog && stage == Stage.Baby) 0.75f else 1f
 }

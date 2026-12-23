@@ -32,7 +32,7 @@ class PetWidgetTest {
     private lateinit var view: AppWidgetHostView
     private var id = 0
 
-    private fun place(width: Int, height: Int, food: Double, careDays: Int = 0) {
+    private fun place(width: Int, height: Int, food: Double, careDays: Int = 0, species: Species = Species.Cat) {
         inst.runOnMainSync {
             host = AppWidgetHost(ctx, 4646)
             host.startListening()
@@ -42,8 +42,8 @@ class PetWidgetTest {
         runBlocking {
             Store.update(ctx) { st ->
                 st.copy(
-                    pets = st.pets + (Species.Cat to Pet(Species.Cat, "Miu", food = food, fun_ = 60.0, clean = 70.0, savedAt = now, careDays = careDays)),
-                    widgetPet = st.widgetPet + (id to Species.Cat),
+                    pets = st.pets + (species to Pet(species, "Miu", food = food, fun_ = 60.0, clean = 70.0, savedAt = now, careDays = careDays)),
+                    widgetPet = st.widgetPet + (id to species),
                 )
             }
         }
@@ -138,7 +138,6 @@ class PetWidgetTest {
 
     @Test
     fun aTapPlaysAMoveThenThePetIsStillAgain() {
-        // A young cat: the one with drawn moves.
         place(300, 340, food = 60.0, careDays = 5)
         assertTrue("large widget never showed", waitFor("large") { "Play" in texts() })
         fun moving() = onMain { all().any { it.id == R.id.pet_move } }
@@ -158,7 +157,7 @@ class PetWidgetTest {
 
     @Test
     fun aPetWithoutDrawnMovesKeepsItsStillPicture() {
-        place(300, 340, food = 30.0)
+        place(300, 340, food = 30.0, species = Species.Dog)
         assertTrue("large widget never showed", waitFor("large") { "Feed" in texts() })
         val feed = onMain {
             var v: View? = all().firstOrNull { it.contentDescription?.toString() == "Feed Miu" }
@@ -168,6 +167,27 @@ class PetWidgetTest {
         assertTrue("Feed takes a tap", onMain { feed?.performClick() == true })
         assertTrue("eating picture", waitFor("eating") { names().contains("Miu, eating") })
         assertTrue("no move", onMain { all().none { it.id == R.id.pet_move } })
+    }
+
+    @Test
+    fun largerTextIsNotCutOff() {
+        fun shell(command: String) = inst.uiAutomation.executeShellCommand(command).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+        shell("settings put system font_scale 1.3")
+        try {
+            assertTrue("larger text is on", waitFor("font scale") { ctx.resources.configuration.fontScale > 1.2f })
+            place(300, 340, food = 60.0, careDays = 5)
+            assertTrue("large widget never showed", waitFor("large") { "Clean" in texts() })
+            val cut = onMain {
+                all().filterIsInstance<TextView>().filter { t ->
+                    val seen = android.graphics.Rect()
+                    val needs = (t.layout?.height ?: 0) + t.totalPaddingTop + t.totalPaddingBottom
+                    !t.getLocalVisibleRect(seen) || seen.height() < needs
+                }.map { "${it.text}: ${it.height} of ${it.layout?.height}" }
+            }
+            assertTrue("cut off: $cut", cut.isEmpty())
+        } finally {
+            shell("settings put system font_scale 1.0")
+        }
     }
 
     private fun tapOn(description: String): Boolean = onMain {
