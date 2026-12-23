@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Play: the ball at the pet's feet on the way home. -->
-<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
-    <alpha android:duration="1" android:interpolator="@android:anim/linear_interpolator" android:startOffset="2000" android:fromAlpha="0" android:toAlpha="1" />
-</set>
