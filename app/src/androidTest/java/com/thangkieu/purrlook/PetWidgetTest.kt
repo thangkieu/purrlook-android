@@ -170,6 +170,27 @@ class PetWidgetTest {
         assertTrue("no move", onMain { all().none { it.id == R.id.pet_move } })
     }
 
+    @Test
+    fun largerTextIsNotCutOff() {
+        fun shell(command: String) = inst.uiAutomation.executeShellCommand(command).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+        shell("settings put system font_scale 1.3")
+        try {
+            assertTrue("larger text is on", waitFor("font scale") { ctx.resources.configuration.fontScale > 1.2f })
+            place(300, 340, food = 60.0, careDays = 5)
+            assertTrue("large widget never showed", waitFor("large") { "Clean" in texts() })
+            val cut = onMain {
+                all().filterIsInstance<TextView>().filter { t ->
+                    val seen = android.graphics.Rect()
+                    val needs = (t.layout?.height ?: 0) + t.totalPaddingTop + t.totalPaddingBottom
+                    !t.getLocalVisibleRect(seen) || seen.height() < needs
+                }.map { "${it.text}: ${it.height} of ${it.layout?.height}" }
+            }
+            assertTrue("cut off: $cut", cut.isEmpty())
+        } finally {
+            shell("settings put system font_scale 1.0")
+        }
+    }
+
     private fun tapOn(description: String): Boolean = onMain {
         var v: View? = all().firstOrNull { it.contentDescription?.toString() == description }
         while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View

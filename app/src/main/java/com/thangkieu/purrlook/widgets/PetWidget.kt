@@ -286,21 +286,23 @@ private fun Small(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, wi
 
 @Composable
 private fun Large(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, width: Dp, height: Dp) {
-    // The name opens the album of what the pet has given you. It reaches up to the widget's edge, for a 48dp target.
+    // The name opens the album of what the pet has given you. It reaches up to the widget's edge, for a 48dp
+    // target, and is as tall as the phone's text needs.
     Column(
-        modifier = GlanceModifier.fillMaxWidth().height(48.dp)
+        modifier = GlanceModifier.fillMaxWidth()
             .clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 12.dp),
     ) {
         Text(pet.name, style = TextStyle(color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         Text(petLine(pet, now, zone), style = TextStyle(color = Look.muted, fontSize = 11.sp), maxLines = 1)
     }
     // What's left after the name, bars and buttons goes to the picture.
-    val box = (height - 12.dp * 2 - 36.dp - 54.dp - 52.dp - 8.dp).coerceIn(48.dp, 220.dp)
+    val text = textScale()
+    val box = (height - 12.dp * 2 - 36.dp * text - 54.dp * text - 52.dp - 8.dp).coerceIn(48.dp, 220.dp)
     PetAndGift(
         pet, mood, gift, now, box, "Stroke ${pet.name}", actionRunCallback<StrokeCallback>(),
         GlanceModifier.fillMaxWidth().height(box),
     )
-    val track = (width - 12.dp * 2 - 46.dp).coerceAtLeast(20.dp)
+    val track = (width - 12.dp * 2 - 4.dp - 42.dp * text).coerceAtLeast(20.dp)
     Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Need("Food", pet.food, Color(0xFFD99400), track)
         Need("Fun", pet.fun_, Color(0xFF3E7CC4), track)
@@ -316,6 +318,10 @@ private fun Large(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, wi
     }
 }
 
+/** How much larger than normal the phone's text is set, so the rows around it can grow with it. */
+@Composable
+private fun textScale(): Float = LocalContext.current.resources.configuration.fontScale.coerceAtLeast(1f)
+
 @Composable
 private fun Need(label: String, value: Double, color: Color, track: Dp) {
     val palette = LocalPalette.current
@@ -323,10 +329,10 @@ private fun Need(label: String, value: Double, color: Color, track: Dp) {
     val fill = if (low) palette.pair(Color(0xFFB42318), Color(0xFFFF9A8F)) else palette.pair(color, color)
     val spoken = "$label ${value.toInt()} out of 100"
     Row(
-        modifier = GlanceModifier.fillMaxWidth().height(16.dp).semantics { contentDescription = spoken },
+        modifier = GlanceModifier.fillMaxWidth().height(16.dp * textScale()).semantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = TextStyle(color = Look.muted, fontSize = 11.sp), maxLines = 1, modifier = GlanceModifier.width(42.dp))
+        Text(label, style = TextStyle(color = Look.muted, fontSize = 11.sp), maxLines = 1, modifier = GlanceModifier.width(42.dp * textScale()))
         Box(modifier = GlanceModifier.width(track).height(6.dp).cornerRadius(3.dp).background(Look.tag), contentAlignment = Alignment.CenterStart) {
             val w = track * (value / 100.0).toFloat().coerceIn(0f, 1f)
             if (w > 0.5.dp) Box(modifier = GlanceModifier.width(w).height(6.dp).cornerRadius(3.dp).background(fill)) {}
