@@ -43,7 +43,11 @@ git push origin v1.4.0
 - For custom release notes, add `.github/release-notes/v1.4.0.md` before tagging.
 - Every push to main still updates the rolling `latest` test build.
 
-The signing key is not in the repo. The workflow reads it from two repository secrets: `PURRLOOK_KEYSTORE_BASE64` (the keystore file as base64) and `PURRLOOK_KEYSTORE_PASSWORD`. Without them, builds of main and tags stop before publishing, because an APK signed with another key can't update the installed app. Keep a backup of the keystore somewhere safe.
+### The signing key
+
+The key is not in the repo. `scripts/make-signing-key.sh` made it, and the workflow reads it from two repository secrets, `PURRLOOK_KEYSTORE_BASE64` and `PURRLOOK_KEYSTORE_PASSWORD`. Up to build 93 the app was signed with an older key, so each build also carries proof that the old key handed over to the new one. That is how phones with the old app can update without losing data. Once a phone has a build with the new key, it refuses builds signed with only the old one.
+
+`SIGNER_SHA256` in `build.yml` pins the new key's certificate. Builds of main and tags stop before publishing if the key is missing or different. Keep a private backup of the keystore and password: without them the app can't be updated in place.
 
 ## Build it yourself
 

@@ -11,9 +11,6 @@ plugins {
 val releaseTag = System.getenv("GITHUB_REF_NAME")
     ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" && it.startsWith("v") }
 
-// The signing key lives in GitHub Actions secrets. Without it, builds use this computer's own debug key.
-val purrlookKeystore = System.getenv("PURRLOOK_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
-
 android {
     namespace = "com.thangkieu.purrlook"
     compileSdk = 35
@@ -28,26 +25,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // One key for test and release builds, so each new build installs over the last one.
-    signingConfigs {
-        if (purrlookKeystore != null) {
-            create("purrlook") {
-                storeFile = file(purrlookKeystore)
-                storePassword = System.getenv("PURRLOOK_KEYSTORE_PASSWORD")
-                keyAlias = "purrlook"
-                keyPassword = System.getenv("PURRLOOK_KEYSTORE_PASSWORD")
-            }
-        }
-    }
-
+    // Both builds get this computer's debug key. GitHub Actions signs the ones it publishes with the
+    // Purrlook key afterwards (scripts/sign-apk.sh), because Gradle can't sign with a changed key.
     buildTypes {
-        val signing = signingConfigs.findByName("purrlook") ?: signingConfigs.getByName("debug")
-        debug {
-            signingConfig = signing
-        }
         release {
             isMinifyEnabled = false
-            signingConfig = signing
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
