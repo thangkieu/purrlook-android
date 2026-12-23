@@ -7,6 +7,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// A v1.4.0 tag builds version 1.4.0. Every other build is a test build called 0.1.<run number>.
+val releaseTag = System.getenv("GITHUB_REF_NAME")
+    ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" && it.startsWith("v") }
+
 android {
     namespace = "com.thangkieu.purrlook"
     compileSdk = 35
@@ -15,25 +19,15 @@ android {
         applicationId = "com.thangkieu.purrlook"
         minSdk = 28
         targetSdk = 35
+        // The run number of the Build workflow, so it goes up with every build, tagged or not.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        versionName = releaseTag?.removePrefix("v") ?: ("0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0"))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // One shared key, kept in the repo, so each new build installs over the last one.
-    signingConfigs {
-        getByName("debug") {
-            storeFile = rootProject.file("keystore/purrlook.keystore")
-            storePassword = "android"
-            keyAlias = "purrlook"
-            keyPassword = "android"
-        }
-    }
-
+    // Both builds get this computer's debug key. GitHub Actions signs the ones it publishes with the
+    // Purrlook key afterwards (scripts/sign-apk.sh), because Gradle can't sign with a changed key.
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("debug")
-        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
