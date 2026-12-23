@@ -195,7 +195,8 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val pet = state.petFor(widgetId)
     val small = size.width < 220.dp || size.height < 220.dp
     Column(
-        modifier = GlanceModifier.fillMaxSize().background(Look.petGround).cornerRadius(24.dp).padding(12.dp),
+        modifier = GlanceModifier.fillMaxSize().background(Look.petGround).cornerRadius(24.dp)
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp, top = if (small || pet == null) 12.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (pet == null) {
@@ -285,8 +286,11 @@ private fun Small(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, wi
 
 @Composable
 private fun Large(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, width: Dp, height: Dp) {
-    // The name opens the album of what the pet has given you.
-    Column(modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current)))) {
+    // The name opens the album of what the pet has given you. It reaches up to the widget's edge, for a 48dp target.
+    Column(
+        modifier = GlanceModifier.fillMaxWidth().height(48.dp)
+            .clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 12.dp),
+    ) {
         Text(pet.name, style = TextStyle(color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         Text(petLine(pet, now, zone), style = TextStyle(color = Look.muted, fontSize = 11.sp), maxLines = 1)
     }
