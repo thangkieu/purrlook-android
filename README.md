@@ -20,6 +20,10 @@ Widgets update about every 15 minutes (Android's shortest interval), and the ↻
 
 Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore.
 
+**Google Drive backup:** turn it on in Settings and sign in with Google. Once a day Purrlook saves your watchlists, places, favourite buses, photo albums, pets, vegetarian days, lunar events and theme to its own hidden folder in your Drive; its permission covers that folder and nothing else in the Drive. Everything in it is locked on the phone (AES-256-GCM, with a key made from your password by PBKDF2) before it goes to Drive. You choose the password when you turn it on, and nobody can reset it: if you forget it and lose the phone, the backup can't be opened. Back up now, Restore and Change password are in the same place. The LTA key, the widgets on the home screen and the tic-tac-toe scores aren't in it. If the account already holds a backup from another phone or an earlier install, Purrlook asks before replacing it. To delete the backup, open Google Drive on the web, then Settings, Manage apps, Purrlook, Delete hidden app data. It works only in builds whose signing key is registered for `com.thangkieu.purrlook` in the Google Cloud project.
+
+**Backup file:** Export in Settings saves the same things as one zip, photos included, wherever you choose; Import reads it back on any phone. It needs no Google account. The zip isn't locked with a password.
+
 ## Install on your phone
 
 1. On your phone, open this repository's **Releases** page (signed in to GitHub) and download **purrlook.apk** from the newest version, such as v1.0.0 (or from **latest**, the newest test build, until the first version is out).
