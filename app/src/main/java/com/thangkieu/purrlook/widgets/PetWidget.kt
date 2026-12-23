@@ -1,6 +1,7 @@
 package com.thangkieu.purrlook.widgets
 
 import android.content.Context
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -13,10 +14,12 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -50,6 +53,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Care
 import com.thangkieu.purrlook.core.Mood
@@ -58,6 +62,7 @@ import com.thangkieu.purrlook.core.PetConfig
 import com.thangkieu.purrlook.core.Stage
 import com.thangkieu.purrlook.data.Store
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
@@ -70,14 +75,28 @@ class PetWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        PetClock.touch()
         val widgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(-1)
         val first = Store.get(context)
         provideContent {
             val state by Store.data(context).collectAsState(initial = first)
+            val now by PetClock.now.collectAsState()
             CompositionLocalProvider(LocalPalette provides Palette(state.lookFor(widgetId), state.backdropFor(widgetId))) {
-                PetContent(state, widgetId, System.currentTimeMillis())
+                PetContent(state, widgetId, now)
             }
         }
+    }
+}
+
+/**
+ * The time the pet widgets draw for. While Glance still has a widget open it redraws only when something
+ * it reads has changed, so without this the picture just after a tap could stay once its 3 seconds are up.
+ */
+internal object PetClock {
+    val now = MutableStateFlow(System.currentTimeMillis())
+
+    fun touch() {
+        now.value = System.currentTimeMillis()
     }
 }
 
@@ -106,17 +125,19 @@ object PetTick {
 
 class PetTickWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        PetClock.touch()
         runCatching { PetWidget().updateAll(applicationContext) }
         return Result.success()
     }
 }
 
-/** A tap on Feed, Play or Clean. The pet shows eating, playing or happy for about 3 seconds, then its usual picture. */
+/** A tap on Feed, Play or Clean. The pet bites, runs or shakes once, within about 3 seconds, then shows its usual picture. */
 class CareCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val what = parameters[CARE]?.let { name -> Care.entries.firstOrNull { it.name == name } } ?: return
         val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
-        val now = System.currentTimeMillis()
+        PetClock.touch()
+        val now = PetClock.now.value
         val zone = ZoneId.systemDefault()
         val state = Store.update(context) { st ->
             val species = st.widgetPet[id] ?: return@update st
@@ -126,6 +147,7 @@ class CareCallback : ActionCallback {
         PetWidget().updateAll(context)
         if (state.widgetPet[id] == null) return
         delay(PetConfig.JUST_TAPPED_MS + 200)
+        PetClock.touch()
         PetWidget().updateAll(context)
     }
 
@@ -171,8 +193,38 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     }
 }
 
+/**
+ * Prototype: the short move just after a tap, made only by moving the pictures there are. Feed bites,
+ * Play runs after a ball, Clean shakes off water. The launcher plays it once and it ends on a still pet.
+ */
+private fun moveViews(context: Context, pet: Pet, what: Care, mood: Mood, box: Dp): RemoteViews {
+    val layout = when (what) {
+        Care.Feed -> R.layout.widget_pet_bite
+        Care.Play -> R.layout.widget_pet_run
+        Care.Clean -> R.layout.widget_pet_shake
+    }
+    val views = RemoteViews(context.packageName, layout)
+    views.setContentDescription(R.id.pet_move, "${pet.name}, ${moodWords[mood]}")
+    views.setImageViewResource(R.id.pet_main, PetArt.of(pet.species, pet.stage, mood))
+    if (what == Care.Play) {
+        val running = PetArt.of(pet.species, pet.stage, Mood.Happy)
+        views.setImageViewResource(R.id.pet_out, running)
+        views.setImageViewResource(R.id.pet_back, running)
+    }
+    // A baby is smaller than its box; the space goes on top so its feet stay on the ground.
+    val top = box.value * (1 - PetArt.scale(pet.stage)) * context.resources.displayMetrics.density
+    views.setViewPadding(R.id.pet_move, 0, top.toInt(), 0, 0)
+    return views
+}
+
 @Composable
-private fun Sprite(pet: Pet, mood: Mood, box: Dp) {
+private fun Sprite(pet: Pet, mood: Mood, now: Long, box: Dp) {
+    val move = pet.justTapped(now)
+    if (move != null) {
+        // The full width, so the pet has room to run.
+        AndroidRemoteViews(moveViews(LocalContext.current, pet, move, mood, box), modifier = GlanceModifier.fillMaxWidth().height(box))
+        return
+    }
     val side = box * PetArt.scale(pet.stage)
     // Bottom centre of its box, whatever the size of the picture file.
     Box(modifier = GlanceModifier.size(box), contentAlignment = Alignment.BottomCenter) {
@@ -200,7 +252,7 @@ private fun Small(pet: Pet, mood: Mood, now: Long, width: Dp, height: Dp) {
             .semantics { contentDescription = label },
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Sprite(pet, mood, box)
+        Sprite(pet, mood, now, box)
     }
 }
 
@@ -212,7 +264,7 @@ private fun Large(pet: Pet, mood: Mood, now: Long, zone: ZoneId, width: Dp, heig
     }
     // What's left after the name, bars and buttons goes to the picture.
     val box = (height - 12.dp * 2 - 36.dp - 54.dp - 52.dp - 8.dp).coerceIn(48.dp, 220.dp)
-    Sprite(pet, mood, box)
+    Sprite(pet, mood, now, box)
     val track = (width - 12.dp * 2 - 46.dp).coerceAtLeast(20.dp)
     Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Need("Food", pet.food, Color(0xFFD99400), track)

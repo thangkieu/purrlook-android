@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clean: shakes the water off, hard and then softer. About 1.6 seconds. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
+    <rotate android:duration="1080" android:interpolator="@anim/pet_cycle_9" android:fromDegrees="0" android:toDegrees="8" android:pivotX="50%" android:pivotY="100%" />
+    <rotate android:duration="480" android:interpolator="@anim/pet_cycle_3" android:startOffset="1080" android:fromDegrees="0" android:toDegrees="4" android:pivotX="50%" android:pivotY="100%" />
+    <scale android:duration="180" android:interpolator="@android:anim/accelerate_decelerate_interpolator" android:repeatCount="7" android:repeatMode="reverse" android:fromXScale="1" android:toXScale="1.04" android:fromYScale="1" android:toYScale="0.96" android:pivotX="50%" android:pivotY="100%" />
+</set>

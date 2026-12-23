@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Feed: four bites. The head dips to the bowl and comes back up; the feet stay put. About 2 seconds. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
+    <scale android:duration="250" android:interpolator="@android:anim/accelerate_decelerate_interpolator" android:repeatCount="7" android:repeatMode="reverse" android:fromXScale="1" android:toXScale="1.05" android:fromYScale="1" android:toYScale="0.86" android:pivotX="50%" android:pivotY="100%" />
+    <rotate android:duration="2000" android:interpolator="@anim/pet_cycle_2" android:fromDegrees="0" android:toDegrees="1.5" android:pivotX="50%" android:pivotY="100%" />
+</set>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play, part 1: hops left after the ball, a little smaller so there is room to run. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
+    <scale android:duration="200" android:interpolator="@android:anim/decelerate_interpolator" android:fromXScale="1" android:toXScale="0.8" android:fromYScale="1" android:toYScale="0.8" android:pivotX="50%" android:pivotY="100%" />
+    <rotate android:duration="800" android:interpolator="@anim/pet_cycle_3" android:fromDegrees="0" android:toDegrees="-6" android:pivotX="50%" android:pivotY="100%" />
+    <translate android:duration="100" android:interpolator="@android:anim/linear_interpolator" android:fromYDelta="0" android:toYDelta="-5%" />
+    <translate android:duration="800" android:interpolator="@anim/pet_cycle_3" android:fromYDelta="0" android:toYDelta="-5%" />
+    <translate android:duration="800" android:interpolator="@android:anim/linear_interpolator" android:fromXDelta="0" android:toXDelta="-18%" />
+    <alpha android:duration="1" android:interpolator="@android:anim/linear_interpolator" android:startOffset="800" android:fromAlpha="1" android:toAlpha="0" />
+</set>

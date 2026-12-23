@@ -136,6 +136,25 @@ class PetWidgetTest {
         assertTrue("eating picture", waitFor("eating") { names().contains("Miu, eating") })
     }
 
+    @Test
+    fun aTapPlaysAMoveThenThePetIsStillAgain() {
+        place(300, 340, food = 60.0)
+        assertTrue("large widget never showed", waitFor("large") { "Play" in texts() })
+        fun moving() = onMain { all().any { it.id == R.id.pet_move } }
+        assertTrue("still before a tap", !moving())
+        listOf("Feed" to "eating", "Play" to "playing", "Clean" to "happy").forEach { (button, word) ->
+            val target = onMain {
+                var v: View? = all().firstOrNull { it.contentDescription?.toString() == "$button Miu" }
+                while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
+                v
+            }
+            assertTrue("$button takes a tap", onMain { target?.performClick() == true })
+            assertTrue("$button moves the pet", waitFor("$button move") { moving() && "Miu, $word" in names() })
+            assertTrue("$button plays its move", waitFor("$button plays") { onMain { view.findViewById<View>(R.id.pet_main)?.animation != null } })
+            assertTrue("still again after $button", waitFor("still after $button") { !moving() })
+        }
+    }
+
     companion object {
         private const val TAG = "PetWidgetTest"
     }
