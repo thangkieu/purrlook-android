@@ -290,14 +290,14 @@ private fun Large(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, wi
     // target, and is as tall as the phone's text needs.
     Column(
         modifier = GlanceModifier.fillMaxWidth()
-            .clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 12.dp),
+            .clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 12.dp, bottom = 2.dp),
     ) {
         Text(pet.name, style = TextStyle(color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         Text(petLine(pet, now, zone), style = TextStyle(color = Look.muted, fontSize = 11.sp), maxLines = 1)
     }
     // What's left after the name, bars and buttons goes to the picture.
     val text = textScale()
-    val box = (height - 12.dp * 2 - 36.dp * text - 54.dp * text - 52.dp - 8.dp).coerceIn(48.dp, 220.dp)
+    val box = (height - 12.dp * 2 - 2.dp - 36.dp * text - 54.dp * text - 52.dp - 8.dp).coerceIn(48.dp, 220.dp)
     PetAndGift(
         pet, mood, gift, now, box, "Stroke ${pet.name}", actionRunCallback<StrokeCallback>(),
         GlanceModifier.fillMaxWidth().height(box),
