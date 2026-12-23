@@ -177,6 +177,12 @@
         </activity>
 
         <activity
+            android:name=".widgets.PetAlbumActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
+
+        <activity
             android:name=".lock.LockActivity"
             android:exported="false"
             android:excludeFromRecents="true"

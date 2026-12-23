@@ -1,6 +1,7 @@
 package com.thangkieu.purrlook.widgets
 
 import com.thangkieu.purrlook.R
+import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.Mood
 import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Stage
@@ -60,6 +61,21 @@ object PetArt {
         "dog_adult_playing" -> R.drawable.pet_dog_adult_playing
         "dog_adult_dirty" -> R.drawable.pet_dog_adult_dirty
         else -> R.drawable.pet_cat_baby_neutral
+    }
+
+    fun of(gift: Gift): Int = when (gift) {
+        Gift.Feather -> R.drawable.pet_gift_feather
+        Gift.Shell -> R.drawable.pet_gift_shell
+        Gift.Frangipani -> R.drawable.pet_gift_frangipani
+        Gift.Button -> R.drawable.pet_gift_button
+        Gift.Bell -> R.drawable.pet_gift_bell
+        Gift.Crane -> R.drawable.pet_gift_crane
+        Gift.NewYear -> R.drawable.pet_gift_cny
+        Gift.Raya -> R.drawable.pet_gift_raya
+        Gift.Deepavali -> R.drawable.pet_gift_deepavali
+        Gift.MidAutumn -> R.drawable.pet_gift_midautumn
+        Gift.Christmas -> R.drawable.pet_gift_christmas
+        Gift.National -> R.drawable.pet_gift_national
     }
 
     /** A baby is drawn at 75% of its box; young and adult fill it. */

@@ -3,6 +3,7 @@ package com.thangkieu.purrlook
 import com.thangkieu.purrlook.core.Album
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backup
+import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.core.Species
@@ -61,6 +62,8 @@ class BackupTest {
         places = listOf(Place("p", "Home")),
         albums = listOf(Album("fav", "Favourites", listOf("one.jpg", "two.jpg"))),
         pets = mapOf(Species.Cat to Pet(Species.Cat, "Mimi", careDays = 9)),
+        gifts = mapOf(Gift.Bell to 2, Gift.Christmas to 1),
+        treatYear = mapOf(Gift.Christmas to 2026),
         widgetAlbum = mapOf(4 to "fav"),
     )
 
@@ -88,6 +91,8 @@ class BackupTest {
         assertEquals(state.albums, after.albums)
         assertEquals(state.places, after.places)
         assertEquals(state.pets, after.pets)
+        assertEquals(state.gifts, after.gifts)
+        assertEquals(state.treatYear, after.treatYear)
         assertEquals("mine", after.ltaKey)
         assertEquals(mapOf(9 to "fav"), after.widgetAlbum)
     }

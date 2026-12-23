@@ -57,6 +57,10 @@ data class AppState(
 
     /** Your cat and your dog. They live here, not in a widget, so removing a widget keeps them. */
     val pets: Map<Species, Pet> = emptyMap(),
+    /** The album: how many of each gift you've picked up from your pets. */
+    val gifts: Map<Gift, Int> = emptyMap(),
+    /** The last year you picked up each holiday treat. It comes once a year. */
+    val treatYear: Map<Gift, Int> = emptyMap(),
     /** Which pet each pet widget shows. */
     val widgetPet: Map<Int, Species> = emptyMap(),
 

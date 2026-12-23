@@ -170,6 +170,36 @@ class PetWidgetTest {
         assertTrue("no move", onMain { all().none { it.id == R.id.pet_move } })
     }
 
+    private fun tapOn(description: String): Boolean = onMain {
+        var v: View? = all().firstOrNull { it.contentDescription?.toString() == description }
+        while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
+        v?.performClick() == true
+    }
+
+    @Test
+    fun aTapOnThePetStrokesItAndATapOnTheGiftKeepsIt() {
+        place(300, 340, food = 60.0, careDays = 5)
+        runBlocking {
+            Store.update(ctx) { st -> st.copy(gifts = emptyMap(), treatYear = emptyMap()).withPet(Species.Cat) { it.copy(goodDays = listOf("2026-01-01")) } }
+            PetWidget().updateAll(ctx)
+        }
+        assertTrue("large widget never showed", waitFor("large") { "Stroke Miu" in names() })
+        val asleep = Pet.asleep(System.currentTimeMillis(), java.time.ZoneId.systemDefault())
+        if (!asleep) {
+            assertTrue("a gift waits", waitFor("gift") { names().any { it.startsWith("Pick up the ") } })
+            assertTrue("the gift takes a tap", tapOn(names().first { it.startsWith("Pick up the ") }))
+            assertTrue("it says what you found", waitFor("found") { texts().any { it.startsWith("You found: ") } })
+            assertTrue("it's in the album", runBlocking { Store.get(ctx).gifts.values.sum() } == 1)
+            assertTrue("still after the gift", waitFor("still") { onMain { all().none { it.id == R.id.pet_move } } })
+        } else {
+            assertTrue("no gift while it sleeps", names().none { it.startsWith("Pick up the ") })
+        }
+        assertTrue("the pet takes a tap", tapOn("Stroke Miu"))
+        val word = if (asleep) "asleep" else "happy"
+        assertTrue("it moves", waitFor("stroke") { onMain { all().any { it.id == R.id.pet_move } } && "Miu, $word" in names() })
+        assertTrue("still again", waitFor("still again") { onMain { all().none { it.id == R.id.pet_move } } })
+    }
+
     companion object {
         private const val TAG = "PetWidgetTest"
     }

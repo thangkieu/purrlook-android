@@ -1,15 +1,22 @@
 package com.thangkieu.purrlook
 
+import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Care
+import com.thangkieu.purrlook.core.Gift
+import com.thangkieu.purrlook.core.Gifts
 import com.thangkieu.purrlook.core.Mood
 import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.PetConfig
+import com.thangkieu.purrlook.core.PetMove
 import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Stage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.random.Random
 
 class PetTest {
     private val zone = ZoneId.of("Asia/Singapore")
@@ -66,12 +73,118 @@ class PetTest {
     @Test fun aMoveShowsOnlyForAMomentAfterItsTap() {
         Care.entries.forEach { c ->
             val p = pet().care(c, noon, zone)
-            assertEquals(c, p.justTapped(noon))
-            assertEquals(c, p.justTapped(noon + PetConfig.JUST_TAPPED_MS - 1))
-            assertEquals(null, p.justTapped(noon + PetConfig.JUST_TAPPED_MS))
-            assertEquals(null, p.justTapped(noon - 1))
+            assertEquals(c, p.justMoved(noon)?.care)
+            assertEquals(c, p.justMoved(noon + PetConfig.JUST_TAPPED_MS - 1)?.care)
+            assertEquals(null, p.justMoved(noon + PetConfig.JUST_TAPPED_MS))
+            assertEquals(null, p.justMoved(noon - 1))
         }
-        assertEquals(null, pet().justTapped(noon))
+        assertEquals(null, pet().justMoved(noon))
+    }
+
+    @Test fun everyMoveOfAButtonTurnsUpAndNeverTwiceInARow() {
+        Care.entries.forEach { c ->
+            var p = pet()
+            val seen = mutableSetOf<PetMove>()
+            repeat(60) { i ->
+                val before = p.lastMove
+                p = p.care(c, noon + i, zone, Random(i))
+                assertNotEquals(before, p.lastMove)
+                seen += p.lastMove!!
+            }
+            assertEquals(PetMove.entries.filter { it.care == c }.toSet(), seen)
+        }
+    }
+
+    @Test fun strokingItStretchesInTheMorningAndGrumblesAtNight() {
+        val eight = at(2026, 12, 22, 8)
+        val first = pet(fn = 50.0, savedAt = eight).stroke(eight, zone)
+        assertEquals(PetMove.Stretch, first.lastMove)
+        assertEquals(50 + PetConfig.STROKE, first.fun_, 0.001)
+        // Once a day.
+        assertEquals(PetMove.Stroke, first.stroke(eight + 5000, zone).lastMove)
+        assertEquals(PetMove.Stretch, first.stroke(eight + 24 * hour, zone).lastMove)
+        // Not after noon.
+        assertEquals(PetMove.Stroke, pet().stroke(noon, zone).lastMove)
+        // At night it grumbles, gets nothing out of it, and goes back to sleep.
+        val night = at(2026, 12, 22, 23)
+        val woken = pet(fn = 50.0, savedAt = night).stroke(night, zone)
+        assertEquals(PetMove.Grumble, woken.lastMove)
+        assertEquals(50.0, woken.fun_, 0.0)
+        assertEquals(Mood.Sleeping, woken.mood(night + 1000, zone))
+        // Stroking isn't a care day.
+        assertEquals(0, first.care(Care.Feed, eight + 9000, zone).careDays)
+    }
+
+    @Test fun napsAfterLunchUnlessItNeedsSomething() {
+        val two = at(2026, 12, 22, 14)
+        assertEquals(Mood.Sleeping, pet(savedAt = two).mood(two, zone))
+        assertEquals(Mood.Hungry, pet(food = 20.0, savedAt = two).mood(two, zone))
+        assertEquals(Mood.Happy, pet(savedAt = two).mood(two - 1, zone))
+        assertEquals(Mood.Happy, pet(savedAt = two + hour).mood(two + hour, zone))
+    }
+
+    @Test fun theSmallWidgetStrokesOnlyAPetThatNeedsNothing() {
+        assertEquals(Care.Feed, pet().smallTap(noon, zone))
+        val cared = pet().care(Care.Feed, noon, zone).care(Care.Play, noon, zone)
+        assertEquals(null, cared.smallTap(noon, zone))
+        assertEquals(Care.Clean, cared.smallTap(noon + 9 * hour, zone))
+        // A new day needs care again.
+        assertEquals(Care.Clean, cared.copy(savedAt = noon + 24 * hour).smallTap(noon + 24 * hour, zone))
+    }
+
+    @Test fun aGoodDayLeavesAGiftTheNextMorning() {
+        val p = pet().care(Care.Feed, noon, zone).care(Care.Play, noon, zone)
+        var st = AppState(pets = mapOf(Species.Cat to p))
+        fun waiting(t: Long) = Gifts.waiting(st, Species.Cat, t, zone)
+        assertEquals(null, waiting(noon + hour))
+        assertEquals(null, waiting(at(2026, 12, 23, 6, 59)))
+        val seven = at(2026, 12, 23, 7)
+        val gift = waiting(seven)!!
+        assertEquals(null, gift.occasion)
+        // Today's care doesn't cost you yesterday's gift, or the other way round.
+        st = st.withPet(Species.Cat) { it.care(Care.Feed, seven, zone).care(Care.Clean, seven, zone) }
+        assertEquals(gift, Gifts.waiting(st.withPet(Species.Cat) { it.copy(careDays = 1) }, Species.Cat, seven, zone))
+        st = Gifts.pickUp(st, Species.Cat, seven, zone)
+        assertEquals(1, st.gifts.values.sum())
+        assertNotEquals(null, st.pets[Species.Cat]!!.justFound(seven))
+        assertEquals(null, waiting(seven + hour))
+        assertEquals(st, Gifts.pickUp(st, Species.Cat, seven + hour, zone))
+        // 24 December: the gift for the 23rd, and one you don't have yet.
+        val next = waiting(at(2026, 12, 24, 9))!!
+        assertEquals(0, st.gifts[next] ?: 0)
+        // A dog you don't have leaves nothing.
+        assertEquals(null, Gifts.waiting(st, Species.Dog, at(2026, 12, 24, 9), zone))
+    }
+
+    @Test fun theAlbumFillsBeforeAnythingComesTwiceAndGiftsPileUpToThree() {
+        var st = AppState(pets = mapOf(Species.Cat to pet(savedAt = at(2027, 4, 1, 9))))
+        repeat(6) { i ->
+            st = st.withPet(Species.Cat) { it.care(Care.Feed, at(2027, 4, 1 + i, 9), zone).care(Care.Play, at(2027, 4, 1 + i, 9), zone) }
+            st = Gifts.pickUp(st, Species.Cat, at(2027, 4, 2 + i, 8), zone)
+        }
+        assertEquals(6, st.gifts.size)
+        assertEquals(setOf(1), st.gifts.values.toSet())
+        repeat(5) { i -> st = st.withPet(Species.Cat) { it.care(Care.Feed, at(2027, 5, 1 + i, 9), zone).care(Care.Play, at(2027, 5, 1 + i, 9), zone) } }
+        assertEquals(3, st.pets[Species.Cat]!!.goodDays.size)
+    }
+
+    @Test fun holidayTreatsComeOnSingaporesDatesOnceAYear() {
+        fun on(y: Int, m: Int, d: Int) = Gifts.holiday(LocalDate.of(y, m, d))
+        assertEquals(Gift.NewYear, on(2027, 2, 6))
+        assertEquals(Gift.Raya, on(2027, 3, 10))
+        assertEquals(Gift.National, on(2027, 8, 9))
+        assertEquals(Gift.MidAutumn, on(2027, 9, 15))
+        assertEquals(Gift.Deepavali, on(2027, 10, 28))
+        assertEquals(null, on(2026, 12, 24))
+        assertEquals(Gift.Christmas, on(2026, 12, 25))
+        assertEquals(Gift.Christmas, on(2026, 12, 27))
+        assertEquals(null, on(2026, 12, 28))
+
+        var st = AppState(pets = mapOf(Species.Cat to pet()))
+        st = Gifts.pickUp(st, Species.Cat, at(2026, 12, 25, 9), zone)
+        assertEquals(mapOf(Gift.Christmas to 1), st.gifts)
+        assertEquals(null, Gifts.waiting(st, Species.Cat, at(2026, 12, 26, 9), zone))
+        assertEquals(Gift.Christmas, Gifts.waiting(st, Species.Cat, at(2027, 12, 25, 9), zone))
     }
 
     @Test fun aCareDayNeedsAFeedAndAPlayOrCleanOnTheSameDay() {

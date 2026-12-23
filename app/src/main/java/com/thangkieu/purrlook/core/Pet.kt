@@ -3,6 +3,7 @@ package com.thangkieu.purrlook.core
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.random.Random
 
 /** Cat or dog. You can have one of each. */
 @Serializable
@@ -18,6 +19,18 @@ enum class Mood { Neutral, Happy, Hungry, Sad, Sleeping, Eating, Playing, Dirty 
 @Serializable
 enum class Care(val label: String) { Feed("Feed"), Play("Play"), Clean("Clean") }
 
+/**
+ * What the pet does just after a tap, and the picture it has then. Each button has more than one move, so
+ * you don't know which you'll get. The last three are for a tap on the pet itself.
+ */
+@Serializable
+enum class PetMove(val care: Care?, val mood: Mood) {
+    Eat(Care.Feed, Mood.Eating), Snack(Care.Feed, Mood.Eating),
+    Run(Care.Play, Mood.Playing), Yarn(Care.Play, Mood.Playing), Box(Care.Play, Mood.Playing),
+    Shake(Care.Clean, Mood.Happy), Bath(Care.Clean, Mood.Happy),
+    Stroke(null, Mood.Happy), Stretch(null, Mood.Happy), Grumble(null, Mood.Sleeping),
+}
+
 /** Every number that sets how the pet behaves, in one place so it's easy to tune. */
 object PetConfig {
     const val START = 80.0
@@ -31,6 +44,8 @@ object PetConfig {
 
     const val FEED = 40.0
     const val PLAY = 35.0
+    /** A little fun for a tap on the pet itself. */
+    const val STROKE = 5.0
     /** Clean sets clean to this. */
     const val CLEAN_TO = 100.0
 
@@ -42,6 +57,16 @@ object PetConfig {
     /** Asleep from 22:00 until 07:00, phone time. */
     const val SLEEP_FROM = 22
     const val SLEEP_UNTIL = 7
+
+    /** A nap after lunch, unless it needs something. */
+    const val NAP_FROM = 14
+    const val NAP_UNTIL = 15
+
+    /** The first stroke of the day before this hour gets a morning stretch. */
+    const val MORNING_UNTIL = 12
+
+    /** At most this many gifts pile up while you're away. */
+    const val MOST_GIFTS = 3
 
     /** How long the eating, playing or happy picture shows after a tap. */
     const val JUST_TAPPED_MS = 3_000L
@@ -71,9 +96,15 @@ data class Pet(
     val fedOnDay: Boolean = false,
     val playedOrCleanedOnDay: Boolean = false,
     val dayCounted: Boolean = false,
-    /** The last button tapped, and when, for the eating, playing or happy picture just after. */
-    val lastCare: Care? = null,
-    val lastCareAt: Long = 0,
+    /** What it did on the last tap, and when, for the move just after. */
+    val lastMove: PetMove? = null,
+    val lastMoveAt: Long = 0,
+    /** The gift the last tap picked up, or null if the last tap was something else. */
+    val lastGift: Gift? = null,
+    /** The last day you stroked it, as yyyy-mm-dd. */
+    val strokedOn: String = "",
+    /** Care days that still owe you a gift, oldest first. Each is ready the morning after. */
+    val goodDays: List<String> = emptyList(),
 ) {
     val stage: Stage
         get() = when {
@@ -103,7 +134,7 @@ data class Pet(
     }
 
     /** A tap on one of the buttons at [now]. It also counts towards today's care day. */
-    fun care(what: Care, now: Long, zone: ZoneId): Pet {
+    fun care(what: Care, now: Long, zone: ZoneId, random: Random = Random.Default): Pet {
         val p = at(now)
         val cared = when (what) {
             Care.Feed -> p.copy(food = clamp(p.food + PetConfig.FEED))
@@ -122,30 +153,64 @@ data class Pet(
             playedOrCleanedOnDay = other,
             dayCounted = counted || counts,
             careDays = cared.careDays + if (counts) 1 else 0,
-            lastCare = what,
-            lastCareAt = now,
+            goodDays = if (counts) (cared.goodDays + today).takeLast(PetConfig.MOST_GIFTS) else cared.goodDays,
+            // Never the same move twice in a row.
+            lastMove = PetMove.entries.filter { it.care == what && it != lastMove }.random(random),
+            lastMoveAt = now,
+            lastGift = null,
         )
     }
 
-    /** The button tapped in the last few seconds before [now], or null once its picture is over. */
-    fun justTapped(now: Long): Care? = lastCare.takeIf { now - lastCareAt in 0 until PetConfig.JUST_TAPPED_MS }
+    /** A tap on the pet itself. It purrs, stretches first thing in the morning, and grumbles if you wake it at night. */
+    fun stroke(now: Long, zone: ZoneId): Pet {
+        val p = at(now)
+        if (asleep(now, zone)) return p.copy(lastMove = PetMove.Grumble, lastMoveAt = now, lastGift = null)
+        val today = dateOf(now, zone)
+        val morning = Instant.ofEpochMilli(now).atZone(zone).hour < PetConfig.MORNING_UNTIL
+        return p.copy(
+            fun_ = clamp(p.fun_ + PetConfig.STROKE),
+            strokedOn = today,
+            lastMove = if (morning && strokedOn != today) PetMove.Stretch else PetMove.Stroke,
+            lastMoveAt = now,
+            lastGift = null,
+        )
+    }
+
+    /**
+     * What a tap on the smallest widget does, where the pet is the only thing to tap: the lowest need, or
+     * null to stroke it, once today is a care day and nothing is low.
+     */
+    fun smallTap(now: Long, zone: ZoneId): Care? {
+        val p = at(now)
+        val fine = minOf(p.food, p.fun_, p.clean) >= PetConfig.HAPPY_FROM
+        return if (fine && dayCounted && day == dateOf(now, zone)) null else mostNeeded(now)
+    }
+
+    /** The move a tap started in the last few seconds before [now], or null once it's over. */
+    fun justMoved(now: Long): PetMove? = lastMove.takeIf { now - lastMoveAt in 0 until PetConfig.JUST_TAPPED_MS }
+
+    /** The gift picked up in the last few seconds before [now]. */
+    fun justFound(now: Long): Gift? = lastGift.takeIf { justMoved(now) != null }
+
+    /** Asleep after lunch. A pet that needs something stays up. */
+    fun napping(now: Long, zone: ZoneId): Boolean {
+        val p = at(now)
+        val low = p.food < PetConfig.HUNGRY_BELOW || p.clean < PetConfig.DIRTY_BELOW || p.fun_ < PetConfig.SAD_BELOW
+        return !low && Instant.ofEpochMilli(now).atZone(zone).hour in PetConfig.NAP_FROM until PetConfig.NAP_UNTIL
+    }
 
     /** Which picture shows at [now]: the first rule that fits. */
     fun mood(now: Long, zone: ZoneId): Mood {
         val p = at(now)
         val c = config
-        return when (justTapped(now)) {
-            Care.Feed -> Mood.Eating
-            Care.Play -> Mood.Playing
-            Care.Clean -> Mood.Happy
-            null -> when {
-                asleep(now, zone) -> Mood.Sleeping
-                p.food < c.HUNGRY_BELOW -> Mood.Hungry
-                p.clean < c.DIRTY_BELOW -> Mood.Dirty
-                p.fun_ < c.SAD_BELOW -> Mood.Sad
-                p.food >= c.HAPPY_FROM && p.fun_ >= c.HAPPY_FROM && p.clean >= c.HAPPY_FROM -> Mood.Happy
-                else -> Mood.Neutral
-            }
+        return justMoved(now)?.mood ?: when {
+            asleep(now, zone) -> Mood.Sleeping
+            p.food < c.HUNGRY_BELOW -> Mood.Hungry
+            p.clean < c.DIRTY_BELOW -> Mood.Dirty
+            p.fun_ < c.SAD_BELOW -> Mood.Sad
+            napping(now, zone) -> Mood.Sleeping
+            p.food >= c.HAPPY_FROM && p.fun_ >= c.HAPPY_FROM && p.clean >= c.HAPPY_FROM -> Mood.Happy
+            else -> Mood.Neutral
         }
     }
 
