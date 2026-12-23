@@ -34,49 +34,95 @@ object PetMoves {
 
     /** The six drawings of a move, or null if this pet has none yet. */
     private fun drawings(species: Species, stage: Stage, move: PetMove): List<Int>? = when {
-        species == Species.Cat && stage == Stage.Young -> when (move) {
-            PetMove.Eat -> listOf(
-                R.drawable.pet_cat_young_feed_1, R.drawable.pet_cat_young_feed_2, R.drawable.pet_cat_young_feed_3,
-                R.drawable.pet_cat_young_feed_4, R.drawable.pet_cat_young_feed_5, R.drawable.pet_cat_young_feed_6,
-            )
-            PetMove.Snack -> listOf(
-                R.drawable.pet_cat_young_snack_1, R.drawable.pet_cat_young_snack_2, R.drawable.pet_cat_young_snack_3,
-                R.drawable.pet_cat_young_snack_4, R.drawable.pet_cat_young_snack_5, R.drawable.pet_cat_young_snack_6,
-            )
-            PetMove.Run -> listOf(
-                R.drawable.pet_cat_young_play_1, R.drawable.pet_cat_young_play_2, R.drawable.pet_cat_young_play_3,
-                R.drawable.pet_cat_young_play_4, R.drawable.pet_cat_young_play_5, R.drawable.pet_cat_young_play_6,
-            )
-            PetMove.Yarn -> listOf(
-                R.drawable.pet_cat_young_yarn_1, R.drawable.pet_cat_young_yarn_2, R.drawable.pet_cat_young_yarn_3,
-                R.drawable.pet_cat_young_yarn_4, R.drawable.pet_cat_young_yarn_5, R.drawable.pet_cat_young_yarn_6,
-            )
-            PetMove.Box -> listOf(
-                R.drawable.pet_cat_young_box_1, R.drawable.pet_cat_young_box_2, R.drawable.pet_cat_young_box_3,
-                R.drawable.pet_cat_young_box_4, R.drawable.pet_cat_young_box_5, R.drawable.pet_cat_young_box_6,
-            )
-            PetMove.Shake -> listOf(
-                R.drawable.pet_cat_young_clean_1, R.drawable.pet_cat_young_clean_2, R.drawable.pet_cat_young_clean_3,
-                R.drawable.pet_cat_young_clean_4, R.drawable.pet_cat_young_clean_5, R.drawable.pet_cat_young_clean_6,
-            )
-            PetMove.Bath -> listOf(
-                R.drawable.pet_cat_young_bath_1, R.drawable.pet_cat_young_bath_2, R.drawable.pet_cat_young_bath_3,
-                R.drawable.pet_cat_young_bath_4, R.drawable.pet_cat_young_bath_5, R.drawable.pet_cat_young_bath_6,
-            )
-            PetMove.Stroke -> listOf(
-                R.drawable.pet_cat_young_stroke_1, R.drawable.pet_cat_young_stroke_2, R.drawable.pet_cat_young_stroke_3,
-                R.drawable.pet_cat_young_stroke_4, R.drawable.pet_cat_young_stroke_5, R.drawable.pet_cat_young_stroke_6,
-            )
-            PetMove.Stretch -> listOf(
-                R.drawable.pet_cat_young_stretch_1, R.drawable.pet_cat_young_stretch_2, R.drawable.pet_cat_young_stretch_3,
-                R.drawable.pet_cat_young_stretch_4, R.drawable.pet_cat_young_stretch_5, R.drawable.pet_cat_young_stretch_6,
-            )
-            PetMove.Grumble -> listOf(
-                R.drawable.pet_cat_young_grumble_1, R.drawable.pet_cat_young_grumble_2, R.drawable.pet_cat_young_grumble_3,
-                R.drawable.pet_cat_young_grumble_4, R.drawable.pet_cat_young_grumble_5, R.drawable.pet_cat_young_grumble_6,
-            )
-        }
+        species == Species.Cat && stage == Stage.Young -> youngCat(move)
+        species == Species.Cat && stage == Stage.Adult -> adultCat(move)
         else -> null
+    }
+
+    private fun youngCat(move: PetMove): List<Int> = when (move) {
+        PetMove.Eat -> listOf(
+            R.drawable.pet_cat_young_feed_1, R.drawable.pet_cat_young_feed_2, R.drawable.pet_cat_young_feed_3,
+            R.drawable.pet_cat_young_feed_4, R.drawable.pet_cat_young_feed_5, R.drawable.pet_cat_young_feed_6,
+        )
+        PetMove.Snack -> listOf(
+            R.drawable.pet_cat_young_snack_1, R.drawable.pet_cat_young_snack_2, R.drawable.pet_cat_young_snack_3,
+            R.drawable.pet_cat_young_snack_4, R.drawable.pet_cat_young_snack_5, R.drawable.pet_cat_young_snack_6,
+        )
+        PetMove.Run -> listOf(
+            R.drawable.pet_cat_young_play_1, R.drawable.pet_cat_young_play_2, R.drawable.pet_cat_young_play_3,
+            R.drawable.pet_cat_young_play_4, R.drawable.pet_cat_young_play_5, R.drawable.pet_cat_young_play_6,
+        )
+        PetMove.Yarn -> listOf(
+            R.drawable.pet_cat_young_yarn_1, R.drawable.pet_cat_young_yarn_2, R.drawable.pet_cat_young_yarn_3,
+            R.drawable.pet_cat_young_yarn_4, R.drawable.pet_cat_young_yarn_5, R.drawable.pet_cat_young_yarn_6,
+        )
+        PetMove.Box -> listOf(
+            R.drawable.pet_cat_young_box_1, R.drawable.pet_cat_young_box_2, R.drawable.pet_cat_young_box_3,
+            R.drawable.pet_cat_young_box_4, R.drawable.pet_cat_young_box_5, R.drawable.pet_cat_young_box_6,
+        )
+        PetMove.Shake -> listOf(
+            R.drawable.pet_cat_young_clean_1, R.drawable.pet_cat_young_clean_2, R.drawable.pet_cat_young_clean_3,
+            R.drawable.pet_cat_young_clean_4, R.drawable.pet_cat_young_clean_5, R.drawable.pet_cat_young_clean_6,
+        )
+        PetMove.Bath -> listOf(
+            R.drawable.pet_cat_young_bath_1, R.drawable.pet_cat_young_bath_2, R.drawable.pet_cat_young_bath_3,
+            R.drawable.pet_cat_young_bath_4, R.drawable.pet_cat_young_bath_5, R.drawable.pet_cat_young_bath_6,
+        )
+        PetMove.Stroke -> listOf(
+            R.drawable.pet_cat_young_stroke_1, R.drawable.pet_cat_young_stroke_2, R.drawable.pet_cat_young_stroke_3,
+            R.drawable.pet_cat_young_stroke_4, R.drawable.pet_cat_young_stroke_5, R.drawable.pet_cat_young_stroke_6,
+        )
+        PetMove.Stretch -> listOf(
+            R.drawable.pet_cat_young_stretch_1, R.drawable.pet_cat_young_stretch_2, R.drawable.pet_cat_young_stretch_3,
+            R.drawable.pet_cat_young_stretch_4, R.drawable.pet_cat_young_stretch_5, R.drawable.pet_cat_young_stretch_6,
+        )
+        PetMove.Grumble -> listOf(
+            R.drawable.pet_cat_young_grumble_1, R.drawable.pet_cat_young_grumble_2, R.drawable.pet_cat_young_grumble_3,
+            R.drawable.pet_cat_young_grumble_4, R.drawable.pet_cat_young_grumble_5, R.drawable.pet_cat_young_grumble_6,
+        )
+    }
+
+    private fun adultCat(move: PetMove): List<Int> = when (move) {
+        PetMove.Eat -> listOf(
+            R.drawable.pet_cat_adult_feed_1, R.drawable.pet_cat_adult_feed_2, R.drawable.pet_cat_adult_feed_3,
+            R.drawable.pet_cat_adult_feed_4, R.drawable.pet_cat_adult_feed_5, R.drawable.pet_cat_adult_feed_6,
+        )
+        PetMove.Snack -> listOf(
+            R.drawable.pet_cat_adult_snack_1, R.drawable.pet_cat_adult_snack_2, R.drawable.pet_cat_adult_snack_3,
+            R.drawable.pet_cat_adult_snack_4, R.drawable.pet_cat_adult_snack_5, R.drawable.pet_cat_adult_snack_6,
+        )
+        PetMove.Run -> listOf(
+            R.drawable.pet_cat_adult_play_1, R.drawable.pet_cat_adult_play_2, R.drawable.pet_cat_adult_play_3,
+            R.drawable.pet_cat_adult_play_4, R.drawable.pet_cat_adult_play_5, R.drawable.pet_cat_adult_play_6,
+        )
+        PetMove.Yarn -> listOf(
+            R.drawable.pet_cat_adult_yarn_1, R.drawable.pet_cat_adult_yarn_2, R.drawable.pet_cat_adult_yarn_3,
+            R.drawable.pet_cat_adult_yarn_4, R.drawable.pet_cat_adult_yarn_5, R.drawable.pet_cat_adult_yarn_6,
+        )
+        PetMove.Box -> listOf(
+            R.drawable.pet_cat_adult_box_1, R.drawable.pet_cat_adult_box_2, R.drawable.pet_cat_adult_box_3,
+            R.drawable.pet_cat_adult_box_4, R.drawable.pet_cat_adult_box_5, R.drawable.pet_cat_adult_box_6,
+        )
+        PetMove.Shake -> listOf(
+            R.drawable.pet_cat_adult_clean_1, R.drawable.pet_cat_adult_clean_2, R.drawable.pet_cat_adult_clean_3,
+            R.drawable.pet_cat_adult_clean_4, R.drawable.pet_cat_adult_clean_5, R.drawable.pet_cat_adult_clean_6,
+        )
+        PetMove.Bath -> listOf(
+            R.drawable.pet_cat_adult_bath_1, R.drawable.pet_cat_adult_bath_2, R.drawable.pet_cat_adult_bath_3,
+            R.drawable.pet_cat_adult_bath_4, R.drawable.pet_cat_adult_bath_5, R.drawable.pet_cat_adult_bath_6,
+        )
+        PetMove.Stroke -> listOf(
+            R.drawable.pet_cat_adult_stroke_1, R.drawable.pet_cat_adult_stroke_2, R.drawable.pet_cat_adult_stroke_3,
+            R.drawable.pet_cat_adult_stroke_4, R.drawable.pet_cat_adult_stroke_5, R.drawable.pet_cat_adult_stroke_6,
+        )
+        PetMove.Stretch -> listOf(
+            R.drawable.pet_cat_adult_stretch_1, R.drawable.pet_cat_adult_stretch_2, R.drawable.pet_cat_adult_stretch_3,
+            R.drawable.pet_cat_adult_stretch_4, R.drawable.pet_cat_adult_stretch_5, R.drawable.pet_cat_adult_stretch_6,
+        )
+        PetMove.Grumble -> listOf(
+            R.drawable.pet_cat_adult_grumble_1, R.drawable.pet_cat_adult_grumble_2, R.drawable.pet_cat_adult_grumble_3,
+            R.drawable.pet_cat_adult_grumble_4, R.drawable.pet_cat_adult_grumble_5, R.drawable.pet_cat_adult_grumble_6,
+        )
     }
 
     /** Every frame of a move in the order it shows, or null if this pet has no drawings for it yet. */
