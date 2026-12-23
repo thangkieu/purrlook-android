@@ -60,7 +60,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,11 +94,9 @@ import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TransitScreen() {
+fun TransitScreen(s: AppState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state by Store.data(context).collectAsState(initial = null)
-    val s = state ?: return
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val place = s.places.firstOrNull { it.id == selectedId } ?: s.places.firstOrNull()
     var naming by remember { mutableStateOf<Place?>(null) }

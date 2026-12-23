@@ -49,7 +49,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -73,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Album
 import com.thangkieu.purrlook.data.Photos
 import com.thangkieu.purrlook.data.Store
@@ -86,11 +86,9 @@ import java.util.UUID
  * add more, or hold a photo to select photos and remove them.
  */
 @Composable
-fun PhotosScreen() {
+fun PhotosScreen(s: AppState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state by Store.data(context).collectAsState(initial = null)
-    val s = state ?: return
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<Album?>(null) }
     var deleting by remember { mutableStateOf<Album?>(null) }

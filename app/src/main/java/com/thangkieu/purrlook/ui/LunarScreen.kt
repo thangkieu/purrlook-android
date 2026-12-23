@@ -46,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,11 +84,9 @@ private val CoverInk = androidx.compose.ui.graphics.Color(0xFFF4EBD0)
  * and the lunar days you added, such as a giỗ, which can repeat every year or every month.
  */
 @Composable
-fun LunarScreen() {
+fun LunarScreen(s: AppState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state by Store.data(context).collectAsState(initial = null)
-    val s = state ?: return
     var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<LunarEvent?>(null) }
     var allowed by remember { mutableStateOf(Reminders.allowed(context)) }
