@@ -22,11 +22,28 @@ Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore.
 
 ## Install on your phone
 
-1. On your phone, open this repository's **Releases** page (signed in to GitHub) and download **purrlook.apk** from the newest release, called latest.
+1. On your phone, open this repository's **Releases** page (signed in to GitHub) and download **purrlook.apk** from the newest version, such as v1.0.0 (or from **latest**, the newest test build, until the first version is out).
 2. Open the downloaded file. Android asks whether to allow installing apps from that source. Allow it, then tap **Install**.
 3. Long-press your home screen, tap **Widgets**, find **Purrlook**, and drag out Stocks, Photos, Transport, Lịch âm, Tic-tac-toe or Lock screen.
 
 Each new build is signed with the same key, so later versions install over the old one and keep your settings.
+
+## Make a release
+
+Push a tag with the version number to a commit on main. GitHub Actions tests it, builds the signed release APK and publishes it under that tag.
+
+```
+git tag v1.4.0
+git push origin v1.4.0
+```
+
+- `v1.4.0` becomes a normal release, and the app shows version 1.4.0. A tag with a suffix, like `v1.4.0-beta.1`, is a test build and is marked pre-release.
+- The APK is always called `purrlook.apk`.
+- `versionCode` is the Build workflow's run number, so it goes up with every build. Keep the workflow in `build.yml`: a new workflow file would start again from 1, and phones refuse to go down.
+- For custom release notes, add `.github/release-notes/v1.4.0.md` before tagging.
+- Every push to main still updates the rolling `latest` test build.
+
+The signing key is not in the repo. The workflow reads it from two repository secrets: `PURRLOOK_KEYSTORE_BASE64` (the keystore file as base64) and `PURRLOOK_KEYSTORE_PASSWORD`. Without them, builds of main and tags stop before publishing, because an APK signed with another key can't update the installed app. Keep a backup of the keystore somewhere safe.
 
 ## Build it yourself
 
@@ -34,7 +51,7 @@ Each new build is signed with the same key, so later versions install over the o
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-Needs JDK 17 and the Android SDK (API 35).
+Needs JDK 17 and the Android SDK (API 35). A build made this way is signed with your own computer's debug key, so it can't install over a downloaded Purrlook.
 
 ## Copyright
 
