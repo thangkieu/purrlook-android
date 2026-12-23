@@ -17,7 +17,7 @@ jobs:
       # Certificates of the key that signed the app up to build 93, and of the key that signs it now.
       # Phones that have the app only accept an update signed by the new key with proof from the old one.
       OLD_SIGNER_SHA256: 880a39ed31f6799056342a13f7a29fa075bff6be8a7ec16750db59d89722172e
-      SIGNER_SHA256: ""
+      SIGNER_SHA256: a34a8174ec9fb8611eb1a92afc1a76a0659f450f8927d35a7f93d67cf4cafcfa
     steps:
       - name: Check the tag
         if: startsWith(github.ref, 'refs/tags/')
