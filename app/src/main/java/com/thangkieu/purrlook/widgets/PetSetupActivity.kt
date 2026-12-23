@@ -146,7 +146,7 @@ private fun PetSetup(widgetId: Int, state: AppState, onSave: (Species, String, W
                                 Image(
                                     painterResource(PetArt.of(s, stage, Mood.Neutral)),
                                     contentDescription = null,
-                                    modifier = Modifier.size(96.dp * PetArt.scale(stage)),
+                                    modifier = Modifier.size(96.dp * PetArt.scale(s, stage)),
                                 )
                             }
                             Text(pet?.name ?: s.label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)

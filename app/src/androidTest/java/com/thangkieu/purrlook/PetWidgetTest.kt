@@ -32,7 +32,7 @@ class PetWidgetTest {
     private lateinit var view: AppWidgetHostView
     private var id = 0
 
-    private fun place(width: Int, height: Int, food: Double, careDays: Int = 0) {
+    private fun place(width: Int, height: Int, food: Double, careDays: Int = 0, species: Species = Species.Cat) {
         inst.runOnMainSync {
             host = AppWidgetHost(ctx, 4646)
             host.startListening()
@@ -42,8 +42,8 @@ class PetWidgetTest {
         runBlocking {
             Store.update(ctx) { st ->
                 st.copy(
-                    pets = st.pets + (Species.Cat to Pet(Species.Cat, "Miu", food = food, fun_ = 60.0, clean = 70.0, savedAt = now, careDays = careDays)),
-                    widgetPet = st.widgetPet + (id to Species.Cat),
+                    pets = st.pets + (species to Pet(species, "Miu", food = food, fun_ = 60.0, clean = 70.0, savedAt = now, careDays = careDays)),
+                    widgetPet = st.widgetPet + (id to species),
                 )
             }
         }
@@ -138,7 +138,6 @@ class PetWidgetTest {
 
     @Test
     fun aTapPlaysAMoveThenThePetIsStillAgain() {
-        // A young cat: the one with drawn moves.
         place(300, 340, food = 60.0, careDays = 5)
         assertTrue("large widget never showed", waitFor("large") { "Play" in texts() })
         fun moving() = onMain { all().any { it.id == R.id.pet_move } }
@@ -158,7 +157,7 @@ class PetWidgetTest {
 
     @Test
     fun aPetWithoutDrawnMovesKeepsItsStillPicture() {
-        place(300, 340, food = 30.0)
+        place(300, 340, food = 30.0, species = Species.Dog)
         assertTrue("large widget never showed", waitFor("large") { "Feed" in texts() })
         val feed = onMain {
             var v: View? = all().firstOrNull { it.contentDescription?.toString() == "Feed Miu" }

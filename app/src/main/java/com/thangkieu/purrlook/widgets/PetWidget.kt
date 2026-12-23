@@ -224,7 +224,7 @@ private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<In
     frames.forEachIndexed { i, frame -> views.setImageViewResource(PetMoves.FRAME_VIEWS[i], frame) }
     views.setImageViewResource(R.id.pet_main, if (PetMoves.endsOnMood(move)) PetArt.of(pet.species, pet.stage, mood) else frames.last())
     // A baby is smaller than its box; the space goes on top so its feet stay on the ground.
-    val top = box.value * (1 - PetArt.scale(pet.stage)) * context.resources.displayMetrics.density
+    val top = box.value * (1 - PetArt.scale(pet.species, pet.stage)) * context.resources.displayMetrics.density
     views.setViewPadding(R.id.pet_move, 0, top.toInt(), 0, 0)
     return views
 }
@@ -238,7 +238,7 @@ private fun Sprite(pet: Pet, mood: Mood, now: Long, box: Dp) {
         AndroidRemoteViews(moveViews(LocalContext.current, pet, move, frames, mood, box), modifier = GlanceModifier.fillMaxWidth().height(box))
         return
     }
-    val side = box * PetArt.scale(pet.stage)
+    val side = box * PetArt.scale(pet.species, pet.stage)
     // Bottom centre of its box, whatever the size of the picture file.
     Box(modifier = GlanceModifier.size(box), contentAlignment = Alignment.BottomCenter) {
         Image(

@@ -34,9 +34,53 @@ object PetMoves {
 
     /** The six drawings of a move, or null if this pet has none yet. */
     private fun drawings(species: Species, stage: Stage, move: PetMove): List<Int>? = when {
-        species == Species.Cat && stage == Stage.Young -> youngCat(move)
-        species == Species.Cat && stage == Stage.Adult -> adultCat(move)
-        else -> null
+        species != Species.Cat -> null
+        stage == Stage.Baby -> babyCat(move)
+        stage == Stage.Young -> youngCat(move)
+        else -> adultCat(move)
+    }
+
+    private fun babyCat(move: PetMove): List<Int> = when (move) {
+        PetMove.Eat -> listOf(
+            R.drawable.pet_cat_baby_feed_1, R.drawable.pet_cat_baby_feed_2, R.drawable.pet_cat_baby_feed_3,
+            R.drawable.pet_cat_baby_feed_4, R.drawable.pet_cat_baby_feed_5, R.drawable.pet_cat_baby_feed_6,
+        )
+        PetMove.Snack -> listOf(
+            R.drawable.pet_cat_baby_snack_1, R.drawable.pet_cat_baby_snack_2, R.drawable.pet_cat_baby_snack_3,
+            R.drawable.pet_cat_baby_snack_4, R.drawable.pet_cat_baby_snack_5, R.drawable.pet_cat_baby_snack_6,
+        )
+        PetMove.Run -> listOf(
+            R.drawable.pet_cat_baby_play_1, R.drawable.pet_cat_baby_play_2, R.drawable.pet_cat_baby_play_3,
+            R.drawable.pet_cat_baby_play_4, R.drawable.pet_cat_baby_play_5, R.drawable.pet_cat_baby_play_6,
+        )
+        PetMove.Yarn -> listOf(
+            R.drawable.pet_cat_baby_yarn_1, R.drawable.pet_cat_baby_yarn_2, R.drawable.pet_cat_baby_yarn_3,
+            R.drawable.pet_cat_baby_yarn_4, R.drawable.pet_cat_baby_yarn_5, R.drawable.pet_cat_baby_yarn_6,
+        )
+        PetMove.Box -> listOf(
+            R.drawable.pet_cat_baby_box_1, R.drawable.pet_cat_baby_box_2, R.drawable.pet_cat_baby_box_3,
+            R.drawable.pet_cat_baby_box_4, R.drawable.pet_cat_baby_box_5, R.drawable.pet_cat_baby_box_6,
+        )
+        PetMove.Shake -> listOf(
+            R.drawable.pet_cat_baby_clean_1, R.drawable.pet_cat_baby_clean_2, R.drawable.pet_cat_baby_clean_3,
+            R.drawable.pet_cat_baby_clean_4, R.drawable.pet_cat_baby_clean_5, R.drawable.pet_cat_baby_clean_6,
+        )
+        PetMove.Bath -> listOf(
+            R.drawable.pet_cat_baby_bath_1, R.drawable.pet_cat_baby_bath_2, R.drawable.pet_cat_baby_bath_3,
+            R.drawable.pet_cat_baby_bath_4, R.drawable.pet_cat_baby_bath_5, R.drawable.pet_cat_baby_bath_6,
+        )
+        PetMove.Stroke -> listOf(
+            R.drawable.pet_cat_baby_stroke_1, R.drawable.pet_cat_baby_stroke_2, R.drawable.pet_cat_baby_stroke_3,
+            R.drawable.pet_cat_baby_stroke_4, R.drawable.pet_cat_baby_stroke_5, R.drawable.pet_cat_baby_stroke_6,
+        )
+        PetMove.Stretch -> listOf(
+            R.drawable.pet_cat_baby_stretch_1, R.drawable.pet_cat_baby_stretch_2, R.drawable.pet_cat_baby_stretch_3,
+            R.drawable.pet_cat_baby_stretch_4, R.drawable.pet_cat_baby_stretch_5, R.drawable.pet_cat_baby_stretch_6,
+        )
+        PetMove.Grumble -> listOf(
+            R.drawable.pet_cat_baby_grumble_1, R.drawable.pet_cat_baby_grumble_2, R.drawable.pet_cat_baby_grumble_3,
+            R.drawable.pet_cat_baby_grumble_4, R.drawable.pet_cat_baby_grumble_5, R.drawable.pet_cat_baby_grumble_6,
+        )
     }
 
     private fun youngCat(move: PetMove): List<Int> = when (move) {
