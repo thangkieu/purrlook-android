@@ -5,9 +5,11 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.random.Random
 
-/** The kinds of pet. You can have one of each. Saved by name. */
+/** The kinds of pet. You can have one of each. Saved by name. Those [inWater] live in the fish bowl. */
 @Serializable
-enum class Species(val label: String) { Cat("Cat"), Dog("Dog"), Marimo("Marimo") }
+enum class Species(val label: String, val inWater: Boolean = false) {
+    Cat("Cat"), Dog("Dog"), Marimo("Marimo", inWater = true), Fish("Fish", inWater = true)
+}
 
 @Serializable
 enum class Stage(val label: String) { Baby("Baby"), Young("Young"), Adult("Adult") }

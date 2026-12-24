@@ -251,7 +251,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val solid = LocalPalette.current.solid
     // Glance draws at most 10 children in a box, back to front.
     Box(modifier = card, contentAlignment = Alignment.TopStart) {
-        val swims = p.species == Species.Marimo
+        val swims = p.species.inWater
         if (solid) Furniture(plan, room, now, zone, rug = !swims)
         if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(shelf, room, solid) }
         if (swims) At(plan.tank(), low = true) { Tank() }
@@ -392,7 +392,7 @@ private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<In
     frames.forEachIndexed { i, frame -> views.setImageViewResource(PetMoves.FRAME_VIEWS[i], frame) }
     views.setImageViewResource(R.id.pet_main, if (PetMoves.endsOnMood(move)) PetArt.of(pet.species, pet.stage, mood) else frames.last())
     if (move == PetMove.Run) {
-        val bubble = pet.species == Species.Marimo
+        val bubble = pet.species.inWater
         views.setViewVisibility(R.id.pet_butterfly, if (bubble) View.GONE else View.VISIBLE)
         views.setViewVisibility(R.id.pet_bubble, if (bubble) View.VISIBLE else View.GONE)
     }
