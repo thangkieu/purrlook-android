@@ -1,0 +1,61 @@
+package com.thangkieu.purrlook
+
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.platform.app.InstrumentationRegistry
+import com.thangkieu.purrlook.core.Gift
+import com.thangkieu.purrlook.core.Pet
+import com.thangkieu.purrlook.core.Species
+import com.thangkieu.purrlook.core.Stage
+import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.widgets.PetSetupActivity
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+/** Start over in the pet's settings: it asks first, and leaves the gift album and the other pet alone. */
+class PetSetupTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val ctx = inst.targetContext
+    private val before = runBlocking { Store.get(ctx) }
+
+    @After fun putBack() {
+        runBlocking { Store.update(ctx) { before } }
+    }
+
+    private fun pets() = runBlocking { Store.get(ctx) }.pets
+
+    @Test fun startOverAsksFirstThenMakesItABabyAgain() {
+        val now = System.currentTimeMillis()
+        val cat = Pet(Species.Cat, "Miu", savedAt = now, careDays = 20, goodDays = listOf("2026-01-01"))
+        val dog = Pet(Species.Dog, "Bo", savedAt = now, careDays = 5)
+        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat to cat, Species.Dog to dog), gifts = mapOf(Gift.Bell to 2)) } }
+        val activity = inst.startActivitySync(
+            Intent(ctx, PetSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 987654),
+        )
+
+        compose.onNodeWithText("Start over with Miu").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(cat, pets()[Species.Cat])
+
+        compose.onNodeWithText("Start over with Miu").performScrollTo().performClick()
+        compose.onNodeWithText("Start over").performClick()
+        // The card shows what was saved, so by then it is saved.
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Baby cat").fetchSemanticsNodes().size == 1 }
+        val again = pets().getValue(Species.Cat)
+        assertEquals("Miu", again.name)
+        assertEquals(Stage.Baby, again.stage)
+        assertEquals(emptyList<String>(), again.goodDays)
+        assertEquals(dog, pets()[Species.Dog])
+        assertEquals(mapOf(Gift.Bell to 2), runBlocking { Store.get(ctx) }.gifts)
+        inst.runOnMainSync { activity.finish() }
+    }
+}

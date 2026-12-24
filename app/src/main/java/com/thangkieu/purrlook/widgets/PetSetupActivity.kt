@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,10 +61,11 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * Setup for the pet widget: a cat or a dog, and its name. One of each at most; picking one you already
- * have brings it back as it is, and the name box renames it.
+ * have brings it back as it is, the name box renames it, and Start over makes it a baby again.
  */
 class PetSetupActivity : ComponentActivity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var state by mutableStateOf(AppState())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,17 +76,26 @@ class PetSetupActivity : ComponentActivity() {
             finish()
             return
         }
-        val state = runCatching { runBlocking { Store.get(this@PetSetupActivity) } }.getOrDefault(AppState())
+        state = runCatching { runBlocking { Store.get(this@PetSetupActivity) } }.getOrDefault(AppState())
         setContent {
             PurrlookTheme(state.themeMode.isDark(isSystemInDarkTheme())) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    PetSetup(widgetId, state) { species, name, style -> save(species, name, style) }
+                    PetSetup(widgetId, state, ::startOver) { species, name, style -> save(species, name, style) }
                 }
             }
         }
     }
 
     private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+
+    private fun startOver(species: Species) {
+        val context = this
+        lifecycleScope.launch {
+            state = Store.update(context) { st -> st.withPet(species) { it.startOver(System.currentTimeMillis()) } }
+            runCatching { PetWidget().updateAll(context) }
+            PetTick.schedule(context)
+        }
+    }
 
     private fun save(species: Species, name: String, style: WidgetStyle) {
         val context = this
@@ -109,11 +121,12 @@ class PetSetupActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PetSetup(widgetId: Int, state: AppState, onSave: (Species, String, WidgetStyle) -> Unit) {
+private fun PetSetup(widgetId: Int, state: AppState, onStartOver: (Species) -> Unit, onSave: (Species, String, WidgetStyle) -> Unit) {
     var species by remember { mutableStateOf(state.widgetPet[widgetId] ?: Species.Cat) }
     var names by remember { mutableStateOf(Species.entries.associateWith { state.pets[it]?.name ?: "" }) }
     var look by remember { mutableStateOf(state.lookFor(widgetId)) }
     var backdrop by remember { mutableStateOf(state.backdropFor(widgetId)) }
+    var asking by remember { mutableStateOf(false) }
     val existing = widgetId in state.widgetPet
     val have = state.pets[species]
     val name = names[species].orEmpty()
@@ -164,6 +177,7 @@ private fun PetSetup(widgetId: Int, state: AppState, onSave: (Species, String, W
                 supportingText = { Text(if (have != null) "Your ${species.label.lowercase()} comes back as it was. A new name renames it." else "Up to 20 letters.") },
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (have != null) TextButton(onClick = { asking = true }) { Text("Start over with ${have.name}") }
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Picker("Look", listOf("Phone", "Light", "Dark"), look.ordinal) { look = ThemeMode.entries[it] }
@@ -178,6 +192,20 @@ private fun PetSetup(widgetId: Int, state: AppState, onSave: (Species, String, W
         ) {
             Text(if (existing) "Save" else "Add widget", style = MaterialTheme.typography.titleMedium)
         }
+    }
+    if (asking && have != null) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Start over with ${have.name}?") },
+            text = {
+                Text(
+                    "${have.name} becomes a baby ${species.label.lowercase()} again. Its care days and any gifts still waiting are cleared, and this can't be undone. " +
+                        "Its name and your gift album stay.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { asking = false; onStartOver(species) }) { Text("Start over") } },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+        )
     }
 }
 

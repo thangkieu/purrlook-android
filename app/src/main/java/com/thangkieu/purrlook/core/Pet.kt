@@ -141,6 +141,9 @@ data class Pet(
         )
     }
 
+    /** A baby again, as on its first day. Only the name stays; the gift album isn't the pet's own, so it stays too. */
+    fun startOver(now: Long): Pet = Pet(species, name, savedAt = now)
+
     /** A tap on one of the buttons at [now]. It also counts towards today's care day. */
     fun care(what: Care, now: Long, zone: ZoneId, random: Random = Random.Default): Pet {
         val p = at(now)
