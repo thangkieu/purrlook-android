@@ -76,7 +76,7 @@ object Gifts {
         ).withPet(species) { p ->
             p.at(now).copy(
                 goodDays = if (gift.occasion == null) p.goodDays.drop(1) else p.goodDays,
-                lastMove = PetMove.Stroke, lastMoveAt = now, lastGift = gift,
+                lastMove = PetMove.Stroke, lastMoveAt = now, lastGift = gift, hiding = null,
             )
         }
     }

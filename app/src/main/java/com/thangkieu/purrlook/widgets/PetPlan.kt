@@ -1,5 +1,7 @@
 package com.thangkieu.purrlook.widgets
 
+import com.thangkieu.purrlook.core.PetConfig
+
 /** How the Feed, Play and Clean buttons sit. */
 internal enum class Cares {
     /** Only the lowest need, top right. */
@@ -52,6 +54,25 @@ internal fun PetPlan.tank(): Spot = (pet.w * TANK_SHAPE).let { high -> Spot(pet.
 internal fun PetPlan.inTank(): Spot {
     val side = pet.w * 0.66f
     return Spot(pet.x + (pet.w - side) / 2, tank().bottom - tank().h * 0.13f - side, side, side)
+}
+
+/**
+ * Three boxes in a row for hide and seek, on the floor where the pet stands and clear of the buttons. Null on a
+ * widget too narrow for three that are easy to tap.
+ */
+internal fun PetPlan.places(w: Float): List<Spot>? {
+    val beside = cares == Cares.Column || cares == Cares.Beside || cares == Cares.Pills
+    val each = (if (beside) buttons.x else w) / PetConfig.PLACES
+    if (each < RING) return null
+    // The one button of the smallest layout is above the last box.
+    val high = maxOf(RING, minOf(each, pet.h, if (cares == Cares.One) pet.bottom - buttons.bottom else pet.h))
+    return List(PetConfig.PLACES) { Spot(it * each, pet.bottom - high, each, high) }
+}
+
+/** Where the pet pops out of [place]: larger than the boxes, so it's easy to see on a small widget too. */
+internal fun PetPlan.popOut(place: Spot, w: Float): Spot {
+    val side = maxOf(pet.w * 0.8f, minOf(place.w, place.h))
+    return Spot((place.x + (place.w - side) / 2).coerceIn(0f, w - side), pet.bottom - side, side, side)
 }
 
 /** A button's tap target, and the ring drawn in it. */
