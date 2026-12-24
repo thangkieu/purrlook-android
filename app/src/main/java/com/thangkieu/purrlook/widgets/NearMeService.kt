@@ -23,8 +23,8 @@ import kotlinx.coroutines.launch
 
 /**
  * What ↻ on a Near me widget runs once location is allowed. It opens no screen, so nothing flashes:
- * Android lets a service that a widget tap starts read location as if Purrlook were open. It reads the
- * spot, saves it, starts the refresh and stops, usually within a few seconds. Purrlook still never
+ * Android lets a service that a widget tap starts read location as if Purr Widgets were open. It reads the
+ * spot, saves it, starts the refresh and stops, usually within a few seconds. Purr Widgets still never
  * reads location in the background on its own. The first time, [NearMeActivity] asks to allow location.
  */
 class NearMeService : Service() {
@@ -42,7 +42,7 @@ class NearMeService : Service() {
         running = true
         scope.launch {
             if (!allowed) {
-                note(kind, "Location is off for Purrlook. Tap ↻ to allow it.")
+                note(kind, "Location is off for Purr Widgets. Tap ↻ to allow it.")
             } else {
                 note(kind, if (kind == Kind.Weather) "Finding your area…" else "Finding stops near you…")
                 runCatching { Refresh.busy(applicationContext, kind) }

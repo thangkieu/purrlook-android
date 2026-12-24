@@ -66,7 +66,7 @@ object DriveBackup {
     /** What to go on with once you've signed in, or typed a password. */
     private var waiting: Job? = null
 
-    /** The key made from your password, kept in Purrlook's private storage so the daily backup can run. */
+    /** The key made from your password, kept in Purr Widgets' private storage so the daily backup can run. */
     private fun lock(context: Context): Lock? = Lock.restore(prefs(context).getString("lock", null))
     private fun keep(context: Context, lock: Lock) = prefs(context).edit().putString("lock", lock.saved()).apply()
 
@@ -185,7 +185,7 @@ object DriveBackup {
     }
 
     private suspend fun work(context: Context, job: Job, token: String?) {
-        if (token == null) throw BackupProblem("Google didn't let Purrlook in. Try again.")
+        if (token == null) throw BackupProblem("Google didn't let Purr Widgets in. Try again.")
         try {
             Restore.one {
                 val steps = BackupSteps(Drive(token), Photos.dir(context))
@@ -225,7 +225,7 @@ object DriveBackup {
 
     private suspend fun restore(context: Context, steps: BackupSteps) {
         val sealed = withContext(Dispatchers.IO) { steps.latest() }
-            ?: throw BackupProblem("There's no Purrlook backup in this Google account.")
+            ?: throw BackupProblem("There's no Purr Widgets backup in this Google account.")
         val lock = lock(context)
         if (lock == null || !sealed.fits(lock)) {
             now.update { it.copy(ask = Ask.Unlock(sealed)) }
@@ -252,11 +252,11 @@ object DriveBackup {
         e is BackupProblem -> e.message.orEmpty()
         e is WrongPassword -> "The backup can't be opened. It may be damaged."
         e is ApiException && e.statusCode == CommonStatusCodes.DEVELOPER_ERROR ->
-            "Google doesn't know this build of Purrlook yet. Its signing key has to be added in Google Cloud."
+            "Google doesn't know this build of Purr Widgets yet. Its signing key has to be added in Google Cloud."
         e is ApiException && e.statusCode == CommonStatusCodes.CANCELED -> "Sign-in was cancelled."
         e is ApiException && e.statusCode == CommonStatusCodes.NETWORK_ERROR -> "No connection. Try again when you're online."
         e is ApiException -> "Google sign-in didn't work (code ${e.statusCode})."
-        e is HttpException && e.code == 401 -> "Google asked Purrlook to sign in again. Try once more."
+        e is HttpException && e.code == 401 -> "Google asked Purr Widgets to sign in again. Try once more."
         e is HttpException && e.code == 403 -> "Google Drive refused (403). The Drive may be full, or the Drive API is off in Google Cloud."
         e is HttpException -> "Google Drive had a problem (${e.code}). Try again later."
         e is IOException -> "No connection to Google Drive. Try again when you're online."

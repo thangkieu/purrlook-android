@@ -69,7 +69,7 @@ object Reminders {
         return PendingIntent.getBroadcast(context, 7, intent, flags or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    /** True when Android lets Purrlook show notifications. */
+    /** True when Android lets Purr Widgets show notifications. */
     fun allowed(context: Context): Boolean =
         (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&

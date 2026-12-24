@@ -206,7 +206,7 @@ data class HeatReading(val name: String, val town: String, val lat: Double, val 
 @Serializable
 data class TempReading(val name: String, val lat: Double, val lon: Double, val value: Double)
 
-/** The last weather Purrlook fetched from NEA. */
+/** The last weather Purr Widgets fetched from NEA. */
 @Serializable
 data class Weather(
     val areas: List<WArea> = emptyList(),

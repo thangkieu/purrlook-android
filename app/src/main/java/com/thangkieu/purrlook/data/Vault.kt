@@ -10,7 +10,7 @@ import java.io.IOException
 /** A file in the backup folder. Two files may share a name, so each has its own id. */
 data class VaultFile(val id: String, val name: String, val createdAt: String = "")
 
-/** Where backups are kept: Purrlook's own folder in Google Drive, or a pretend one in tests. */
+/** Where backups are kept: Purr Widgets' own folder in Google Drive, or a pretend one in tests. */
 interface Vault {
     suspend fun list(): List<VaultFile>
     suspend fun get(id: String): ByteArray
@@ -32,9 +32,9 @@ object BackupJson {
             json.decodeFromString(Backup.serializer(), text)
         } catch (e: IllegalArgumentException) {
             // SerializationException is one of these.
-            throw BackupProblem("This version of Purrlook can't read the backup. Update Purrlook and try again.")
+            throw BackupProblem("This version of Purr Widgets can't read the backup. Update Purr Widgets and try again.")
         }
-        if (backup.version > Backup.VERSION) throw BackupProblem("The backup was made by a newer Purrlook. Update Purrlook and try again.")
+        if (backup.version > Backup.VERSION) throw BackupProblem("The backup was made by a newer version of Purr Widgets. Update Purr Widgets and try again.")
         return backup
     }
 }
@@ -48,9 +48,9 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
         val sealed = try {
             BackupJson.json.decodeFromString(Sealed.serializer(), vault.get(file.id).decodeToString())
         } catch (e: IllegalArgumentException) {
-            throw BackupProblem("This version of Purrlook can't read the backup. Update Purrlook and try again.")
+            throw BackupProblem("This version of Purr Widgets can't read the backup. Update Purr Widgets and try again.")
         }
-        if (sealed.format > Sealed.FORMAT) throw BackupProblem("The backup was made by a newer Purrlook. Update Purrlook and try again.")
+        if (sealed.format > Sealed.FORMAT) throw BackupProblem("The backup was made by a newer version of Purr Widgets. Update Purr Widgets and try again.")
         return sealed
     }
 
@@ -79,7 +79,7 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
     }
 
     /**
-     * Unlocks [sealed] and fetches its photos, then returns it. Nothing Purrlook shows changes until every
+     * Unlocks [sealed] and fetches its photos, then returns it. Nothing Purr Widgets shows changes until every
      * photo is here; a photo that never reached Drive is skipped. Throws [WrongPassword] before fetching any.
      */
     suspend fun fetch(sealed: Sealed, lock: Lock): Backup {

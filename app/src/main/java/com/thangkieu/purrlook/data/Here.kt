@@ -12,7 +12,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-/** Where the phone is, asked only while a Purrlook screen is open (never in the background). */
+/** Where the phone is, asked only while a Purr Widgets screen is open (never in the background). */
 object Here {
     /** Precise and approximate together, so Android's dialog lets you choose. Approximate can be off by a few km. */
     val permissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

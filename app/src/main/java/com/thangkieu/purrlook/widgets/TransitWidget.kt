@@ -113,7 +113,7 @@ private fun TransitContent(state: AppState, place: Place?, now: Long, widgetId: 
             .clickable(actionStartActivity(openApp(context, 2))),
     ) {
         if (place == null) {
-            Text("Choose a place in Purrlook", style = TextStyle(color = Look.muted, fontSize = 13.sp))
+            Text("Choose a place in Purr Widgets", style = TextStyle(color = Look.muted, fontSize = 13.sp))
             return@Column
         }
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -303,8 +303,8 @@ private fun EmptyBuses(state: AppState, place: Place) {
     val text = when {
         place.id == AppState.NEAR_ME && state.nearAt == 0L -> "Tap ↻ to show buses near you"
         place.id == AppState.NEAR_ME && place.stops.isEmpty() -> if (state.nearNote != null) " " else "Tap ↻ to show buses near you"
-        place.stops.isEmpty() -> "Add bus stops in Purrlook"
-        state.ltaKey.isBlank() -> "Add your LTA key in Purrlook"
+        place.stops.isEmpty() -> "Add bus stops in Purr Widgets"
+        state.ltaKey.isBlank() -> "Add your LTA key in Purr Widgets"
         state.transitUpdatedAt == 0L -> "Tap ↻ to load buses"
         else -> "No buses right now"
     }

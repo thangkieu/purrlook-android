@@ -155,7 +155,7 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                 val version = remember {
                     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
                 }
-                Hint("Purrlook $version · prices from Yahoo Finance's free feed, buses and alerts from LTA DataMall")
+                Hint("Purr Widgets $version · prices from Yahoo Finance's free feed, buses and alerts from LTA DataMall")
                 Credit(Modifier.fillMaxWidth().padding(top = 12.dp))
             }
         }

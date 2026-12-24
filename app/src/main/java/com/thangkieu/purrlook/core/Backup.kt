@@ -33,7 +33,7 @@ data class Backup(
     val chayDay: Boolean = true,
     val lunarEvents: List<LunarEvent> = emptyList(),
 ) {
-    /** The photo files the albums use. A name that isn't one Purrlook makes is ignored: it becomes a file path. */
+    /** The photo files the albums use. A name that isn't one Purr Widgets makes is ignored: it becomes a file path. */
     val photos: Set<String> get() = albums.flatMap { it.photos }.filter(::isPhotoName).toSet()
 
     /**
@@ -61,7 +61,7 @@ data class Backup(
     ).migrated()
 
     companion object {
-        /** Raise this when an older Purrlook could no longer restore the backup correctly. */
+        /** Raise this when an older version of Purr Widgets could no longer restore the backup correctly. */
         const val VERSION = 1
 
         private val photoName = Regex("[A-Za-z0-9-]{1,64}\\.jpg")

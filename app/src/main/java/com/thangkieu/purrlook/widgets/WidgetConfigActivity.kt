@@ -210,8 +210,8 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
             )
             if (items.isEmpty()) {
                 Text(
-                    if (kind == Kind.Photo) "You don't have an album yet. You can add one in Purrlook later."
-                    else "You don't have a list yet. You can add one in Purrlook later.",
+                    if (kind == Kind.Photo) "You don't have an album yet. You can add one in Purr Widgets later."
+                    else "You don't have a list yet. You can add one in Purr Widgets later.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {

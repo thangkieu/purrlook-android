@@ -1,6 +1,9 @@
 package com.thangkieu.purrlook.widgets
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,13 +13,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -38,6 +41,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -49,6 +53,7 @@ import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.PeriodicWorkRequestBuilder
@@ -56,6 +61,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
+import com.thangkieu.purrlook.core.Backdrop
 import com.thangkieu.purrlook.core.Care
 import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.Gifts
@@ -64,16 +70,17 @@ import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.PetConfig
 import com.thangkieu.purrlook.core.PetMove
 import com.thangkieu.purrlook.core.Species
+import com.thangkieu.purrlook.core.ThemeMode
 import com.thangkieu.purrlook.data.Store
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
  * Your cat or dog on the home screen. Feed, Play and Clean on the widget itself; the needs drop with
- * time, worked out whenever it redraws. 2×2 shows the pet and the button for its lowest need; from 3×3,
- * its name, three bars and all three buttons.
+ * time, worked out whenever it redraws. It lives in a small room; [petPlan] fits the room to the widget's size.
  */
 class PetWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
@@ -85,7 +92,11 @@ class PetWidget : GlanceAppWidget() {
         provideContent {
             val state by Store.data(context).collectAsState(initial = first)
             val now by PetClock.now.collectAsState()
-            CompositionLocalProvider(LocalPalette provides Palette(state.lookFor(widgetId), state.backdropFor(widgetId))) {
+            val backdrop = state.backdropFor(widgetId)
+            // The lights go out in the room while the pet sleeps at night, whatever the theme.
+            val lightsOut = backdrop == Backdrop.Solid && state.petFor(widgetId) != null && Pet.asleep(now, ZoneId.systemDefault())
+            val look = if (lightsOut) ThemeMode.Dark else state.lookFor(widgetId)
+            CompositionLocalProvider(LocalPalette provides Palette(look, backdrop)) {
                 PetContent(state, widgetId, now)
             }
         }
@@ -119,7 +130,7 @@ class PetWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 }
 
-/** Redraws the pet widgets about every 30 minutes so the bars and picture catch up. It never wakes the phone. */
+/** Redraws the pet widgets about every 30 minutes so the rings and picture catch up. It never wakes the phone. */
 object PetTick {
     fun schedule(context: Context) {
         val request = PeriodicWorkRequestBuilder<PetTickWorker>(30, TimeUnit.MINUTES).build()
@@ -174,14 +185,15 @@ class CareCallback : ActionCallback {
     }
 }
 
-/** "Baby cat · 2 care days to grow", "Adult dog", when it's asleep, or what you just picked up. */
-internal fun petLine(pet: Pet, now: Long, zone: ZoneId): String {
+/** "Baby cat · 2 days to grow", "Adult dog", when it's asleep, or what you just picked up. [short] leaves out the days. */
+internal fun petLine(pet: Pet, now: Long, zone: ZoneId, short: Boolean = false): String {
     pet.justFound(now)?.let { return "You found: ${it.label}" }
     if (Pet.asleep(now, zone)) return "Asleep till ${PetConfig.SLEEP_UNTIL}:00"
     if (pet.napping(now, zone)) return "Napping till ${PetConfig.NAP_UNTIL}:00"
     val kind = "${pet.stage.label} ${pet.species.label.lowercase()}"
-    val left = pet.toNextStage ?: return kind
-    return "$kind · $left care ${if (left == 1) "day" else "days"} to grow"
+    val left = pet.toNextStage
+    if (left == null || short) return kind
+    return "$kind · $left ${if (left == 1) "day" else "days"} to grow"
 }
 
 private val moodWords = mapOf(
@@ -189,30 +201,172 @@ private val moodWords = mapOf(
     Mood.Sleeping to "asleep", Mood.Eating to "eating", Mood.Playing to "playing", Mood.Dirty to "dirty",
 )
 
+/** The colours of the room and what's in it. The dark ones are also for the night. */
+private class Room(p: Palette) {
+    val wall = if (p.solid) p.pair(Color(0xFFDDD7F0), Color(0xFF37325A)) else p.background
+    val floor = p.pair(Color(0xFFC6BBE4), Color(0xFF2A2546))
+    val skirting = p.pair(Color(0xFFB1A4D6), Color(0xFF4D4677))
+    val rug = p.pair(Color(0xFFF3DFE3), Color(0xFF5B4A78))
+    val rugEdge = p.pair(Color(0xFFE3BFC8), Color(0xFF75608F))
+    val shelf = p.pair(Color(0xFFA87B55), Color(0xFF7C5B4A))
+    val ink = p.pair(Color(0xFF2A2140), Color(0xFFF3EFFF))
+    val soft = p.pair(Color(0xFF554B70), Color(0xFFC5BCE4))
+    /** White buttons would vanish on a plain white card. */
+    val button = p.pair(if (p.solid) Color.White else Color(0xFFEBE6F7), Color(0xFF4B4474))
+    val track = p.pair(if (p.solid) Color(0xFFDDD7EA) else Color(0xFFCFC7E4), Color(0xFF352F58))
+    val grown = p.pair(Color(0xFF7C5CC4), Color(0xFFB79CF2))
+    private val low = p.pair(Color(0xFFE0402B), Color(0xFFFF7A66))
+    private val full = mapOf(
+        Care.Feed to p.pair(Color(0xFFE09A0C), Color(0xFFE8A52A)),
+        Care.Play to p.pair(Color(0xFF3E7CC4), Color(0xFF5B9BE4)),
+        Care.Clean to p.pair(Color(0xFF2E9482), Color(0xFF45B8A3)),
+    )
+
+    fun ring(pet: Pet, what: Care): ColorProvider = if (pet.low(what)) low else full.getValue(what)
+}
+
 @Composable
 private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val size = LocalSize.current
     val pet = state.petFor(widgetId)
-    val small = size.width < 220.dp || size.height < 220.dp
-    Column(
-        modifier = GlanceModifier.fillMaxSize().background(Look.petGround).cornerRadius(24.dp)
-            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp, top = if (small || pet == null) 12.dp else 0.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (pet == null) {
+    val room = Room(LocalPalette.current)
+    val card = GlanceModifier.fillMaxSize().background(room.wall).cornerRadius(24.dp)
+    if (pet == null) {
+        Column(modifier = card.padding(12.dp)) {
             Text(
                 "Hold the widget and choose its settings to pick a cat or a dog",
-                style = TextStyle(color = Look.muted, fontSize = 12.sp),
+                style = TextStyle(color = room.soft, fontSize = 12.sp),
                 maxLines = 4,
             )
-            return@Column
         }
-        val zone = ZoneId.systemDefault()
-        val p = pet.at(now)
-        val mood = pet.mood(now, zone)
-        // Out of the way while the pet moves.
-        val gift = if (pet.justMoved(now) == null) Gifts.waiting(state, pet.species, now, zone) else null
-        if (small) Small(p, mood, gift, now, zone, size.width, size.height) else Large(p, mood, gift, now, zone, size.width, size.height)
+        return
+    }
+    val zone = ZoneId.systemDefault()
+    val p = pet.at(now)
+    val mood = pet.mood(now, zone)
+    val plan = petPlan(size.width.value, size.height.value, textScale())
+    // Out of the way while the pet moves.
+    val gift = if (pet.justMoved(now) == null) Gifts.waiting(state, pet.species, now, zone) else null
+    val shelf = Gifts.latest(state, 3)
+    val solid = LocalPalette.current.solid
+    // Glance draws at most 10 children in a box, back to front.
+    Box(modifier = card, contentAlignment = Alignment.TopStart) {
+        if (solid) Furniture(plan, room, now, zone)
+        if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(shelf, room, solid) }
+        Sprite(p, mood, now, plan.pet, size.width.value)
+        // Smaller than the picture, which is empty at the sides and above the head.
+        val side = plan.pet.w
+        At(Spot(plan.pet.x + side * 0.1f, plan.pet.y + side * 0.2f, side * 0.8f, side * 0.8f), low = true) {
+            Box(
+                modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<StrokeCallback>())
+                    .semantics { contentDescription = "Stroke ${pet.name}" },
+            ) {}
+        }
+        At(plan.name) { NameAndLine(p, plan, room, now, zone) }
+        val grown = p.grown
+        if (plan.growth != null && grown != null) At(plan.growth) { GrowthBar(grown, plan.growth.w, room) }
+        if (gift != null) {
+            At(plan.gift, low = true) {
+                Box(
+                    modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<GiftCallback>())
+                        .semantics { contentDescription = "Pick up the ${gift.label}" },
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Image(provider = ImageProvider(PetArt.of(gift)), contentDescription = null, modifier = GlanceModifier.size(40.dp))
+                }
+            }
+        }
+        At(plan.buttons, low = plan.cares != Cares.One && plan.cares != Cares.Column) { CareButtons(p, plan, room) }
+    }
+}
+
+/**
+ * Puts something at an exact place on the widget. Taps beside it go through to what's behind. What stands on
+ * the floor goes by the [low] edge: some home screens draw a widget a little shorter than they say, and
+ * measured from the top its bottom would be cut off.
+ */
+@Composable
+private fun At(spot: Spot, low: Boolean = false, content: @Composable () -> Unit) {
+    val whole = GlanceModifier.fillMaxSize()
+    Box(
+        modifier = if (low) whole.padding(start = spot.x.dp, bottom = (LocalSize.current.height.value - spot.bottom).coerceAtLeast(0f).dp)
+        else whole.padding(start = spot.x.dp, top = spot.y.coerceAtLeast(0f).dp),
+        contentAlignment = if (low) Alignment.BottomStart else Alignment.TopStart,
+    ) {
+        Box(modifier = GlanceModifier.width(spot.w.dp).height(spot.h.dp), contentAlignment = Alignment.TopStart, content = content)
+    }
+}
+
+/** The floor, the rug under the pet and the window. */
+@Composable
+private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId) {
+    val width = LocalSize.current.width.value
+    val height = LocalSize.current.height.value
+    Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+        At(Spot(0f, plan.floor, width, height - plan.floor), low = true) {
+            Column(modifier = GlanceModifier.fillMaxSize()) {
+                Spacer(GlanceModifier.fillMaxWidth().height(4.dp).background(room.skirting))
+                Spacer(GlanceModifier.fillMaxWidth().defaultWeight().background(room.floor))
+            }
+        }
+        val side = plan.pet.w
+        val rug = Spot(plan.pet.x + side * 0.08f, plan.pet.bottom - side * 0.14f, side * 0.84f, side * 0.17f)
+        At(rug, low = true) { Rug(room.rugEdge) }
+        At(Spot(rug.x + 3, rug.y + 3, rug.w - 6, rug.h - 6), low = true) { Rug(room.rug) }
+        if (plan.window != null) {
+            val hour = Instant.ofEpochMilli(now).atZone(zone).hour
+            At(plan.window) {
+                Image(
+                    provider = ImageProvider(if (hour in 7 until 19) R.drawable.pet_window_day else R.drawable.pet_window_night),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = GlanceModifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Rug(color: ColorProvider) = Image(
+    provider = ImageProvider(R.drawable.pet_rug), contentDescription = null, contentScale = ContentScale.FillBounds,
+    colorFilter = ColorFilter.tint(color), modifier = GlanceModifier.fillMaxSize(),
+)
+
+/** The last gifts you picked up. A tap opens the album. */
+@Composable
+private fun GiftShelf(gifts: List<Gift>, room: Room, board: Boolean) {
+    Column(
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current)))
+            .semantics { contentDescription = "Open the gift album" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.Bottom) {
+            gifts.forEach { gift ->
+                Image(ImageProvider(PetArt.of(gift)), contentDescription = null, modifier = GlanceModifier.padding(horizontal = 2.dp).width(38.dp).height(34.dp))
+            }
+        }
+        if (board) Spacer(GlanceModifier.fillMaxWidth().height(7.dp).cornerRadius(4.dp).background(room.shelf))
+    }
+}
+
+/** The name and how the pet is doing. A tap opens the album. */
+@Composable
+private fun NameAndLine(pet: Pet, plan: PetPlan, room: Room, now: Long, zone: ZoneId) {
+    Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 10.dp)) {
+        Text(pet.name, style = TextStyle(color = room.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        if (plan.line) {
+            val short = plan.name.w < 145 * textScale()
+            Text(petLine(pet, now, zone, short), style = TextStyle(color = room.soft, fontSize = 12.sp), maxLines = 1)
+        }
+    }
+}
+
+/** How far the pet is through this stage. */
+@Composable
+private fun GrowthBar(grown: Float, width: Float, room: Room) {
+    Box(modifier = GlanceModifier.fillMaxSize().cornerRadius(3.dp).background(room.button), contentAlignment = Alignment.CenterStart) {
+        if (grown > 0) Spacer(GlanceModifier.width((width * grown).dp).fillMaxHeight().cornerRadius(3.dp).background(room.grown))
     }
 }
 
@@ -230,141 +384,125 @@ private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<In
 }
 
 @Composable
-private fun Sprite(pet: Pet, mood: Mood, now: Long, box: Dp) {
+private fun Sprite(pet: Pet, mood: Mood, now: Long, spot: Spot, width: Float) {
     val move = pet.justMoved(now)
     val frames = move?.let { PetMoves.frames(pet.species, pet.stage, it) }
     if (move != null && frames != null) {
-        // The full width, so the pet has room to run.
-        AndroidRemoteViews(moveViews(LocalContext.current, pet, move, frames, mood, box), modifier = GlanceModifier.fillMaxWidth().height(box))
+        // Wider than the picture where there's space, so the pet has room to run, and still centred on it.
+        val middle = spot.x + spot.w / 2
+        val half = minOf(middle, width - middle, spot.w * 0.75f)
+        At(Spot(middle - half, spot.y, half * 2, spot.h), low = true) {
+            AndroidRemoteViews(moveViews(LocalContext.current, pet, move, frames, mood, spot.h.dp), modifier = GlanceModifier.fillMaxSize())
+        }
         return
     }
-    val side = box * PetArt.scale(pet.species, pet.stage)
-    // Bottom centre of its box, whatever the size of the picture file.
-    Box(modifier = GlanceModifier.size(box), contentAlignment = Alignment.BottomCenter) {
-        Image(
-            provider = ImageProvider(PetArt.of(pet.species, pet.stage, mood)),
-            contentDescription = "${pet.name}, ${moodWords[mood]}",
-            contentScale = ContentScale.Fit,
-            modifier = GlanceModifier.size(side),
-        )
-    }
-}
-
-/** The pet with whatever it left at its side. The gift is a tap target of its own. */
-@Composable
-private fun PetAndGift(pet: Pet, mood: Mood, gift: Gift?, now: Long, box: Dp, label: String, tap: Action, modifier: GlanceModifier) {
-    Box(modifier = modifier, contentAlignment = Alignment.BottomEnd) {
-        Box(
-            modifier = GlanceModifier.fillMaxSize().clickable(tap).semantics { contentDescription = label },
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Sprite(pet, mood, now, box)
-        }
-        if (gift != null) {
-            Box(
-                modifier = GlanceModifier.size(48.dp).clickable(actionRunCallback<GiftCallback>())
-                    .semantics { contentDescription = "Pick up the ${gift.label}" },
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Image(provider = ImageProvider(PetArt.of(gift)), contentDescription = null, modifier = GlanceModifier.size(40.dp))
-            }
+    At(spot, low = true) {
+        // Bottom centre of its box, whatever the size of the picture file.
+        Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Image(
+                provider = ImageProvider(PetArt.of(pet.species, pet.stage, mood)),
+                contentDescription = "${pet.name}, ${moodWords[mood]}",
+                contentScale = ContentScale.Fit,
+                modifier = GlanceModifier.size((spot.w * PetArt.scale(pet.species, pet.stage)).dp),
+            )
         }
     }
 }
 
 private fun careAction(what: Care) = actionRunCallback<CareCallback>(actionParametersOf(CareCallback.CARE to what.name))
 
-/** 2×2: only the pet, as big as fits. A tap on it does what it needs most, or strokes it when it needs nothing. */
-@Composable
-private fun Small(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, width: Dp, height: Dp) {
-    val what = pet.smallTap(now, zone)
-    val label = "${what?.label ?: "Stroke"} ${pet.name}"
-    val box = (minOf(width, height) - 12.dp * 2).coerceIn(40.dp, 200.dp)
-    val tap = if (what != null) careAction(what) else actionRunCallback<StrokeCallback>()
-    PetAndGift(pet, mood, gift, now, box, label, tap, GlanceModifier.fillMaxSize())
-}
-
-@Composable
-private fun Large(pet: Pet, mood: Mood, gift: Gift?, now: Long, zone: ZoneId, width: Dp, height: Dp) {
-    // The name opens the album of what the pet has given you. It reaches up to the widget's edge, for a 48dp
-    // target, and is as tall as the phone's text needs.
-    Column(
-        modifier = GlanceModifier.fillMaxWidth()
-            .clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 12.dp, bottom = 2.dp),
-    ) {
-        Text(pet.name, style = TextStyle(color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-        Text(petLine(pet, now, zone), style = TextStyle(color = Look.muted, fontSize = 11.sp), maxLines = 1)
-    }
-    // What's left after the name, bars and buttons goes to the picture.
-    val text = textScale()
-    val box = (height - 12.dp * 2 - 2.dp - 36.dp * text - 54.dp * text - 52.dp - 8.dp).coerceIn(48.dp, 220.dp)
-    PetAndGift(
-        pet, mood, gift, now, box, "Stroke ${pet.name}", actionRunCallback<StrokeCallback>(),
-        GlanceModifier.fillMaxWidth().height(box),
-    )
-    val track = (width - 12.dp * 2 - 4.dp - 42.dp * text).coerceAtLeast(20.dp)
-    Column(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Need("Food", pet.food, Color(0xFFD99400), track)
-        Need("Fun", pet.fun_, Color(0xFF3E7CC4), track)
-        Need("Clean", pet.clean, Color(0xFF2E8B7A), track)
-    }
-    val urgent = pet.mostNeeded(now)
-    val anyLow = pet.food < PetConfig.HUNGRY_BELOW || pet.fun_ < PetConfig.SAD_BELOW || pet.clean < PetConfig.DIRTY_BELOW
-    Row(modifier = GlanceModifier.fillMaxWidth()) {
-        Care.entries.forEachIndexed { i, c ->
-            if (i > 0) Spacer(GlanceModifier.width(6.dp))
-            CareButton(pet, c, urgent = anyLow && c == urgent, modifier = GlanceModifier.defaultWeight())
-        }
-    }
-}
-
 /** How much larger than normal the phone's text is set, so the rows around it can grow with it. */
 @Composable
 private fun textScale(): Float = LocalContext.current.resources.configuration.fontScale.coerceAtLeast(1f)
 
 @Composable
-private fun Need(label: String, value: Double, color: Color, track: Dp) {
-    val palette = LocalPalette.current
-    val low = value < 30
-    val fill = if (low) palette.pair(Color(0xFFB42318), Color(0xFFFF9A8F)) else palette.pair(color, color)
-    val spoken = "$label ${value.toInt()} out of 100"
-    Row(
-        modifier = GlanceModifier.fillMaxWidth().height(16.dp * textScale()).semantics { contentDescription = spoken },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = TextStyle(color = Look.muted, fontSize = 11.sp), maxLines = 1, modifier = GlanceModifier.width(42.dp * textScale()))
-        Box(modifier = GlanceModifier.width(track).height(6.dp).cornerRadius(3.dp).background(Look.tag), contentAlignment = Alignment.CenterStart) {
-            val w = track * (value / 100.0).toFloat().coerceIn(0f, 1f)
-            if (w > 0.5.dp) Box(modifier = GlanceModifier.width(w).height(6.dp).cornerRadius(3.dp).background(fill)) {}
+private fun CareButtons(pet: Pet, plan: PetPlan, room: Room) {
+    when (plan.cares) {
+        Cares.One -> CareButton(pet, pet.mostNeeded(pet.savedAt), room, GlanceModifier.fillMaxSize()) { Ring(pet, it, room) }
+        Cares.Column, Cares.Pills -> Column(modifier = GlanceModifier.fillMaxSize()) {
+            Care.entries.forEachIndexed { i, c ->
+                if (i > 0) Spacer(GlanceModifier.height(((plan.buttons.h - RING * 3) / 2).dp))
+                if (plan.cares == Cares.Pills) Pill(pet, c, room, GlanceModifier.fillMaxWidth())
+                else CareButton(pet, c, room, GlanceModifier.size(RING.dp)) { Ring(pet, it, room) }
+            }
+        }
+        Cares.PillRow -> Row(modifier = GlanceModifier.fillMaxSize()) {
+            Care.entries.forEachIndexed { i, c ->
+                if (i > 0) Spacer(GlanceModifier.width(6.dp))
+                Pill(pet, c, room, GlanceModifier.defaultWeight())
+            }
+        }
+        Cares.Row, Cares.NamedRow, Cares.Beside -> Row(modifier = GlanceModifier.fillMaxSize()) {
+            Care.entries.forEach { c ->
+                CareButton(pet, c, room, GlanceModifier.defaultWeight().fillMaxHeight()) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Ring(pet, it, room, minOf(RING, plan.buttons.w / 3 - 1))
+                        if (plan.buttons.h > RING) {
+                            Text(it.label, style = TextStyle(color = room.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
-/** A 48dp tap target with the button drawn inside it. The most urgent one is filled. */
+/** The tap target for Feed, Play or Clean. It says how full that need is. */
 @Composable
-private fun CareButton(pet: Pet, what: Care, urgent: Boolean, modifier: GlanceModifier) {
-    val palette = LocalPalette.current
-    val label = "${what.label} ${pet.name}"
+private fun CareButton(pet: Pet, what: Care, room: Room, modifier: GlanceModifier, content: @Composable (Care) -> Unit) {
+    val label = "${what.label} ${pet.name}, ${needWords[what]} ${pet.level(what).toInt()} out of 100"
     Box(
-        modifier = modifier.height(48.dp)
-            .clickable(careAction(what))
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = GlanceModifier.fillMaxWidth().height(40.dp).cornerRadius(20.dp)
-                .background(if (urgent) Look.accent else Look.chip),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                what.label,
-                style = TextStyle(
-                    color = if (urgent) palette.pair(Color.White, Color(0xFF0B2E2B)) else Look.accent,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                maxLines = 1,
-            )
+        modifier = modifier.clickable(careAction(what)).semantics { contentDescription = label },
+        contentAlignment = Alignment.TopCenter,
+    ) { content(what) }
+}
+
+private val needWords = mapOf(Care.Feed to "food", Care.Play to "fun", Care.Clean to "clean")
+
+/** A round button. The ring round it shows how full the need is, and is red when it's low. */
+@Composable
+private fun Ring(pet: Pet, what: Care, room: Room, size: Float = RING) {
+    val context = LocalContext.current
+    val icon = when (what) {
+        Care.Feed -> R.drawable.pet_care_feed
+        Care.Play -> R.drawable.pet_care_play
+        Care.Clean -> R.drawable.pet_care_clean
+    }
+    val whole = GlanceModifier.size(size.dp)
+    Box(modifier = whole) {
+        Image(ImageProvider(R.drawable.pet_disc), null, whole, colorFilter = ColorFilter.tint(room.button))
+        Image(ImageProvider(R.drawable.pet_track), null, whole, colorFilter = ColorFilter.tint(room.track))
+        Image(ImageProvider(ringArc(pet.level(what), context.resources.displayMetrics.density)), null, whole, colorFilter = ColorFilter.tint(room.ring(pet, what)))
+        Image(ImageProvider(icon), null, whole)
+    }
+}
+
+/** The full part of a ring, clockwise from the top. White, so the launcher can tint it for light or dark. */
+private fun ringArc(level: Double, density: Float): Bitmap {
+    val px = (RING * density).toInt().coerceIn(48, 192)
+    val scale = px / RING
+    val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 4 * scale
+        strokeCap = Paint.Cap.ROUND
+        color = android.graphics.Color.WHITE
+    }
+    val edge = 3.5f * scale
+    if (level >= 1) Canvas(bitmap).drawArc(edge, edge, px - edge, px - edge, -90f, (level * 3.6).toFloat().coerceAtMost(360f), false, paint)
+    return bitmap
+}
+
+/** A wide button: the ring, the word and the number. */
+@Composable
+private fun Pill(pet: Pet, what: Care, room: Room, modifier: GlanceModifier) {
+    CareButton(pet, what, room, modifier.height(RING.dp).cornerRadius(24.dp).background(room.button)) {
+        Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Ring(pet, it, room)
+            Column(modifier = GlanceModifier.padding(start = 4.dp)) {
+                Text(it.label, style = TextStyle(color = room.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text("${pet.level(it).toInt()}%", style = TextStyle(color = room.soft, fontSize = 12.sp), maxLines = 1)
+            }
         }
     }
 }

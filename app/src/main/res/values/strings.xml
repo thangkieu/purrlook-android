@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Purrlook</string>
+    <string name="app_name">Purr Widgets</string>
     <string name="widget_stocks_label">Stocks</string>
     <string name="widget_stocks_description">Your watchlists with delayed prices. Tap the arrows to change list. A list with one ticker shows a chart.</string>
-    <string name="widget_stocks_empty">Add tickers in Purrlook</string>
+    <string name="widget_stocks_empty">Add tickers in Purr Widgets</string>
     <string name="refresh">Refresh</string>
     <string name="chart">Today\'s price chart</string>
     <string name="widget_transit_label">Transport</string>
@@ -13,13 +13,13 @@
     <string name="widget_pet_label">Pet</string>
     <string name="widget_pet_description">Your cat or dog. Feed it, play with it and keep it clean, right on the home screen.</string>
     <string name="widget_photo_label">Photos</string>
-    <string name="widget_photo_description">Photos you pick in Purrlook. Tap the photo for the next one.</string>
-    <string name="photo_empty">Add photos in Purrlook</string>
+    <string name="widget_photo_description">Photos you pick in Purr Widgets. Tap the photo for the next one.</string>
+    <string name="photo_empty">Add photos in Purr Widgets</string>
     <string name="photo_description">Your photo</string>
     <string name="widget_lock_label">Lock screen</string>
-    <string name="widget_lock_description">Tap to lock your screen. Set it up once in Purrlook.</string>
+    <string name="widget_lock_description">Tap to lock your screen. Set it up once in Purr Widgets.</string>
     <string name="lock_now">Lock screen</string>
-    <string name="lock_admin_label">Purrlook lock</string>
+    <string name="lock_admin_label">Purr Widgets lock</string>
     <string name="lock_admin_description">Lets the Lock widget lock your screen. It can do nothing else.</string>
     <string name="stocks_previous">Previous list</string>
     <string name="stocks_next">Next list</string>

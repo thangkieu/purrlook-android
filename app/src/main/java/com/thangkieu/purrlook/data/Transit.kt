@@ -24,7 +24,7 @@ object Transit {
         var state = Store.get(context)
         val key = state.ltaKey
         if (key.isBlank() && state.nearAt > state.nearFoundFor) {
-            Store.update(context) { it.copy(nearNote = "Add your LTA key in Purrlook") }
+            Store.update(context) { it.copy(nearNote = "Add your LTA key in Purr Widgets") }
         }
         // A new spot from a Near me tap: find the closest stops before fetching their buses.
         if (key.isNotBlank() && state.nearAt > state.nearFoundFor) {

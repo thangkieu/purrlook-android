@@ -520,7 +520,7 @@ private fun AddStopSheet(s: AppState, place: Place, onChange: ((Place) -> Place)
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { it }) findNearby() else message = "Location is off for Purrlook, so search by stop name or code instead"
+        if (result.values.any { it }) findNearby() else message = "Location is off for Purr Widgets, so search by stop name or code instead"
     }
 
     LaunchedEffect(query) {

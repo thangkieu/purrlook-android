@@ -144,7 +144,7 @@ jobs:
             cat widget-test-log.txt
             tail -5 monkey.txt
             if ! grep -q "Events injected: 600" monkey.txt; then echo "The tap test did not finish all 600 taps"; tail -40 live.txt; exit 1; fi
-            if grep -q "ANR in com.thangkieu.purrlook" live.txt || grep -q "NOT RESPONDING: com.thangkieu.purrlook" monkey.txt; then echo "Purrlook stopped responding"; exit 1; fi
+            if grep -q "ANR in com.thangkieu.purrlook" live.txt || grep -q "NOT RESPONDING: com.thangkieu.purrlook" monkey.txt; then echo "Purr Widgets stopped responding"; exit 1; fi
             if grep -q "FATAL EXCEPTION" logcat.txt || grep -q "CRASH:" monkey.txt; then grep -A 30 "FATAL EXCEPTION" logcat.txt | head -60; grep -A 20 "CRASH:" monkey.txt | head -40; exit 1; fi
             if ! grep -q "^OK (" widget-test.txt; then echo "The photo widget tap test failed"; exit 1; fi
             echo "No crashes"
@@ -210,7 +210,7 @@ jobs:
           flag=()
           if [ "$versions" -gt 0 ]; then flag=(--prerelease); fi
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest purrlook.apk --title "Purrlook (build ${{ github.run_number }})" \
+          gh release create latest purrlook.apk --title "Purr Widgets (build ${{ github.run_number }})" \
             --notes "Newest build from main. Download purrlook.apk on your phone and open it to install or update." \
             --target "${{ github.sha }}" "${flag[@]}"
 
@@ -241,5 +241,5 @@ jobs:
             gh release upload "$tag" purrlook.apk --clobber
             gh release edit "$tag" "${kind[@]}"
           else
-            gh release create "$tag" purrlook.apk --title "Purrlook $tag" --verify-tag "${kind[@]}" "${text[@]}"
+            gh release create "$tag" purrlook.apk --title "Purr Widgets $tag" --verify-tag "${kind[@]}" "${text[@]}"
           fi

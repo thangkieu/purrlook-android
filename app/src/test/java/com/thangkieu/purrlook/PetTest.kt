@@ -128,13 +128,28 @@ class PetTest {
         assertEquals(Mood.Happy, pet(savedAt = two + hour).mood(two + hour, zone))
     }
 
-    @Test fun theSmallWidgetStrokesOnlyAPetThatNeedsNothing() {
-        assertEquals(Care.Feed, pet().smallTap(noon, zone))
-        val cared = pet().care(Care.Feed, noon, zone).care(Care.Play, noon, zone)
-        assertEquals(null, cared.smallTap(noon, zone))
-        assertEquals(Care.Clean, cared.smallTap(noon + 9 * hour, zone))
-        // A new day needs care again.
-        assertEquals(Care.Clean, cared.copy(savedAt = noon + 24 * hour).smallTap(noon + 24 * hour, zone))
+    @Test fun aNeedIsLowOnceThePetLooksIt() {
+        val p = pet(food = 39.0, fn = 30.0, clean = 29.0)
+        assertEquals(listOf(true, false, true), Care.entries.map(p::low))
+        assertEquals(listOf(39.0, 30.0, 29.0), Care.entries.map(p::level))
+    }
+
+    @Test fun growthStartsAgainAtEachStage() {
+        assertEquals(0f, pet().copy(careDays = 0).grown)
+        assertEquals(0f, pet().copy(careDays = 3).grown)
+        assertEquals(6 / 11f, pet().copy(careDays = 9).grown)
+        assertEquals(null, pet().copy(careDays = 14).grown)
+    }
+
+    @Test fun theShelfShowsTheNewestGiftsFirst() {
+        var st = AppState(pets = mapOf(Species.Cat to pet()), gifts = linkedMapOf(Gift.Bell to 1, Gift.Feather to 1, Gift.Shell to 1), treatYear = mapOf(Gift.Christmas to 2000))
+        assertEquals(listOf(Gift.Shell, Gift.Feather, Gift.Bell), Gifts.latest(st, 3))
+        // Found again, so it goes to the front.
+        st = st.withPet(Species.Cat) { it.copy(goodDays = listOf("2000-01-01")) }
+        val next = Gifts.waiting(st, Species.Cat, noon, zone)!!
+        st = Gifts.pickUp(st.copy(gifts = st.gifts + (next to 0)), Species.Cat, noon, zone)
+        assertEquals(next, Gifts.latest(st, 3).first())
+        assertEquals(3, Gifts.latest(st, 3).size)
     }
 
     @Test fun aGoodDayLeavesAGiftTheNextMorning() {

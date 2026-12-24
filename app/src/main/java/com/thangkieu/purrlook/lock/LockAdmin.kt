@@ -25,7 +25,7 @@ class LockAdmin : DeviceAdminReceiver() {
             return runCatching { dpm(context)!!.lockNow(); true }.getOrDefault(false)
         }
 
-        /** Switches the lock off. Android won't let you uninstall Purrlook while it's on. */
+        /** Switches the lock off. Android won't let you uninstall Purr Widgets while it's on. */
         fun switchOff(context: Context) {
             runCatching { dpm(context)?.removeActiveAdmin(component(context)) }
         }

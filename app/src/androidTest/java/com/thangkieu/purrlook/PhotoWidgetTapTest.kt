@@ -81,7 +81,7 @@ class PhotoWidgetTapTest {
         inst.runOnMainSync { host.deleteAppWidgetId(id); host.stopListening() }
     }
 
-    /** Purrlook redraws its widgets 0.8 s after any change while the app is open; let that finish first. */
+    /** Purr Widgets redraws its widgets 0.8 s after any change while the app is open; let that finish first. */
     private fun settle() = Thread.sleep(2500)
 
     private fun <T> onMain(read: () -> T): T {

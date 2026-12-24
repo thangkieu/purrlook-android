@@ -1,0 +1,166 @@
+package com.thangkieu.purrlook.widgets
+
+/** How the Feed, Play and Clean buttons sit. */
+internal enum class Cares {
+    /** Only the lowest need, top right. */
+    One,
+    /** Down the right side, no words. */
+    Column,
+    /** In a row beside the pet, under the name. */
+    Beside,
+    /** In a row under the pet, no words. */
+    Row,
+    /** In a row under the pet, each with its word below. */
+    NamedRow,
+    /** Down the right side, each with its word and number. */
+    Pills,
+    /** In a row under the pet, each with its word and number. */
+    PillRow,
+}
+
+/** A place on the widget in dp, from its top left corner. */
+internal data class Spot(val x: Float, val y: Float, val w: Float, val h: Float) {
+    val right get() = x + w
+    val bottom get() = y + h
+}
+
+/** Where everything goes at one widget size, in dp. */
+internal data class PetPlan(
+    val cares: Cares,
+    /** All the buttons together. */
+    val buttons: Spot,
+    val pet: Spot,
+    /** Top edge of the floor. */
+    val floor: Float,
+    val name: Spot,
+    /** The line under the name. The smallest layouts have no room for it. */
+    val line: Boolean,
+    /** The bar that shows how far the pet has grown. Only the largest layout has it. */
+    val growth: Spot?,
+    val gift: Spot,
+    val window: Spot?,
+    val shelf: Spot?,
+)
+
+/** A button's tap target, and the ring drawn in it. */
+internal const val RING = 48f
+private const val GIFT = 48f
+private const val SHELF_W = 116f
+private const val SHELF_H = 48f
+
+/** The pictures are empty at the top, so a pet's box can reach this much higher than the space it has. */
+private const val HEADROOM = 1.15f
+
+/**
+ * Lays the pet's room out for a widget of [w] × [h] dp, with the phone's text set [text] times larger than
+ * normal. It goes by the space there is, not by cells: a cell is a different size on every phone.
+ */
+internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
+    val narrow = w < 200f
+    val wide = w >= 290f
+    val short = h < 225f
+    val tall = h >= 325f
+    val head = 10f + 39f * text
+    val word = 17f * text
+    val pill = RING + 10f + 50f * text
+    val pillsHigh = RING * 3 + 10f
+
+    val cares = when {
+        short && wide -> Cares.Beside
+        short && !narrow && h >= RING * 3 + 16f -> Cares.Column
+        short -> Cares.One
+        narrow -> Cares.Row
+        !wide -> Cares.NamedRow
+        !tall && h >= head + pillsHigh + 16f -> Cares.Pills
+        tall && (w - 32f) / 3 >= RING + 4f + 42f * text -> Cares.PillRow
+        else -> Cares.NamedRow
+    }
+    // A small widget with very large text keeps the buttons and gives up the words.
+    fun nameSpot(x: Float, right: Float) = Spot(x, 0f, right - x, maxOf(RING, head))
+    fun box(x: Float, bottom: Float, side: Float) = Spot(x, h - bottom - side, side, side)
+    fun giftSpot(x: Float, bottom: Float) = Spot(x, h - bottom - GIFT, GIFT, GIFT)
+    fun floorUnder(pet: Spot) = pet.bottom - pet.h * 0.26f
+
+    return when (cares) {
+        Cares.One -> {
+            val pet = box(0f, 4f, minOf(w - 8f, h - 16f, 260f))
+            PetPlan(
+                cares, Spot(w - RING - 8f, 8f, RING, RING), pet, floorUnder(pet),
+                Spot(14f, 0f, w - RING - 24f, RING), line = false, growth = null,
+                gift = giftSpot(w - GIFT - 2f, 2f), window = null, shelf = null,
+            )
+        }
+        Cares.Column -> {
+            val gap = ((h - 16f - RING * 3) / 2).coerceAtMost(4f)
+            val buttons = Spot(w - RING - 8f, 8f, RING, RING * 3 + gap * 2)
+            val room = buttons.x - 4f
+            val side = minOf(h - 16f, room, 260f)
+            val pet = box((room - side) / 3, 4f, side)
+            PetPlan(
+                cares, buttons, pet, floorUnder(pet), Spot(14f, 0f, room - 14f, RING), line = false, growth = null,
+                gift = giftSpot(minOf(room - GIFT, pet.x + side * 0.85f), 2f), window = null, shelf = null,
+            )
+        }
+        Cares.Beside -> {
+            val side = minOf(h - 10f, w * 0.47f, 260f)
+            val pet = box(0f, 4f, side)
+            val x = side + 8f
+            val buttonsW = minOf(w - x - 10f, 210f)
+            // The words go when the name and the buttons already fill the height.
+            val named = h >= head + RING + word + 10f
+            val buttonsH = RING + if (named) word else 0f
+            PetPlan(
+                cares, Spot(x, h - 8f - buttonsH, buttonsW, buttonsH), pet, floorUnder(pet),
+                Spot(x, 0f, w - x - 10f, minOf(maxOf(RING, head), h - 8f - buttonsH)), line = h >= head + RING + 8f, growth = null,
+                gift = giftSpot(side - 40f, 2f), window = null, shelf = null,
+            )
+        }
+        Cares.Row -> {
+            val under = RING + 8f
+            val shelf = if (tall) Spot((w - SHELF_W) / 2, head + 6f, SHELF_W, SHELF_H) else null
+            val top = shelf?.bottom ?: head
+            val pet = box(0f, under, minOf(w - 4f, (h - under - top) * HEADROOM, 260f))
+            PetPlan(
+                cares, Spot(5f, h - 8f - RING, w - 10f, RING), pet, floorUnder(pet),
+                nameSpot(14f, w - 8f), line = true, growth = null,
+                gift = giftSpot(w - GIFT - 2f, under - 2f), window = null, shelf = shelf,
+            )
+        }
+        Cares.NamedRow -> {
+            val under = RING + word + 8f
+            val window = Spot(w - 68f, 14f, 54f, 60f)
+            val shelf = if (tall) Spot(14f, head + 4f, SHELF_W, SHELF_H) else null
+            val top = shelf?.bottom ?: head
+            val side = minOf(w - 58f, (h - under - top) * HEADROOM, 260f).coerceAtLeast(48f)
+            val pet = box(((w - side) / 2 - 6f).coerceIn(0f, w - side), under, side)
+            PetPlan(
+                cares, Spot(12f, h - 6f - RING - word, w - 24f, RING + word), pet, floorUnder(pet),
+                nameSpot(14f, window.x - 6f), line = true, growth = null,
+                gift = giftSpot(minOf(w - GIFT - 4f, pet.x + side * 0.86f), under), window = window, shelf = shelf,
+            )
+        }
+        Cares.Pills -> {
+            val buttons = Spot(w - pill - 12f, h - 12f - pillsHigh, pill, pillsHigh)
+            val high = minOf(64f, buttons.y - 14f - 8f)
+            val window = if (high >= 44f) Spot(w - 86f, 14f, 70f, high) else null
+            val side = minOf(buttons.x - 2f, (h - 4f - head) * 1.1f, 260f)
+            val pet = box(0f, 4f, side)
+            PetPlan(
+                cares, buttons, pet, floorUnder(pet), nameSpot(14f, window?.let { it.x - 6f } ?: (w - 10f)), line = true, growth = null,
+                gift = giftSpot(buttons.x - GIFT, 4f), window = window, shelf = null,
+            )
+        }
+        Cares.PillRow -> {
+            val under = RING + 20f
+            val window = Spot(w - 90f, 16f, 74f, 78f)
+            val shelf = Spot(14f, head + 15f, SHELF_W, SHELF_H)
+            val side = minOf(w - 70f, (h - under - shelf.bottom) * HEADROOM, 260f)
+            val pet = box((w - side) * 0.62f, under, side)
+            PetPlan(
+                cares, Spot(10f, h - 10f - RING, w - 20f, RING), pet, floorUnder(pet),
+                nameSpot(14f, window.x - 6f), line = true, growth = Spot(14f, head + 3f, SHELF_W, 6f),
+                gift = giftSpot(minOf(w - GIFT - 4f, pet.x + side * 0.92f), under), window = window, shelf = shelf,
+            )
+        }
+    }
+}

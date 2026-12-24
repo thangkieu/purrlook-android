@@ -26,4 +26,10 @@
     <color name="w_on_accent">#FF0E2717</color>
     <color name="w_up_bg">#FF243A30</color>
     <color name="w_down_bg">#FF3F2C24</color>
+    <!-- The Pet widget's room in the widget picker. -->
+    <color name="w_pet_wall">#FF37325A</color>
+    <color name="w_pet_floor">#FF2A2546</color>
+    <color name="w_pet_button">#FF4B4474</color>
+    <color name="w_pet_ink">#FFF3EFFF</color>
+    <color name="w_pet_soft">#FFC5BCE4</color>
 </resources>

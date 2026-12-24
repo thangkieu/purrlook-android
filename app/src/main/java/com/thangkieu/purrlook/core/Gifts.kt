@@ -23,7 +23,7 @@ object Gifts {
     const val HOLIDAY_DAYS = 3L
 
     /**
-     * Holidays that follow no calendar Purrlook can work out. 2027 is from MOM's list of public holidays;
+     * Holidays that follow no calendar Purr Widgets can work out. 2027 is from MOM's list of public holidays;
      * add each new year here once MOM announces it.
      */
     private val announced = listOf(
@@ -62,12 +62,16 @@ object Gifts {
         return rarest[Math.floorMod(pet.careDays * 7 + pet.name.length, rarest.size)]
     }
 
+    /** The last gifts you picked up, newest first. */
+    fun latest(state: AppState, most: Int): List<Gift> = state.gifts.filterValues { it > 0 }.keys.toList().takeLast(most).reversed()
+
     /** Puts what waits beside this pet in the album. The pet is pleased about it. */
     fun pickUp(state: AppState, species: Species, now: Long, zone: ZoneId): AppState {
         val gift = waiting(state, species, now, zone) ?: return state
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         return state.copy(
-            gifts = state.gifts + (gift to (state.gifts[gift] ?: 0) + 1),
+            // Taken out first, so the newest is always last: the widget's shelf shows the last three.
+            gifts = state.gifts - gift + (gift to (state.gifts[gift] ?: 0) + 1),
             treatYear = if (gift.occasion != null) state.treatYear + (gift to today.year) else state.treatYear,
         ).withPet(species) { p ->
             p.at(now).copy(

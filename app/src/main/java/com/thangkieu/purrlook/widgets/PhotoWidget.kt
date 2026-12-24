@@ -113,7 +113,7 @@ class PhotoWidgetProvider : AppWidgetProvider() {
             val count: Int
             if (Build.VERSION.SDK_INT >= 31) {
                 // The photos travel with the widget update itself, so a new album or new photos show at once
-                // and every photo keeps its tap. The home screen reads each photo straight from Purrlook.
+                // and every photo keeps its tap. The home screen reads each photo straight from Purr Widgets.
                 val (items, n) = items(context, id, state)
                 views.setRemoteAdapter(R.id.flipper, items)
                 count = n
@@ -136,7 +136,7 @@ class PhotoWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
             )
             views.setPendingIntentTemplate(R.id.flipper, next)
-            // With no photos yet, a tap opens Purrlook to pick some.
+            // With no photos yet, a tap opens Purr Widgets to pick some.
             val open = PendingIntent.getActivity(
                 context,
                 id,
