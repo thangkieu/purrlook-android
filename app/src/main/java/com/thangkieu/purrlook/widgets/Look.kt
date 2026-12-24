@@ -23,6 +23,8 @@ enum class Role(val light: Color, val dark: Color, val res: Int) {
     Up(Color(0xFF2F6B3F), Color(0xFF8FD3A2), R.color.w_up),
     Down(Color(0xFFA9432A), Color(0xFFFF9F7F), R.color.w_down),
     Accent(Color(0xFF355D43), Color(0xFF9CC7A8), R.color.w_accent),
+    /** Words and icons on a button filled with the accent, the same pair as the app's own filled buttons. */
+    OnAccent(Color(0xFFFFFFFF), Color(0xFF0E2717), R.color.w_on_accent),
     Chip(Color(0xFFF1EEF0), Color(0xFF232E34), R.color.w_chip),
     Tag(Color(0xFFF1EEF0), Color(0xFF232E34), R.color.w_tag),
     Line(Color(0xFFE7E2E4), Color(0xFF2E383E), R.color.w_line),
@@ -81,6 +83,7 @@ class Palette(private val mode: ThemeMode, private val backdrop: Backdrop = Back
     val up = of(Role.Up)
     val down = of(Role.Down)
     val accent = of(Role.Accent)
+    val onAccent = of(Role.OnAccent)
     val chip = of(Role.Chip)
     val alert = down
     val line = of(Role.Line)
@@ -105,6 +108,7 @@ object Look {
     val up: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.up
     val down: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.down
     val accent: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.accent
+    val onAccent: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.onAccent
     val chip: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.chip
     val alert: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.alert
     val line: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.line

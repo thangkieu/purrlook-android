@@ -1,6 +1,10 @@
 package com.thangkieu.purrlook.widgets
 
 import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -125,7 +129,7 @@ private fun TransitContent(state: AppState, place: Place?, now: Long, widgetId: 
             )
             // A saved place gets a button for buses near where you are now. Near me already is that.
             if (place.id != AppState.NEAR_ME) {
-                NearbyButton(place.id)
+                NearbyButton(place.id, labelled = nearLabelFits(LocalSize.current.width.value, context.nameWidth(place.name), context.labelWidth(NEAR_LABEL)))
                 Spacer(GlanceModifier.width(6.dp))
             }
             RefreshButton(nearMe = place.id == AppState.NEAR_ME, busy = state.busy(Kind.Buses.key))
@@ -338,22 +342,65 @@ private fun Footer(state: AppState, place: Place) {
     Text(text, style = TextStyle(color = if (warn) Look.alert else Look.muted, fontSize = 11.sp), maxLines = 1)
 }
 
-/** Opens the "Buses near me" sheet. Same 30dp circle and 18dp icon as ↻. */
+private const val NEAR_LABEL = "Near me"
+
+/** The Near me pill around its words: 8dp before the 18dp icon, 4dp between, 10dp after the words. */
+private const val NEAR_PILL = 8 + 18 + 4 + 10
+
+/**
+ * Whether the Near me button has room for its words, all widths in dp. The place's name keeps its full width,
+ * or 72dp if it is longer; the rest goes to the card's padding, the gap and ↻.
+ */
+internal fun nearLabelFits(widget: Float, name: Float, label: Float): Boolean =
+    widget - 28 - 6 - 30 - NEAR_PILL - label >= minOf(name, 72f)
+
+private fun Context.nameWidth(text: String) = textWidth(text, 13f)
+
+private fun Context.labelWidth(text: String) = textWidth(text, labelSp())
+
+/** The Near me words: 12sp, held to 18dp tall letters at the largest phone text sizes so the 30dp pill never cuts them. */
+private fun Context.labelSp(): Float {
+    val metrics = resources.displayMetrics
+    val dp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, metrics) / metrics.density
+    return 12f * minOf(1f, 18f / dp)
+}
+
+/** How wide bold [text] is in dp at the phone's text size, with a little to spare as the launcher's font can be wider. */
+private fun Context.textWidth(text: String, sp: Float): Float {
+    val metrics = resources.displayMetrics
+    val paint = Paint().apply {
+        typeface = Typeface.DEFAULT_BOLD
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
+    }
+    return paint.measureText(text) / metrics.density * 1.08f
+}
+
+/**
+ * Opens the "Buses near me" sheet. Filled green like the app's own main buttons: a pill with the words when
+ * there is room, else a 30dp circle like ↻ with the icon alone.
+ */
 @Composable
-private fun NearbyButton(placeId: String) {
+private fun NearbyButton(placeId: String, labelled: Boolean) {
     val context = LocalContext.current
-    val open = android.content.Intent(context, NearbyActivity::class.java)
+    val open = Intent(context, NearbyActivity::class.java)
         .putExtra(NearbyActivity.EXTRA_PLACE, placeId)
-        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
-    androidx.glance.layout.Box(
-        modifier = GlanceModifier.size(30.dp).cornerRadius(15.dp).background(Look.chip).clickable(actionStartActivity(open)),
-        contentAlignment = Alignment.Center,
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+    val button = GlanceModifier.height(30.dp).cornerRadius(15.dp).background(Look.accent).clickable(actionStartActivity(open))
+    Row(
+        modifier = if (labelled) button.padding(start = 8.dp, end = 10.dp) else button.width(30.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             provider = ImageProvider(R.drawable.ic_near),
-            contentDescription = "Buses near me",
-            colorFilter = ColorFilter.tint(Look.accent),
+            // With the words beside it, the icon would only make a screen reader say it twice.
+            contentDescription = if (labelled) null else "Buses near me",
+            colorFilter = ColorFilter.tint(Look.onAccent),
             modifier = GlanceModifier.size(18.dp),
         )
+        if (labelled) {
+            Spacer(GlanceModifier.width(4.dp))
+            Text(NEAR_LABEL, style = TextStyle(color = Look.onAccent, fontSize = context.labelSp().sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        }
     }
 }
