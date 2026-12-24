@@ -20,6 +20,7 @@ object PetMoves {
         PetMove.Shake to listOf(1, 1, 2, 4, 3, 5, 2, 4, 3, 5, 2, 4, 3, 5, 6, 6),
         PetMove.Bath to listOf(1, 1, 2, 2, 3, 4, 3, 4, 3, 4, 5, 5, 5, 6, 6, 6),
         PetMove.Stroke to listOf(1, 2, 3, 2, 3, 2, 3, 4, 4, 5, 6, 5, 6, 5, 6, 6),
+        PetMove.Heart to listOf(1, 1, 2, 2, 3, 4, 5, 5, 6, 6, 5, 5, 6, 6, 5, 5),
         PetMove.Stretch to listOf(1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6),
         PetMove.Grumble to listOf(1, 2, 2, 3, 3, 4, 3, 4, 3, 5, 5, 5, 6, 6, 6, 6),
     )
@@ -73,6 +74,10 @@ object PetMoves {
             R.drawable.pet_cat_baby_stroke_1, R.drawable.pet_cat_baby_stroke_2, R.drawable.pet_cat_baby_stroke_3,
             R.drawable.pet_cat_baby_stroke_4, R.drawable.pet_cat_baby_stroke_5, R.drawable.pet_cat_baby_stroke_6,
         )
+        PetMove.Heart -> listOf(
+            R.drawable.pet_cat_baby_heart_1, R.drawable.pet_cat_baby_heart_2, R.drawable.pet_cat_baby_heart_3,
+            R.drawable.pet_cat_baby_heart_4, R.drawable.pet_cat_baby_heart_5, R.drawable.pet_cat_baby_heart_6,
+        )
         PetMove.Stretch -> listOf(
             R.drawable.pet_cat_baby_stretch_1, R.drawable.pet_cat_baby_stretch_2, R.drawable.pet_cat_baby_stretch_3,
             R.drawable.pet_cat_baby_stretch_4, R.drawable.pet_cat_baby_stretch_5, R.drawable.pet_cat_baby_stretch_6,
@@ -116,6 +121,10 @@ object PetMoves {
             R.drawable.pet_cat_young_stroke_1, R.drawable.pet_cat_young_stroke_2, R.drawable.pet_cat_young_stroke_3,
             R.drawable.pet_cat_young_stroke_4, R.drawable.pet_cat_young_stroke_5, R.drawable.pet_cat_young_stroke_6,
         )
+        PetMove.Heart -> listOf(
+            R.drawable.pet_cat_young_heart_1, R.drawable.pet_cat_young_heart_2, R.drawable.pet_cat_young_heart_3,
+            R.drawable.pet_cat_young_heart_4, R.drawable.pet_cat_young_heart_5, R.drawable.pet_cat_young_heart_6,
+        )
         PetMove.Stretch -> listOf(
             R.drawable.pet_cat_young_stretch_1, R.drawable.pet_cat_young_stretch_2, R.drawable.pet_cat_young_stretch_3,
             R.drawable.pet_cat_young_stretch_4, R.drawable.pet_cat_young_stretch_5, R.drawable.pet_cat_young_stretch_6,
@@ -158,6 +167,10 @@ object PetMoves {
         PetMove.Stroke -> listOf(
             R.drawable.pet_cat_adult_stroke_1, R.drawable.pet_cat_adult_stroke_2, R.drawable.pet_cat_adult_stroke_3,
             R.drawable.pet_cat_adult_stroke_4, R.drawable.pet_cat_adult_stroke_5, R.drawable.pet_cat_adult_stroke_6,
+        )
+        PetMove.Heart -> listOf(
+            R.drawable.pet_cat_adult_heart_1, R.drawable.pet_cat_adult_heart_2, R.drawable.pet_cat_adult_heart_3,
+            R.drawable.pet_cat_adult_heart_4, R.drawable.pet_cat_adult_heart_5, R.drawable.pet_cat_adult_heart_6,
         )
         PetMove.Stretch -> listOf(
             R.drawable.pet_cat_adult_stretch_1, R.drawable.pet_cat_adult_stretch_2, R.drawable.pet_cat_adult_stretch_3,
