@@ -24,11 +24,11 @@ class PetMovesTest {
     }
 
     @Test
-    fun onlyTheMarimoIsDrawnTheSameAtEveryAge() {
+    fun theMarimoAndTheFishAreDrawnTheSameAtEveryAge() {
         for (species in listOf(Species.Cat, Species.Dog)) for (stage in Stage.entries) assertEquals(stage, PetArt.drawnAs(species, stage))
-        for (stage in Stage.entries) {
-            for (move in PetMove.entries) assertEquals(PetMoves.frames(Species.Marimo, Stage.Baby, move), PetMoves.frames(Species.Marimo, stage, move))
-            for (mood in Mood.entries) assertEquals(PetArt.of(Species.Marimo, Stage.Baby, mood), PetArt.of(Species.Marimo, stage, mood))
+        for (species in listOf(Species.Marimo, Species.Fish)) for (stage in Stage.entries) {
+            for (move in PetMove.entries) assertEquals(PetMoves.frames(species, Stage.Baby, move), PetMoves.frames(species, stage, move))
+            for (mood in Mood.entries) assertEquals(PetArt.of(species, Stage.Baby, mood), PetArt.of(species, stage, mood))
         }
         val pictures = Species.entries.flatMap { s -> Mood.entries.map { PetArt.of(s, Stage.Baby, it) } }
         assertEquals("every baby has a picture for every mood", pictures.size, pictures.toSet().size)

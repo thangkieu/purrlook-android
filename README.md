@@ -12,7 +12,7 @@ Home-screen widgets for Android: your stocks, your photos, and the next buses wh
 
 - **Tic-tac-toe:** a game played on the widget itself. Choose the phone (easy plays at random, hard never loses) or 2 players when you add it, and change it later in the widget's settings, which starts a new game and clears the score. Against the phone you are X. The starting player alternates each game, and each widget keeps its own game and score.
 
-- **Pet:** a cat, a dog or a marimo (a little moss ball in a fish bowl) that lives on the home screen. Tap Feed, Play or Clean, whose rings show how full each need is, or tap the pet to stroke it. Every size from 2×2 to 4×4 has its own layout, and the taller ones add a shelf with the last gifts it brought you.
+- **Pet:** a cat, a dog, a marimo (a little moss ball) or a goldfish that lives on the home screen. Tap Feed, Play or Clean, whose rings show how full each need is, or tap the pet to stroke it. The marimo and the fish live in a fish bowl. Every size from 2×2 to 4×4 has its own layout, and the taller ones add a shelf with the last gifts it brought you.
 
 **Widget setup:** adding a stocks, photo, trains-and-buses or tic-tac-toe widget opens its setup screen, and holding the widget and choosing its settings opens it again. It has a preview, a carousel to pick the list, album, place or opponent, and the widget's own style: for photos, Fit (Fill or Whole photo), Next photo (On tap or Every 12 s) and Order (Shuffle or As added); for stocks, buses and tic-tac-toe, Look (Phone, Light or Dark) and Background (Solid or See-through). The Photos tab's switches set where a new photo widget starts.
 

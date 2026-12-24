@@ -11,8 +11,11 @@ import com.thangkieu.purrlook.core.Stage
  * Listed by name here so each one is a real resource reference.
  */
 object PetArt {
-    /** The age a pet is drawn at. Only the baby marimo has drawings so far, so it keeps them as it grows. */
-    fun drawnAs(species: Species, stage: Stage): Stage = if (species == Species.Marimo) Stage.Baby else stage
+    /** The age a pet is drawn at. The marimo and the fish only have baby drawings so far, so they keep them as they grow. */
+    fun drawnAs(species: Species, stage: Stage): Stage = when (species) {
+        Species.Cat, Species.Dog -> stage
+        Species.Marimo, Species.Fish -> Stage.Baby
+    }
 
     fun of(species: Species, stage: Stage, mood: Mood): Int = when ("${species.name.lowercase()}_${drawnAs(species, stage).name.lowercase()}_${mood.name.lowercase()}") {
         "cat_baby_neutral" -> R.drawable.pet_cat_baby_neutral
@@ -71,6 +74,14 @@ object PetArt {
         "marimo_baby_eating" -> R.drawable.pet_marimo_baby_eating
         "marimo_baby_playing" -> R.drawable.pet_marimo_baby_playing
         "marimo_baby_dirty" -> R.drawable.pet_marimo_baby_dirty
+        "fish_baby_neutral" -> R.drawable.pet_fish_baby_neutral
+        "fish_baby_happy" -> R.drawable.pet_fish_baby_happy
+        "fish_baby_hungry" -> R.drawable.pet_fish_baby_hungry
+        "fish_baby_sad" -> R.drawable.pet_fish_baby_sad
+        "fish_baby_sleeping" -> R.drawable.pet_fish_baby_sleeping
+        "fish_baby_eating" -> R.drawable.pet_fish_baby_eating
+        "fish_baby_playing" -> R.drawable.pet_fish_baby_playing
+        "fish_baby_dirty" -> R.drawable.pet_fish_baby_dirty
         else -> R.drawable.pet_cat_baby_neutral
     }
 
