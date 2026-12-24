@@ -5,26 +5,19 @@ import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Stage
 import com.thangkieu.purrlook.widgets.PetMoves
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PetMovesTest {
     @Test
-    fun catsOfEveryAgeAndTheYoungAndAdultDogsHaveEveryMoveWithDrawingsOfTheirOwn() {
+    fun catsAndDogsOfEveryAgeHaveEveryMoveWithDrawingsOfTheirOwn() {
         val seen = mutableSetOf<Int>()
-        val drawn = Stage.entries.map { Species.Cat to it } + (Species.Dog to Stage.Young) + (Species.Dog to Stage.Adult)
-        for ((species, stage) in drawn) for (move in PetMove.entries) {
-            val frames = PetMoves.frames(species, stage, move)!!
+        for (species in Species.entries) for (stage in Stage.entries) for (move in PetMove.entries) {
+            val frames = PetMoves.frames(species, stage, move)
             assertEquals("$species $stage $move", if (move == PetMove.Run) 32 else 16, frames.size)
             assertTrue("$species $stage $move", frames.toSet().size >= 5)
             assertTrue("$species $stage $move shares no drawing", frames.toSet().none { it in seen })
             seen += frames
         }
-    }
-
-    @Test
-    fun aPetWithoutDrawingsHasNoMoves() {
-        assertNull(PetMoves.frames(Species.Dog, Stage.Baby, PetMove.Eat))
     }
 }

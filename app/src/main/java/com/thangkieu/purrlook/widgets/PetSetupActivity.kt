@@ -11,7 +11,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -142,13 +141,11 @@ private fun PetSetup(widgetId: Int, state: AppState, onSave: (Species, String, W
                     ) {
                         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             val stage = pet?.stage ?: com.thangkieu.purrlook.core.Stage.Baby
-                            Box(Modifier.size(96.dp), contentAlignment = Alignment.BottomCenter) {
-                                Image(
-                                    painterResource(PetArt.of(s, stage, Mood.Neutral)),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(96.dp * PetArt.scale(s, stage)),
-                                )
-                            }
+                            Image(
+                                painterResource(PetArt.of(s, stage, Mood.Neutral)),
+                                contentDescription = null,
+                                modifier = Modifier.size(96.dp),
+                            )
                             Text(pet?.name ?: s.label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                             Text(
                                 if (pet == null) "New" else "${pet.stage.label} ${s.label.lowercase()}",

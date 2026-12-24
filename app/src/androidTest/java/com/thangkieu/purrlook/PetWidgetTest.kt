@@ -175,7 +175,7 @@ class PetWidgetTest {
     }
 
     @Test
-    fun aPetWithoutDrawnMovesKeepsItsStillPicture() {
+    fun aPuppyPlaysAMoveWhenItIsFed() {
         place(300, 340, food = 30.0, species = Species.Dog)
         assertTrue("large widget never showed", waitFor("large") { "Feed" in texts() })
         val feed = onMain {
@@ -184,8 +184,8 @@ class PetWidgetTest {
             v
         }
         assertTrue("Feed takes a tap", onMain { feed?.performClick() == true })
-        assertTrue("eating picture", waitFor("eating") { names().contains("Miu, eating") })
-        assertTrue("no move", onMain { all().none { it.id == R.id.pet_move } })
+        assertTrue("it moves", waitFor("move") { onMain { all().any { it.id == R.id.pet_move } } })
+        assertTrue("eating picture", names().contains("Miu, eating"))
     }
 
     @Test
