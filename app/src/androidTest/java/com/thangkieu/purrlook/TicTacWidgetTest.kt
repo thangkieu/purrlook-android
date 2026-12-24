@@ -14,6 +14,7 @@ import android.widget.TextView
 import androidx.glance.appwidget.updateAll
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thangkieu.purrlook.core.GameMode
+import com.thangkieu.purrlook.core.Grid
 import com.thangkieu.purrlook.core.TicTacToe
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.widgets.TicTacWidget
@@ -39,9 +40,13 @@ class TicTacWidgetTest {
     @get:Rule
     val test = TestName()
 
-    /** The 2×2 test gets a 2×2 widget; the rest get the smallest size with the words beside the board. */
+    /** The 2×2 test gets a 2×2 widget and the 6×6 one a 4×4; the rest get the smallest size with the words beside the board. */
     @Before
-    fun setUp() = if (test.methodName.startsWith("twoByTwo")) place(SMALL_W, SMALL_H) else place(WIDTH, HEIGHT)
+    fun setUp() = when {
+        test.methodName.startsWith("twoByTwo") -> place(SMALL_W, SMALL_H)
+        test.methodName.startsWith("sixBySix") -> place(BIG_W, BIG_H)
+        else -> place(WIDTH, HEIGHT)
+    }
 
     private fun place(width: Int, height: Int) {
         inst.runOnMainSync {
@@ -76,8 +81,8 @@ class TicTacWidgetTest {
 
     private fun px(dp: Int) = Math.round(dp * ctx.resources.displayMetrics.density)
 
-    private fun start(mode: GameMode) = runBlocking {
-        Store.update(ctx) { it.withGame(id) { TicTacToe(mode) } }
+    private fun start(mode: GameMode, grid: Grid = Grid.Three) = runBlocking {
+        Store.update(ctx) { it.withGame(id) { TicTacToe(mode, grid.empty()) } }
         TicTacWidget().updateAll(ctx)
     }
 
@@ -120,7 +125,8 @@ class TicTacWidgetTest {
     private fun tap(name: String) = assertTrue("$name takes a tap", onMain { target(name)?.performClick() == true })
 
     private fun tapSquare(square: Int) {
-        val name = "Row ${square / 3 + 1}, column ${square % 3 + 1}, empty"
+        val n = saved().grid.side
+        val name = "Row ${square / n + 1}, column ${square % n + 1}, empty"
         waitFor(name) { onMain { named(name) != null } }
         tap(name)
         waitFor("a move on $square") { saved().board[square] != null && onMain { named(name) == null } }
@@ -172,6 +178,27 @@ class TicTacWidgetTest {
         assertEquals("the score still counts", 1, saved().xWins)
     }
 
+    /** 6×6 on a 4×4 widget: 36 squares of 48dp, and four in a row wins. */
+    @Test
+    fun sixBySixIsPlayedToFourInARow() {
+        start(GameMode.Two, Grid.Six)
+        waitFor("36 empty squares") { "X's turn" in texts() && squares("empty") == 36 }
+        val targets = onMain { all().filter { it !== view && it.hasOnClickListeners() }.map { it.width to it.height } }
+        assertEquals("36 squares and New game take taps", 37, targets.size)
+        assertTrue("every tap target is 48dp (${px(48)}px): $targets", targets.all { (w, h) -> w >= px(48) - 1 && h >= px(48) - 1 })
+        listOf(0, 6, 1, 7, 2, 8).forEach(::tapSquare)
+        waitFor("no winner at three, and the last move marked") { "X's turn" in texts() && squares("O, last move") == 1 }
+        tapSquare(3)
+        waitFor("X wins") { "X wins" in texts() && squares("winning square") == 4 }
+    }
+
+    /** 6×6 on a widget too small for it: no squares to mis-tap, only a line that asks for a bigger widget. */
+    @Test
+    fun twoByTwoAsksForMoreRoomForSixBySix() {
+        start(GameMode.Two, Grid.Six)
+        waitFor("the line that asks for more room") { ctx.getString(R.string.tictac_too_small) in texts() && squares("empty") == 0 }
+    }
+
     @Test
     fun removingTheWidgetForgetsItsGame() {
         start(GameMode.Two)
@@ -182,6 +209,8 @@ class TicTacWidgetTest {
     private companion object {
         const val WIDTH = 168
         const val HEIGHT = 220
+        const val BIG_W = 312
+        const val BIG_H = 364
         const val SMALL_W = 170
         const val SMALL_H = 180
     }

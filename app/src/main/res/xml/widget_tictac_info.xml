@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tic-tac-toe. It changes only when tapped, so it never updates by itself. At 2×2 it shows the board alone. -->
+<!-- Tic-tac-toe. It changes only when tapped, so it never updates by itself. At 2×2 it shows the board alone. The 6×6 board needs 4×4. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_tictac_description"
     android:previewLayout="@layout/widget_preview_tictac"

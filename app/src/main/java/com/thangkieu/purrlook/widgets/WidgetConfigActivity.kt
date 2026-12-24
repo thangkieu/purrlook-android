@@ -70,6 +70,7 @@ import com.thangkieu.purrlook.core.Backdrop
 import com.thangkieu.purrlook.core.withBackdrop
 import com.thangkieu.purrlook.core.Format
 import com.thangkieu.purrlook.core.GameMode
+import com.thangkieu.purrlook.core.Grid
 import com.thangkieu.purrlook.core.Mark
 import com.thangkieu.purrlook.core.TicTacToe
 import com.thangkieu.purrlook.core.ThemeMode
@@ -129,7 +130,7 @@ class WidgetConfigActivity : ComponentActivity() {
         setContent {
             PurrlookTheme(state.themeMode.isDark(isSystemInDarkTheme())) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Setup(kind, widgetId, state, listId) { item, style -> save(kind, item, style) }
+                    Setup(kind, widgetId, state, listId) { item, style, grid -> save(kind, item, style, grid) }
                 }
             }
         }
@@ -137,7 +138,7 @@ class WidgetConfigActivity : ComponentActivity() {
 
     private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
 
-    private fun save(kind: Kind, item: String?, style: WidgetStyle) {
+    private fun save(kind: Kind, item: String?, style: WidgetStyle, grid: Grid) {
         val context = this
         lifecycleScope.launch {
             val state = Store.update(context) { st ->
@@ -146,7 +147,7 @@ class WidgetConfigActivity : ComponentActivity() {
                     item == null -> styled
                     kind == Kind.Photo -> styled.copy(widgetAlbum = styled.widgetAlbum + (widgetId to item))
                     kind == Kind.Transit -> styled.copy(widgetPlace = styled.widgetPlace + (widgetId to item))
-                    kind == Kind.TicTac -> styled.withGame(widgetId) { it.withMode(GameMode.valueOf(item)) }
+                    kind == Kind.TicTac -> styled.withGame(widgetId) { it.with(GameMode.valueOf(item), grid) }
                     else -> styled
                 }
             }
@@ -173,8 +174,10 @@ class WidgetConfigActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, onSave: (String?, WidgetStyle) -> Unit) {
-    val items = remember { itemsFor(kind, state) }
+private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, onSave: (String?, WidgetStyle, Grid) -> Unit) {
+    val currentGrid = state.gameFor(widgetId).grid
+    var grid by remember { mutableStateOf(currentGrid) }
+    val items = remember(grid) { itemsFor(kind, state, grid) }
     val current = when (kind) {
         Kind.Photo -> state.widgetAlbum[widgetId]
         Kind.Transit -> state.widgetPlace[widgetId]
@@ -200,7 +203,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(top = 20.dp, bottom = 16.dp),
             )
-            PreviewPanel(kind, state, chosen, look, backdrop, fill)
+            PreviewPanel(kind, state, chosen, look, backdrop, fill, grid)
 
             Text(
                 kind.pick,
@@ -250,7 +253,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                     chosen?.let { "${it.title} · ${it.caption}" }.orEmpty() +
                         when {
                             kind == Kind.Stocks && items.size > 1 -> ". The arrows on the widget still switch lists."
-                            kind == Kind.TicTac && current != null && current != selected -> ". Starts a new game and clears the score."
+                            kind == Kind.TicTac && current != null && (current != selected || grid != currentGrid) -> ". Starts a new game and clears the score."
                             else -> ""
                         },
                     style = MaterialTheme.typography.bodySmall,
@@ -270,6 +273,16 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                         Choice("Next photo", listOf("On tap", "Every 12 s"), if (auto) 1 else 0) { auto = it == 1 }
                         Choice("Order", listOf("Shuffle", "As added"), if (shuffle) 0 else 1) { shuffle = it == 0 }
                     } else {
+                        if (kind == Kind.TicTac) {
+                            Choice("Board", Grid.entries.map { it.label }, grid.ordinal) { grid = Grid.entries[it] }
+                            if (grid == Grid.Six) {
+                                Text(
+                                    "Needs a 4 × 4 widget or bigger. Hold the widget on the home screen to resize it.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         Choice("Look", listOf("Phone", "Light", "Dark"), look.ordinal) { look = ThemeMode.entries[it] }
                         Choice("Background", listOf("Solid", "Frosted", "See-through"), backdrop.ordinal) { backdrop = Backdrop.entries[it] }
                     }
@@ -283,7 +296,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
                 } else {
                     state.styleFor(widgetId).copy(look = look).withBackdrop(backdrop)
                 }
-                onSave(selected, style)
+                onSave(selected, style, grid)
             },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(56.dp),
         ) {
@@ -292,7 +305,7 @@ private fun Setup(kind: Kind, widgetId: Int, state: AppState, listId: String?, o
     }
 }
 
-private fun itemsFor(kind: Kind, state: AppState): List<Item> = when (kind) {
+private fun itemsFor(kind: Kind, state: AppState, grid: Grid): List<Item> = when (kind) {
     Kind.Photo -> state.albums.map { Item(it.id, it.name, count(it.photos.size, "photo"), photo = it.photos.firstOrNull()) }
     Kind.Transit -> listOf(Item(AppState.NEAR_ME, "Near me", "The closest stops each time you tap ↻", pin = true)) +
         state.places.map { p -> Item(p.id, p.name, count(p.stops.size, "stop"), lines = p.stops.map { it.name }) }
@@ -300,8 +313,8 @@ private fun itemsFor(kind: Kind, state: AppState): List<Item> = when (kind) {
         Item(w.id, w.name, count(w.symbols.size, "ticker"), lines = w.symbols.map { Format.shortSymbol(it) })
     }
     Kind.TicTac -> listOf(
-        Item(GameMode.Easy.name, GameMode.Easy.label, "Random moves"),
-        Item(GameMode.Hard.name, GameMode.Hard.label, "Never loses"),
+        Item(GameMode.Easy.name, GameMode.Easy.label, if (grid == Grid.Six) "Misses some" else "Random moves"),
+        Item(GameMode.Hard.name, GameMode.Hard.label, if (grid == Grid.Six) "Plans ahead" else "Never loses"),
         Item(GameMode.Two.name, GameMode.Two.label, "Take turns"),
     )
 }
@@ -368,7 +381,7 @@ private fun Choice(label: String, options: List<String>, selected: Int, onPick: 
 
 /** The widget as it will look, on a wallpaper-like panel so See-through shows. */
 @Composable
-private fun PreviewPanel(kind: Kind, state: AppState, item: Item?, look: ThemeMode, backdrop: Backdrop, fill: Boolean) {
+private fun PreviewPanel(kind: Kind, state: AppState, item: Item?, look: ThemeMode, backdrop: Backdrop, fill: Boolean, grid: Grid) {
     val dark = look.isDark(isSystemInDarkTheme())
     val card = cardColor(dark, if (kind == Kind.Photo) Backdrop.Solid else backdrop)
     val wallpaper = Brush.linearGradient(listOf(Color(0xFF8FB3AA), Color(0xFFDCD8CF), Color(0xFFC79F7E)))
@@ -435,25 +448,28 @@ private fun PreviewPanel(kind: Kind, state: AppState, item: Item?, look: ThemeMo
                     }
                 }
             }
-            Kind.TicTac -> MockGame(card, item?.id?.let { GameMode.valueOf(it) } ?: GameMode.Easy, dark)
+            Kind.TicTac -> MockGame(card, item?.id?.let { GameMode.valueOf(it) } ?: GameMode.Easy, grid, dark)
         }
     }
 }
 
 /** A game with two moves made, in the mode that is picked. */
 @Composable
-private fun MockGame(card: Color, mode: GameMode, dark: Boolean) {
-    val game = TicTacToe(mode).copy(board = List(9) { if (it == 4) Mark.X else if (it == 2) Mark.O else null })
+private fun MockGame(card: Color, mode: GameMode, grid: Grid, dark: Boolean) {
+    val six = grid == Grid.Six
+    val x = if (six) 14 else 4
+    val o = if (six) 9 else 2
+    val game = TicTacToe(mode).copy(board = List(grid.cells) { if (it == x) Mark.X else if (it == o) Mark.O else null })
     Row(
         Modifier.height(130.dp).clip(RoundedCornerShape(24.dp)).background(card).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
-            for (row in game.board.chunked(3)) {
+            for (row in game.board.chunked(grid.side)) {
                 Row {
                     for (mark in row) {
                         Box(
-                            Modifier.size(35.dp).padding(2.dp).clip(RoundedCornerShape(8.dp)).background(Role.Tag.pick(dark)),
+                            Modifier.size(if (six) 17.5.dp else 35.dp).padding(if (six) 1.dp else 2.dp).clip(RoundedCornerShape(if (six) 4.dp else 8.dp)).background(Role.Tag.pick(dark)),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (mark != null) {
@@ -461,7 +477,7 @@ private fun MockGame(card: Color, mode: GameMode, dark: Boolean) {
                                     painterResource(markIcon(mark)),
                                     contentDescription = null,
                                     colorFilter = ColorFilter.tint((if (mark == Mark.X) Role.Accent else Role.Down).pick(dark)),
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(if (six) 9.dp else 18.dp),
                                 )
                             }
                         }
