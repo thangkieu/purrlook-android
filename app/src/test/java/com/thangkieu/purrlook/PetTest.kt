@@ -4,6 +4,7 @@ import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Care
 import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.Gifts
+import com.thangkieu.purrlook.core.Hiding
 import com.thangkieu.purrlook.core.Mood
 import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.PetConfig
@@ -12,6 +13,7 @@ import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -93,6 +95,50 @@ class PetTest {
             }
             assertEquals(PetMove.entries.filter { it.care == c }.toSet(), seen)
         }
+    }
+
+    @Test fun playSometimesHidesThePetWhereThereIsRoom() {
+        fun plays(p: Pet, now: Long, room: Boolean) = (0 until 60).map { p.care(Care.Play, now, zone, Random(it), canHide = room) }
+        val some = plays(pet(fn = 20.0), noon, true)
+        val hid = some.filter { it.hiding != null }
+        assertTrue("${hid.size} of 60", hid.size in 5..30)
+        assertEquals(setOf(0, 1, 2), hid.map { it.hiding!!.place }.toSet())
+        // Play counts from the first tap, and the pet doesn't move while it hides.
+        assertTrue(hid.all { it.fun_ == 20 + PetConfig.PLAY && it.justMoved(noon) == null && it.playedOrCleanedOnDay })
+        assertTrue(some.filter { it.hiding == null }.all { it.justMoved(noon)?.care == Care.Play })
+        // Not on a narrow widget, at night, for the other buttons, or twice in a row.
+        assertTrue(plays(pet(), noon, false).all { it.hiding == null })
+        val night = at(2026, 12, 22, 23)
+        assertTrue(plays(pet(savedAt = night), night, true).all { it.hiding == null })
+        assertTrue(plays(hid.first(), noon + 5000, true).all { it.hiding == null })
+        assertTrue((0 until 60).all { pet().care(Care.Feed, noon, zone, Random(it), canHide = true).hiding == null })
+    }
+
+    @Test fun seekingOpensBoxesUntilThePetPopsOut() {
+        val hid = pet(fn = 50.0).copy(hiding = Hiding(place = 1, since = noon))
+        val wrong = hid.seek(0, noon + 1000, zone)
+        assertEquals(Hiding(1, noon, setOf(0)), wrong.hidingAt(noon + 1000, zone))
+        assertEquals(null, wrong.justMoved(noon + 1000))
+        val found = wrong.seek(1, noon + 2000, zone)
+        assertEquals(PetMove.Box, found.justMoved(noon + 2000))
+        assertEquals(true, found.hidingAt(noon + 2000, zone)?.found)
+        assertEquals(50 + PetConfig.STROKE, found.fun_, 0.01)
+        // A second tap while it pops out changes nothing, and then it's back as usual.
+        assertEquals(found, found.seek(2, noon + 2500, zone))
+        assertEquals(null, found.hidingAt(noon + 2000 + PetConfig.JUST_TAPPED_MS, zone))
+    }
+
+    @Test fun aHidingPetComesOutByItselfOrForAnythingElse() {
+        val hid = pet().hide(noon, Random(1))
+        assertNotEquals(null, hid.hidingAt(noon + PetConfig.HIDE_MS - 1, zone))
+        val later = noon + PetConfig.HIDE_MS
+        assertEquals(null, hid.hidingAt(later, zone))
+        assertEquals(hid, hid.seek(hid.hiding!!.place, later, zone))
+        val bedtime = at(2026, 12, 22, 22)
+        assertEquals(null, pet(savedAt = bedtime).hide(bedtime - 60_000).hidingAt(bedtime, zone))
+        assertEquals(null, hid.care(Care.Feed, noon + 1000, zone).hiding)
+        assertEquals(null, hid.stroke(noon + 1000, zone).hiding)
+        assertEquals(null, hid.startOver(noon + 1000).hiding)
     }
 
     @Test fun aStrokeRollsItOverOrGetsAHeart() {

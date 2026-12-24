@@ -85,6 +85,13 @@ object PetArt {
         else -> R.drawable.pet_cat_baby_neutral
     }
 
+    /** What a pet hides in for hide and seek. Its own Box move has it popping out of the same thing. */
+    fun hidingPlace(species: Species, open: Boolean): Int = when (species) {
+        Species.Cat, Species.Dog -> if (open) R.drawable.pet_hide_box_open else R.drawable.pet_hide_box_closed
+        Species.Marimo -> if (open) R.drawable.pet_hide_cup_open else R.drawable.pet_hide_cup_closed
+        Species.Fish -> if (open) R.drawable.pet_hide_pot_open else R.drawable.pet_hide_pot_closed
+    }
+
     fun of(gift: Gift): Int = when (gift) {
         Gift.Feather -> R.drawable.pet_gift_feather
         Gift.Shell -> R.drawable.pet_gift_shell

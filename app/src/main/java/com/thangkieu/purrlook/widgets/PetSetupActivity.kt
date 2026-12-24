@@ -233,7 +233,7 @@ private fun PetCard(species: Species, pet: Pet?, on: Boolean, modifier: Modifier
 /** This many taps on the title show the tester's part, until the screen closes. */
 private const val TESTER_TAPS = 7
 
-/** For testing only: growing up without waiting for the days to pass. */
+/** For testing only: growing up without waiting for the days to pass, and hide and seek without waiting for luck. */
 @Composable
 private fun Tester(pet: Pet, onChange: ((Pet) -> Pet) -> Unit) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
@@ -252,6 +252,7 @@ private fun Tester(pet: Pet, onChange: ((Pet) -> Pet) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = { onChange { it.copy(careDays = it.careDays + 1) } }) { Text("Add a care day") }
+            TextButton(onClick = { onChange { it.hide(System.currentTimeMillis()) } }) { Text("Start hide and seek") }
         }
     }
 }

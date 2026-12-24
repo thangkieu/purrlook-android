@@ -4,6 +4,8 @@ import com.thangkieu.purrlook.widgets.Cares
 import com.thangkieu.purrlook.widgets.Spot
 import com.thangkieu.purrlook.widgets.inTank
 import com.thangkieu.purrlook.widgets.petPlan
+import com.thangkieu.purrlook.widgets.places
+import com.thangkieu.purrlook.widgets.popOut
 import com.thangkieu.purrlook.widgets.tank
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -58,6 +60,26 @@ class PetPlanTest {
             // The picture is empty at the top, so only the pet has to be under the rim.
             assertTrue("$plan", pet.x > tank.x && pet.right < tank.right && pet.bottom < tank.bottom && pet.y + pet.h * 0.16f > tank.y)
         }
+    }
+
+    @Test fun theHidingPlacesAreEasyToTapAndClearOfTheButtons() {
+        for ((w, h) in sizes + listOf(269f to 117f, 553f to 117f, 553f to 183f, 110f to 110f)) for (text in listOf(1f, 1.3f, 2f)) {
+            val plan = petPlan(w, h, text)
+            val at = "$w x $h, text $text: $plan"
+            val places = plan.places(w)
+            if (places == null) {
+                assertTrue("only a narrow widget goes without in $at", w < 150f || plan.buttons.x < 144f)
+                continue
+            }
+            for (s in places) {
+                assertTrue("tap target $s in $at", s.w >= 48f && s.h >= 48f)
+                assertTrue("inside $s in $at", s.x >= 0 && s.right <= w + 0.5f && s.y >= 0 && s.bottom <= h)
+                assertTrue("buttons are free of $s in $at", overlap(s, plan.buttons) <= 2f)
+                val pop = plan.popOut(s, w)
+                assertTrue("pops out inside $pop in $at", pop.x >= 0 && pop.right <= w + 0.5f && pop.bottom <= h)
+            }
+        }
+        assertTrue("2x2 to 4x4 on a usual phone", listOf(160f, 244f, 328f).all { w -> listOf(168f, 260f, 352f).all { h -> petPlan(w, h, 1f).places(w) != null } })
     }
 
     /** The narrower side of the part two places share. */

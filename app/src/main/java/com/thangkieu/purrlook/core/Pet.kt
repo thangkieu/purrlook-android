@@ -33,6 +33,13 @@ enum class PetMove(val care: Care?, val mood: Mood) {
     Stroke(null, Mood.Happy), Heart(null, Mood.Happy), Stretch(null, Mood.Happy), Grumble(null, Mood.Sleeping),
 }
 
+/**
+ * A game of hide and seek: the pet is in one of [PetConfig.PLACES] boxes since [since], and you have [looked] in
+ * some. Once it's [found] it pops out of the one it was in.
+ */
+@Serializable
+data class Hiding(val place: Int, val since: Long, val looked: Set<Int> = emptySet(), val found: Boolean = false)
+
 /** Every number that sets how the pet behaves, in one place so it's easy to tune. */
 object PetConfig {
     const val START = 80.0
@@ -73,6 +80,10 @@ object PetConfig {
     /** How long the eating, playing or happy picture shows after a tap. */
     const val JUST_TAPPED_MS = 3_000L
 
+    /** Hide and seek: how many boxes, and how long until the pet comes out by itself. */
+    const val PLACES = 3
+    const val HIDE_MS = 10 * 60_000L
+
     /** Care days to grow up. */
     const val YOUNG_AT = 3
     const val ADULT_AT = 14
@@ -107,6 +118,8 @@ data class Pet(
     val strokedOn: String = "",
     /** Care days that still owe you a gift, oldest first. Each is ready the morning after. */
     val goodDays: List<String> = emptyList(),
+    /** The last game of hide and seek, until the next tap on anything else. [hidingAt] says if it's still on. */
+    val hiding: Hiding? = null,
 ) {
     val stage: Stage
         get() = when {
@@ -146,8 +159,11 @@ data class Pet(
     /** A baby again, as on its first day. Only the name stays; the gift album isn't the pet's own, so it stays too. */
     fun startOver(now: Long): Pet = Pet(species, name, savedAt = now)
 
-    /** A tap on one of the buttons at [now]. It also counts towards today's care day. */
-    fun care(what: Care, now: Long, zone: ZoneId, random: Random = Random.Default): Pet {
+    /**
+     * A tap on one of the buttons at [now]. It also counts towards today's care day. Where the widget [canHide] it,
+     * Play may start a game of hide and seek instead of a move.
+     */
+    fun care(what: Care, now: Long, zone: ZoneId, random: Random = Random.Default, canHide: Boolean = false): Pet {
         val p = at(now)
         val cared = when (what) {
             Care.Feed -> p.copy(food = clamp(p.food + PetConfig.FEED))
@@ -160,24 +176,48 @@ data class Pet(
         val other = (sameDay && cared.playedOrCleanedOnDay) || what != Care.Feed
         val counted = sameDay && cared.dayCounted
         val counts = fed && other && !counted
-        return cared.copy(
+        // Never the same move twice in a row.
+        val moves = PetMove.entries.filter { it.care == what && it != lastMove }
+        // Hiding is as likely as any of the moves. Not twice in a row, nor after the box, which is how a game ends.
+        val hides = canHide && what == Care.Play && hiding == null && lastMove != PetMove.Box && !asleep(now, zone)
+        val pick = random.nextInt(moves.size + if (hides) 1 else 0)
+        val done = cared.copy(
             day = today,
             fedOnDay = fed,
             playedOrCleanedOnDay = other,
             dayCounted = counted || counts,
             careDays = cared.careDays + if (counts) 1 else 0,
             goodDays = if (counts) (cared.goodDays + today).takeLast(PetConfig.MOST_GIFTS) else cared.goodDays,
-            // Never the same move twice in a row.
-            lastMove = PetMove.entries.filter { it.care == what && it != lastMove }.random(random),
+            lastMove = moves.getOrNull(pick),
             lastMoveAt = now,
             lastGift = null,
+            hiding = null,
         )
+        return if (pick < moves.size) done else done.hide(now, random)
+    }
+
+    /** Starts a game of hide and seek at [now]. */
+    fun hide(now: Long, random: Random = Random.Default): Pet =
+        copy(hiding = Hiding(random.nextInt(PetConfig.PLACES), now), lastMove = null, lastMoveAt = now, lastGift = null)
+
+    /** A look in one of the boxes. The pet pops out if it's in there. Nothing happens once the game is over. */
+    fun seek(place: Int, now: Long, zone: ZoneId): Pet {
+        val game = hidingAt(now, zone)?.takeIf { !it.found } ?: return this
+        val opened = game.copy(looked = game.looked + place)
+        if (place != game.place) return copy(hiding = opened)
+        val p = at(now)
+        return p.copy(fun_ = clamp(p.fun_ + PetConfig.STROKE), hiding = opened.copy(found = true), lastMove = PetMove.Box, lastMoveAt = now)
+    }
+
+    /** The game of hide and seek on show at [now]: until the pet has popped out, or came out by itself, or it's bedtime. */
+    fun hidingAt(now: Long, zone: ZoneId): Hiding? = hiding?.takeIf {
+        if (it.found) justMoved(now) == PetMove.Box else now - it.since in 0 until PetConfig.HIDE_MS && !asleep(now, zone)
     }
 
     /** A tap on the pet itself. It rolls over or smiles with a heart, stretches first thing in the morning, and grumbles if you wake it at night. */
     fun stroke(now: Long, zone: ZoneId, random: Random = Random.Default): Pet {
         val p = at(now)
-        if (asleep(now, zone)) return p.copy(lastMove = PetMove.Grumble, lastMoveAt = now, lastGift = null)
+        if (asleep(now, zone)) return p.copy(lastMove = PetMove.Grumble, lastMoveAt = now, lastGift = null, hiding = null)
         val today = dateOf(now, zone)
         val morning = Instant.ofEpochMilli(now).atZone(zone).hour < PetConfig.MORNING_UNTIL
         return p.copy(
@@ -190,6 +230,7 @@ data class Pet(
             },
             lastMoveAt = now,
             lastGift = null,
+            hiding = null,
         )
     }
 

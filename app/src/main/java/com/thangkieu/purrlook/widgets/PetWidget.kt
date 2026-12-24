@@ -65,6 +65,7 @@ import com.thangkieu.purrlook.core.Backdrop
 import com.thangkieu.purrlook.core.Care
 import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.Gifts
+import com.thangkieu.purrlook.core.Hiding
 import com.thangkieu.purrlook.core.Mood
 import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.PetConfig
@@ -173,15 +174,29 @@ class GiftCallback : ActionCallback {
         tapped(context, glanceId) { st, species, now, zone -> Gifts.pickUp(st, species, now, zone) }
 }
 
+/** A tap on one of the boxes in hide and seek. */
+class SeekCallback : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val place = parameters[PLACE] ?: return
+        tapped(context, glanceId) { st, species, now, zone -> st.withPet(species) { it.seek(place, now, zone) } }
+    }
+
+    companion object {
+        val PLACE = ActionParameters.Key<Int>("place")
+    }
+}
+
 /** A tap on Feed, Play or Clean. */
 class CareCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val what = parameters[CARE]?.let { name -> Care.entries.firstOrNull { it.name == name } } ?: return
-        tapped(context, glanceId) { st, species, now, zone -> st.withPet(species) { it.care(what, now, zone) } }
+        tapped(context, glanceId) { st, species, now, zone -> st.withPet(species) { it.care(what, now, zone, canHide = parameters[CAN_HIDE] == true) } }
     }
 
     companion object {
         val CARE = ActionParameters.Key<String>("care")
+        /** Whether the widget has room for the boxes of hide and seek. */
+        val CAN_HIDE = ActionParameters.Key<Boolean>("canHide")
     }
 }
 
@@ -194,6 +209,20 @@ internal fun petLine(pet: Pet, now: Long, zone: ZoneId, short: Boolean = false):
     val left = pet.toNextStage
     if (left == null || short) return kind
     return "$kind · $left ${if (left == 1) "day" else "days"} to grow"
+}
+
+/** What a pet hides in. */
+private fun placeWord(species: Species): String = when (species) {
+    Species.Cat, Species.Dog -> "box"
+    Species.Marimo -> "cup"
+    Species.Fish -> "pot"
+}
+
+/** The line under the name during hide and seek. */
+internal fun hidingLine(pet: Pet, game: Hiding): String = when {
+    game.found -> "You found me!"
+    game.looked.isEmpty() -> "Hiding! Tap a ${placeWord(pet.species)}"
+    else -> "Not there. Try again"
 }
 
 private val moodWords = mapOf(
@@ -245,27 +274,35 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val p = pet.at(now)
     val mood = pet.mood(now, zone)
     val plan = petPlan(size.width.value, size.height.value, textScale())
-    // Out of the way while the pet moves.
-    val gift = if (pet.justMoved(now) == null) Gifts.waiting(state, pet.species, now, zone) else null
+    val places = plan.places(size.width.value)
+    // A widget too narrow for the boxes shows the pet as usual.
+    val game = if (places != null) pet.hidingAt(now, zone) else null
+    // Out of the way while the pet moves or hides.
+    val gift = if (pet.justMoved(now) == null && game == null) Gifts.waiting(state, pet.species, now, zone) else null
     val shelf = Gifts.latest(state, 3)
     val solid = LocalPalette.current.solid
     // Glance draws at most 10 children in a box, back to front.
     Box(modifier = card, contentAlignment = Alignment.TopStart) {
         val swims = p.species.inWater
-        if (solid) Furniture(plan, room, now, zone, rug = !swims)
+        if (solid) Furniture(plan, room, now, zone, rug = !swims && game == null)
         if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(shelf, room, solid) }
-        if (swims) At(plan.tank(), low = true) { Tank() }
-        Sprite(p, mood, now, if (swims) plan.inTank() else plan.pet, size.width.value)
+        if (game != null && places != null) {
+            if (game.found) Sprite(p, mood, now, plan.popOut(places[game.place], size.width.value), size.width.value)
+            else HidingPlaces(p, game, places)
+        } else {
+            if (swims) At(plan.tank(), low = true) { Tank() }
+            Sprite(p, mood, now, if (swims) plan.inTank() else plan.pet, size.width.value)
+        }
         // Smaller than the picture, which is empty at the sides and above the head. The pet moving shows the
         // tap worked; the usual ripple would flash a box around it.
         val side = plan.pet.w
-        At(Spot(plan.pet.x + side * 0.1f, plan.pet.y + side * 0.2f, side * 0.8f, side * 0.8f), low = true) {
+        if (game == null) At(Spot(plan.pet.x + side * 0.1f, plan.pet.y + side * 0.2f, side * 0.8f, side * 0.8f), low = true) {
             Box(
                 modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<StrokeCallback>(), rippleOverride = R.drawable.no_ripple)
                     .semantics { contentDescription = "Stroke ${pet.name}" },
             ) {}
         }
-        At(plan.name) { NameAndLine(p, plan, room, now, zone) }
+        At(plan.name) { NameAndLine(p, plan, room, now, zone, game) }
         val grown = p.grown
         if (plan.growth != null && grown != null) At(plan.growth) { GrowthBar(grown, plan.growth.w, room) }
         if (gift != null) {
@@ -279,7 +316,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
                 }
             }
         }
-        At(plan.buttons, low = plan.cares != Cares.One && plan.cares != Cares.Column) { CareButtons(p, plan, room) }
+        At(plan.buttons, low = plan.cares != Cares.One && plan.cares != Cares.Column) { CareButtons(p, plan, room, canHide = places != null) }
     }
 }
 
@@ -297,6 +334,31 @@ private fun At(spot: Spot, low: Boolean = false, content: @Composable () -> Unit
         contentAlignment = if (low) Alignment.BottomStart else Alignment.TopStart,
     ) {
         Box(modifier = GlanceModifier.width(spot.w.dp).height(spot.h.dp), contentAlignment = Alignment.TopStart, content = content)
+    }
+}
+
+/** The boxes, cups or pots of hide and seek. The ones you looked in stand open. */
+@Composable
+private fun HidingPlaces(pet: Pet, game: Hiding, places: List<Spot>) {
+    val word = placeWord(pet.species)
+    Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+        places.forEachIndexed { i, spot ->
+            val open = i in game.looked
+            val tap = GlanceModifier.fillMaxSize().semantics { contentDescription = if (open) "Empty $word ${i + 1}" else "Look in $word ${i + 1}" }
+            At(spot, low = true) {
+                Box(
+                    modifier = if (open) tap else tap.clickable(actionRunCallback<SeekCallback>(actionParametersOf(SeekCallback.PLACE to i)), rippleOverride = R.drawable.no_ripple),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Image(
+                        provider = ImageProvider(PetArt.hidingPlace(pet.species, open)),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = GlanceModifier.size(minOf(spot.w, spot.h).dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -364,14 +426,14 @@ private fun GiftShelf(gifts: List<Gift>, room: Room, board: Boolean) {
 
 /** The name and how the pet is doing. A tap opens the album. */
 @Composable
-private fun NameAndLine(pet: Pet, plan: PetPlan, room: Room, now: Long, zone: ZoneId) {
+private fun NameAndLine(pet: Pet, plan: PetPlan, room: Room, now: Long, zone: ZoneId, game: Hiding?) {
     Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 10.dp)) {
         Text(pet.name, style = TextStyle(color = room.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         if (plan.line) {
             // About 5.8 dp a letter. Without room for all of it, it leaves out the days.
-            val whole = petLine(pet, now, zone)
+            val whole = if (game != null) hidingLine(pet, game) else petLine(pet, now, zone)
             val fits = plan.name.w >= whole.length * 5.8f * textScale()
-            Text(if (fits) whole else petLine(pet, now, zone, short = true), style = TextStyle(color = room.soft, fontSize = 12.sp), maxLines = 1)
+            Text(if (fits || game != null) whole else petLine(pet, now, zone, short = true), style = TextStyle(color = room.soft, fontSize = 12.sp), maxLines = 1)
         }
     }
 }
@@ -425,32 +487,33 @@ private fun Sprite(pet: Pet, mood: Mood, now: Long, spot: Spot, width: Float) {
     }
 }
 
-private fun careAction(what: Care) = actionRunCallback<CareCallback>(actionParametersOf(CareCallback.CARE to what.name))
+private fun careAction(what: Care, canHide: Boolean) =
+    actionRunCallback<CareCallback>(actionParametersOf(CareCallback.CARE to what.name, CareCallback.CAN_HIDE to canHide))
 
 /** How much larger than normal the phone's text is set, so the rows around it can grow with it. */
 @Composable
 private fun textScale(): Float = LocalContext.current.resources.configuration.fontScale.coerceAtLeast(1f)
 
 @Composable
-private fun CareButtons(pet: Pet, plan: PetPlan, room: Room) {
+private fun CareButtons(pet: Pet, plan: PetPlan, room: Room, canHide: Boolean) {
     when (plan.cares) {
-        Cares.One -> CareButton(pet, pet.mostNeeded(pet.savedAt), room, GlanceModifier.fillMaxSize()) { Ring(pet, it, room) }
+        Cares.One -> CareButton(pet, pet.mostNeeded(pet.savedAt), room, canHide, GlanceModifier.fillMaxSize()) { Ring(pet, it, room) }
         Cares.Column, Cares.Pills -> Column(modifier = GlanceModifier.fillMaxSize()) {
             Care.entries.forEachIndexed { i, c ->
                 if (i > 0) Spacer(GlanceModifier.height(((plan.buttons.h - RING * 3) / 2).dp))
-                if (plan.cares == Cares.Pills) Pill(pet, c, room, GlanceModifier.fillMaxWidth())
-                else CareButton(pet, c, room, GlanceModifier.size(RING.dp)) { Ring(pet, it, room) }
+                if (plan.cares == Cares.Pills) Pill(pet, c, room, canHide, GlanceModifier.fillMaxWidth())
+                else CareButton(pet, c, room, canHide, GlanceModifier.size(RING.dp)) { Ring(pet, it, room) }
             }
         }
         Cares.PillRow -> Row(modifier = GlanceModifier.fillMaxSize()) {
             Care.entries.forEachIndexed { i, c ->
                 if (i > 0) Spacer(GlanceModifier.width(6.dp))
-                Pill(pet, c, room, GlanceModifier.defaultWeight())
+                Pill(pet, c, room, canHide, GlanceModifier.defaultWeight())
             }
         }
         Cares.Row, Cares.NamedRow, Cares.Beside -> Row(modifier = GlanceModifier.fillMaxSize()) {
             Care.entries.forEach { c ->
-                CareButton(pet, c, room, GlanceModifier.defaultWeight().fillMaxHeight()) {
+                CareButton(pet, c, room, canHide, GlanceModifier.defaultWeight().fillMaxHeight()) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Ring(pet, it, room, minOf(RING, plan.buttons.w / 3 - 1))
                         if (plan.buttons.h > RING) {
@@ -465,10 +528,10 @@ private fun CareButtons(pet: Pet, plan: PetPlan, room: Room) {
 
 /** The tap target for Feed, Play or Clean. It says how full that need is. */
 @Composable
-private fun CareButton(pet: Pet, what: Care, room: Room, modifier: GlanceModifier, content: @Composable (Care) -> Unit) {
+private fun CareButton(pet: Pet, what: Care, room: Room, canHide: Boolean, modifier: GlanceModifier, content: @Composable (Care) -> Unit) {
     val label = "${what.label} ${pet.name}, ${needWords[what]} ${pet.level(what).toInt()} out of 100"
     Box(
-        modifier = modifier.clickable(careAction(what)).semantics { contentDescription = label },
+        modifier = modifier.clickable(careAction(what, canHide)).semantics { contentDescription = label },
         contentAlignment = Alignment.TopCenter,
     ) { content(what) }
 }
@@ -511,8 +574,8 @@ private fun ringArc(level: Double, density: Float): Bitmap {
 
 /** A wide button: the ring, the word and the number. */
 @Composable
-private fun Pill(pet: Pet, what: Care, room: Room, modifier: GlanceModifier) {
-    CareButton(pet, what, room, modifier.height(RING.dp).cornerRadius(24.dp).background(room.button)) {
+private fun Pill(pet: Pet, what: Care, room: Room, canHide: Boolean, modifier: GlanceModifier) {
+    CareButton(pet, what, room, canHide, modifier.height(RING.dp).cornerRadius(24.dp).background(room.button)) {
         Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Ring(pet, it, room)
             Column(modifier = GlanceModifier.padding(start = 4.dp)) {
