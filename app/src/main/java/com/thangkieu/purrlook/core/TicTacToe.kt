@@ -21,6 +21,25 @@ enum class GameMode(val label: String) {
     val phone: Boolean get() = this != Two
 }
 
+/** The two boards: 3×3, and 6×6 where four in a row wins. */
+enum class Grid(val side: Int, val need: Int, val label: String) {
+    Three(3, 3, "3 × 3"),
+    Six(6, 4, "6 × 6, 4 in a row");
+
+    val cells: Int get() = side * side
+
+    /** Every line that wins, as the squares on it. */
+    val lines: List<List<Int>> = buildList {
+        for (row in 0 until side) for (col in 0 until side) for ((down, right) in listOf(0 to 1, 1 to 0, 1 to 1, 1 to -1)) {
+            val lastRow = row + down * (need - 1)
+            val lastCol = col + right * (need - 1)
+            if (lastRow < side && lastCol in 0 until side) add(List(need) { (row + down * it) * side + col + right * it })
+        }
+    }
+
+    fun empty(): List<Mark?> = List(cells) { null }
+}
+
 /**
  * One widget's tic-tac-toe game and its running score. Squares count from 0 at the top left, row by row.
  * It never changes in place: each move gives back a new game, and a move that isn't allowed gives back the same one.
@@ -34,10 +53,15 @@ data class TicTacToe(
     val xWins: Int = 0,
     val oWins: Int = 0,
     val draws: Int = 0,
+    /** The newest move, or null on an empty board and in games saved before this was kept. */
+    val last: Int? = null,
 ) {
-    /** The three winning squares, or empty while nobody has won. A last move can win on two lines at once. */
+    /** Which board this is. The number of squares says so, which also covers games saved when 3×3 was the only one. */
+    val grid: Grid get() = if (board.size == Grid.Six.cells) Grid.Six else Grid.Three
+
+    /** The winning squares, or empty while nobody has won. A last move can win on two lines at once. */
     val winning: Set<Int>
-        get() = LINES.filter { (a, b, c) -> board[a] != null && board[a] == board[b] && board[a] == board[c] }.flatten().toSet()
+        get() = grid.lines.filter { line -> board[line[0]] != null && line.all { board[it] == board[line[0]] } }.flatten().toSet()
 
     val winner: Mark? get() = winning.firstOrNull()?.let { board[it] }
     val over: Boolean get() = winner != null || board.all { it != null }
@@ -61,23 +85,32 @@ data class TicTacToe(
 
     /**
      * Clears the board and keeps the score; the other side starts. A board nobody has played on yet
-     * is already a new game, so a double tap doesn't hand the start back.
+     * is already a new game, so a double tap doesn't hand the start back. On 6×6 whoever starts can force
+     * a win, so against the hard phone you always start; otherwise every second game would be lost already.
      */
-    fun newGame(random: Random = Random): TicTacToe =
-        if (!begun) this else copy(board = EMPTY, starter = starter.other).reply(random)
+    fun newGame(random: Random = Random): TicTacToe {
+        if (!begun) return this
+        val next = if (grid == Grid.Six && mode == GameMode.Hard) Mark.X else starter.other
+        return copy(board = grid.empty(), starter = next, last = null).reply(random)
+    }
 
-    /** The same game if [to] is the mode it already has; otherwise a new game with the score at zero. */
-    fun withMode(to: GameMode): TicTacToe = if (to == mode) this else TicTacToe(mode = to)
+    /** The same game if it already has this mode and board; otherwise a new game with the score at zero. */
+    fun with(to: GameMode, on: Grid = grid): TicTacToe =
+        if (to == mode && on == grid) this else TicTacToe(mode = to, board = on.empty())
 
     private fun reply(random: Random): TicTacToe {
         if (!mode.phone || turn != Mark.O) return this
-        val choices = if (mode == GameMode.Hard) bestMoves(board, Mark.O) else board.indices.filter { board[it] == null }
+        val hard = mode == GameMode.Hard
+        val choices = when (grid) {
+            Grid.Three -> if (hard) bestMoves(board, Mark.O) else board.indices.filter { board[it] == null }
+            Grid.Six -> if (hard) FourInARow.bestMoves(board, Mark.O) else FourInARow.easyMoves(board, Mark.O, random)
+        }
         return place(choices.random(random))
     }
 
     /** Puts the mark of whoever's turn it is on [square], and counts the game if that ends it. */
     private fun place(square: Int): TicTacToe {
-        val next = copy(board = board.toMutableList().also { it[square] = turn })
+        val next = copy(board = board.toMutableList().also { it[square] = turn }, last = square)
         return when {
             !next.over -> next
             next.winner == Mark.X -> next.copy(xWins = xWins + 1)
@@ -87,18 +120,10 @@ data class TicTacToe(
     }
 
     companion object {
-        private val EMPTY = List<Mark?>(9) { null }
-
-        val LINES = listOf(
-            listOf(0, 1, 2), listOf(3, 4, 5), listOf(6, 7, 8),
-            listOf(0, 3, 6), listOf(1, 4, 7), listOf(2, 5, 8),
-            listOf(0, 4, 8), listOf(2, 4, 6),
-        )
-
         private const val FULL = 0b111_111_111
-        private val LINE_BITS = LINES.map { line -> line.fold(0) { bits, i -> bits or (1 shl i) } }.toIntArray()
+        private val LINE_BITS = Grid.Three.lines.map { line -> line.fold(0) { bits, i -> bits or (1 shl i) } }.toIntArray()
 
-        /** Every move that is as good as any other for [me], found with minimax: win soonest, else draw, else lose latest. */
+        /** 3×3: every move that is as good as any other for [me], found with minimax: win soonest, else draw, else lose latest. */
         fun bestMoves(board: List<Mark?>, me: Mark): List<Int> {
             fun bits(mark: Mark) = board.foldIndexed(0) { i, bits, m -> if (m == mark) bits or (1 shl i) else bits }
             val mine = bits(me)

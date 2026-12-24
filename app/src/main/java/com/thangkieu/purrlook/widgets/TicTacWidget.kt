@@ -43,8 +43,10 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.thangkieu.purrlook.R
+import com.thangkieu.purrlook.core.Grid
 import com.thangkieu.purrlook.core.Mark
 import com.thangkieu.purrlook.core.TicTacToe
 import com.thangkieu.purrlook.data.Store
@@ -126,6 +128,8 @@ private const val PAD = 12
 /** The least a tap target may be, and so the height of the New game button and the line it sits on. */
 private const val TAP = 48
 private const val GAP = 4
+/** The least a square on the 6×6 board may be: 48dp needs 312dp across, which a few phones' 4×4 widgets just miss. */
+private const val TAP_SIX = 44
 /** The room the words and the button need when they sit beside the grid. */
 private const val SIDE = 104
 
@@ -136,9 +140,11 @@ private fun TicTacContent(game: TicTacToe) {
     val h = size.height.value - 2 * PAD
     val under = minOf(w, h - TAP - GAP)
     val beside = minOf(h, w - SIDE)
-    // Too small to give the grid 48dp squares beside the words: show the board alone, as at 2×2.
-    if (maxOf(under, beside) < 3 * TAP) {
-        BoardOnly(game, minOf(size.width.value, size.height.value) - 2 * SMALL_PAD)
+    // Too small for big enough squares beside the words: show the board alone, as 3×3 does on a 2×2 widget.
+    val least = if (game.grid == Grid.Six) 6 * TAP_SIX else 3 * TAP
+    if (maxOf(under, beside) < least) {
+        val alone = minOf(size.width.value, size.height.value) - 2 * SMALL_PAD
+        if (game.grid == Grid.Six && alone < least) TooSmall() else BoardOnly(game, alone)
         return
     }
     Box(
@@ -172,8 +178,22 @@ private fun TicTacContent(game: TicTacToe) {
 
 private const val SMALL_PAD = 8
 
+/** The 6×6 board on a widget where its squares would be too small to tap. The game is kept meanwhile. */
+@Composable
+private fun TooSmall() {
+    Box(
+        modifier = GlanceModifier.fillMaxSize().background(Look.background).cornerRadius(24.dp).padding(PAD.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            LocalContext.current.getString(R.string.tictac_too_small),
+            style = TextStyle(color = Look.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+        )
+    }
+}
+
 /**
- * 2×2: the board fills the widget, with no words or score. When the game is over, a label says how it
+ * A small widget: the board fills the widget, with no words or score. When the game is over, a label says how it
  * ended, and a tap anywhere on the board starts the next game.
  */
 @Composable
@@ -248,14 +268,15 @@ private fun NewGameButton(text: Boolean) {
 
 @Composable
 private fun Grid(game: TicTacToe, side: Float) {
-    val square = (side / 3).toInt().coerceAtLeast(1).dp
+    val n = game.grid.side
+    val square = (side / n).toInt().coerceAtLeast(1).dp
     val winning = game.winning
     Column {
-        for (row in 0 until 3) {
+        for (row in 0 until n) {
             Row {
-                for (col in 0 until 3) {
-                    val i = row * 3 + col
-                    Square(i, game.board[i], square, won = i in winning, open = !game.over)
+                for (col in 0 until n) {
+                    val i = row * n + col
+                    Square(game, i, square, won = i in winning)
                 }
             }
         }
@@ -264,17 +285,23 @@ private fun Grid(game: TicTacToe, side: Float) {
 
 /** One square. The whole [size] takes the tap; the tile inside is drawn a little smaller, which makes the grid's gaps. */
 @Composable
-private fun Square(index: Int, mark: Mark?, size: Dp, won: Boolean, open: Boolean) {
-    val name = "Row ${index / 3 + 1}, column ${index % 3 + 1}, ${mark ?: "empty"}${if (won) ", winning square" else ""}"
-    var cell = GlanceModifier.size(size).padding(3.dp).semantics { contentDescription = name }
+private fun Square(game: TicTacToe, index: Int, size: Dp, won: Boolean) {
+    val mark = game.board[index]
+    val six = game.grid == Grid.Six
+    // On the big board the phone's reply is easy to miss, so the newest move gets a tile of its own colour.
+    val newest = six && !won && index == game.last
+    val n = game.grid.side
+    val name = "Row ${index / n + 1}, column ${index % n + 1}, ${mark ?: "empty"}" +
+        (if (won) ", winning square" else "") + (if (newest) ", last move" else "")
+    var cell = GlanceModifier.size(size).padding(if (six) 2.dp else 3.dp).semantics { contentDescription = name }
     // Only an empty square in a game that is still on takes a tap.
-    if (mark == null && open) {
+    if (mark == null && !game.over) {
         cell = cell.clickable(actionRunCallback<PlayCallback>(actionParametersOf(PlayCallback.SQUARE to index)))
     }
     val ink = if (mark == Mark.O) Look.markO else Look.markX
     Box(modifier = cell) {
         Box(
-            modifier = GlanceModifier.fillMaxSize().cornerRadius(12.dp).background(if (won) ink else Look.tag),
+            modifier = GlanceModifier.fillMaxSize().cornerRadius(if (six) 10.dp else 12.dp).background(if (won) ink else if (newest) Look.mark else Look.tag),
             contentAlignment = Alignment.Center,
         ) {
             if (mark != null) {

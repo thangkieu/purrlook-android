@@ -1,7 +1,9 @@
 package com.thangkieu.purrlook
 
 import com.thangkieu.purrlook.core.AppState
+import com.thangkieu.purrlook.core.FourInARow
 import com.thangkieu.purrlook.core.GameMode
+import com.thangkieu.purrlook.core.Grid
 import com.thangkieu.purrlook.core.Mark
 import com.thangkieu.purrlook.core.TicTacToe
 import kotlinx.serialization.json.Json
@@ -26,8 +28,8 @@ class TicTacToeTest {
     }
 
     @Test fun everyLineWinsForEitherMark() {
-        assertEquals(8, TicTacToe.LINES.toSet().size)
-        for (mark in Mark.entries) for (line in TicTacToe.LINES) {
+        assertEquals(8, Grid.Three.lines.toSet().size)
+        for (mark in Mark.entries) for (line in Grid.Three.lines) {
             val game = two.copy(board = List(9) { if (it in line) mark else null })
             assertEquals(mark, game.winner)
             assertEquals(line.toSet(), game.winning)
@@ -106,8 +108,8 @@ class TicTacToeTest {
 
     @Test fun anotherModeStartsAfreshAndTheSameModeKeepsTheGame() {
         val played = two.playAll(0, 3, 1, 4, 2)
-        assertSame(played, played.withMode(GameMode.Two))
-        assertEquals(TicTacToe(GameMode.Hard), played.withMode(GameMode.Hard))
+        assertSame(played, played.with(GameMode.Two))
+        assertEquals(TicTacToe(GameMode.Hard), played.with(GameMode.Hard))
     }
 
     @Test fun hardTakesAWinAndBlocksALoss() {
@@ -142,11 +144,101 @@ class TicTacToeTest {
 
     @Test fun eachWidgetKeepsItsOwnGameThroughASave() {
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-        val st = AppState().withGame(7) { it.withMode(GameMode.Two).play(4) }.withGame(8) { it.withMode(GameMode.Hard) }
+        val st = AppState().withGame(7) { it.with(GameMode.Two).play(4) }.withGame(8) { it.with(GameMode.Hard) }
         val again = json.decodeFromString(AppState.serializer(), json.encodeToString(AppState.serializer(), st))
         assertEquals(st.games, again.games)
         assertEquals(Mark.X, again.gameFor(7).board[4])
         assertEquals(setOf(8), again.withoutWidgets(listOf(7)).games.keys)
         assertTrue("settings saved before the game existed still load", json.decodeFromString(AppState.serializer(), "{}").games.isEmpty())
+    }
+
+    // ---- 6×6, four in a row ----
+
+    private fun six(mode: GameMode) = TicTacToe(mode).with(mode, Grid.Six)
+
+    /** Six rows of six, with . for an empty square. */
+    private fun rows(vararg rows: String) = board(rows.joinToString(""))
+
+    @Test fun everyFourInARowWinsOnSixBySix() {
+        assertEquals("18 across, 18 down, 9 on each diagonal", 54, Grid.Six.lines.toSet().size)
+        for (mark in Mark.entries) for (line in Grid.Six.lines) {
+            val game = six(GameMode.Two).copy(board = List(36) { if (it in line) mark else null })
+            assertEquals(mark, game.winner)
+            assertEquals(line.toSet(), game.winning)
+        }
+    }
+
+    @Test fun threeInARowOrALineRoundTheEdgeDoesntWinOnSixBySix() {
+        assertNull(six(GameMode.Two).copy(board = List(36) { if (it in 0..2) Mark.X else null }).winner)
+        assertNull("4, 5 and the next row's 6, 7", six(GameMode.Two).copy(board = List(36) { if (it in 4..7) Mark.X else null }).winner)
+    }
+
+    @Test fun aFullSixBySixBoardWithNoLineIsADraw() {
+        val full = rows("XXOOXX", "OOXXOO", "XXOOXX", "OOXXOO", "XXOOXX", "OOXXOO")
+        val last = six(GameMode.Two).copy(board = full.toMutableList().also { it[35] = null }, starter = Mark.X)
+        // 35 marks are down, so the starter's opponent, O, plays the last square.
+        val game = last.play(35)
+        assertTrue(game.over)
+        assertNull(game.winner)
+        assertEquals(1, game.draws)
+    }
+
+    @Test fun changingTheBoardStartsAfresh() {
+        val played = two.playAll(0, 3, 1, 4, 2)
+        val big = played.with(GameMode.Two, Grid.Six)
+        assertEquals(36, big.board.size)
+        assertEquals(0, big.xWins)
+        assertSame(big, big.with(GameMode.Two, Grid.Six))
+        assertEquals("a new game keeps the board", Grid.Six, big.play(0).newGame().grid)
+        assertEquals(9, big.with(GameMode.Two, Grid.Three).board.size)
+    }
+
+    @Test fun theNewestMoveIsKept() {
+        val game = six(GameMode.Hard).play(14)
+        assertEquals(Mark.O, game.board[game.last!!])
+        assertNull(game.newGame().last)
+    }
+
+    @Test fun youAlwaysStartAgainstHardOnSixBySix() {
+        assertEquals(Mark.X, six(GameMode.Hard).play(14).newGame().starter)
+        assertEquals(Mark.O, six(GameMode.Easy).play(14).newGame().starter)
+    }
+
+    @Test fun hardWinsAndBlocksOnSixBySix() {
+        val win = rows("......", ".OOO.X", "..XXX.", "......", "......", "......")
+        assertEquals("its own four comes first", setOf(6, 10), FourInARow.bestMoves(win, Mark.O).toSet())
+        val block = rows("......", ".OXXX.", "......", "..O...", "......", "......")
+        assertEquals(listOf(11), FourInARow.bestMoves(block, Mark.O))
+        // Two in a row with both ends open turns into a three nobody can stop, so it has to act now.
+        val open = rows("......", "......", "..XX..", "..O...", "......", "......")
+        for (move in FourInARow.bestMoves(open, Mark.O)) assertTrue("$move is on the row", move in 12..17)
+    }
+
+    @Test fun easyOnSixBySixTakesAWinAndSometimesMissesABlock() {
+        val win = rows("XOOO..", "XX....", "......", "......", "......", "......")
+        for (seed in 1..20) assertEquals(listOf(4), FourInARow.easyMoves(win, Mark.O, Random(seed)))
+        val threat = rows("OXXX..", "......", "..O...", "......", "......", "......")
+        val blocked = (1..40).count { FourInARow.easyMoves(threat, Mark.O, Random(it)) == listOf(4) }
+        assertTrue("blocked $blocked of 40", blocked in 8..32)
+    }
+
+    /** Hard, going second, against moves picked by easy. */
+    @Test fun hardBeatsEasyOnSixBySix() {
+        for (seed in 1..20) {
+            val random = Random(seed)
+            var game = six(GameMode.Hard)
+            while (!game.over) game = game.play(FourInARow.easyMoves(game.board, Mark.X, random).random(random), random)
+            assertEquals("game $seed", Mark.O, game.winner)
+        }
+    }
+
+    @Test fun aSixBySixGameSurvivesASaveAndOldGamesStillLoad() {
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val game = six(GameMode.Easy).play(20)
+        assertEquals(game, json.decodeFromString(TicTacToe.serializer(), json.encodeToString(TicTacToe.serializer(), game)))
+        val old = json.decodeFromString(TicTacToe.serializer(), """{"mode":"Two","board":["X",null,null,null,null,null,null,null,null],"starter":"X","xWins":2}""")
+        assertEquals(Grid.Three, old.grid)
+        assertEquals(Mark.O, old.turn)
+        assertEquals(2, old.xWins)
     }
 }
