@@ -263,6 +263,8 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
             ) {}
         }
         At(plan.name) { NameAndLine(p, plan, room, now, zone) }
+        val grown = p.grown
+        if (plan.growth != null && grown != null) At(plan.growth) { GrowthBar(grown, plan.growth.w, room) }
         if (gift != null) {
             At(plan.gift) {
                 Box(
@@ -348,13 +350,13 @@ private fun NameAndLine(pet: Pet, plan: PetPlan, room: Room, now: Long, zone: Zo
             Text(petLine(pet, now, zone, short), style = TextStyle(color = room.soft, fontSize = 12.sp), maxLines = 1)
         }
     }
-    val grown = pet.grown
-    if (plan.growth && grown != null) {
-        At(Spot(0f, plan.name.h + 1f, 112f, 6f)) {
-            Box(modifier = GlanceModifier.fillMaxSize().cornerRadius(3.dp).background(room.track), contentAlignment = Alignment.CenterStart) {
-                if (grown > 0) Spacer(GlanceModifier.width((112 * grown).dp).height(6.dp).cornerRadius(3.dp).background(room.grown))
-            }
-        }
+}
+
+/** How far the pet is through this stage. */
+@Composable
+private fun GrowthBar(grown: Float, width: Float, room: Room) {
+    Box(modifier = GlanceModifier.fillMaxSize().cornerRadius(3.dp).background(room.button), contentAlignment = Alignment.CenterStart) {
+        if (grown > 0) Spacer(GlanceModifier.width((width * grown).dp).fillMaxHeight().cornerRadius(3.dp).background(room.grown))
     }
 }
 

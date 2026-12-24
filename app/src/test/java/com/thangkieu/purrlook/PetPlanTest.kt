@@ -24,7 +24,7 @@ class PetPlanTest {
         for ((w, h) in sizes + landscape) for (text in listOf(1f, 1.3f, 2f)) {
             val plan = petPlan(w, h, text)
             val at = "$w x $h, text $text: $plan"
-            for (s in listOfNotNull(plan.buttons, plan.pet, plan.name, plan.gift, plan.window, plan.shelf)) {
+            for (s in listOfNotNull(plan.buttons, plan.pet, plan.name, plan.gift, plan.window, plan.shelf, plan.growth)) {
                 assertTrue("inside $s in $at", s.x >= 0 && s.right <= w + 0.5f && s.bottom <= h + 0.5f && s.w > 0 && s.h > 0)
             }
             assertTrue("pet is big enough in $at", plan.pet.w >= minOf(w, h) * 0.45f || text > 1.3f)
@@ -34,6 +34,7 @@ class PetPlanTest {
             }
             plan.window?.let { win -> plan.shelf?.let { assertTrue("window and shelf in $at", overlap(win, it) <= 0f) } }
             plan.shelf?.let { assertTrue("shelf is under the name in $at", it.y >= plan.name.bottom) }
+            plan.growth?.let { assertTrue("growth is between the name and the shelf in $at", it.y >= plan.name.bottom && it.bottom <= plan.shelf!!.y) }
             assertTrue("tap targets in $at", plan.buttons.h >= 48f && plan.gift.w >= 48f)
         }
     }

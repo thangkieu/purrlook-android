@@ -35,7 +35,8 @@ internal data class PetPlan(
     val name: Spot,
     /** The line under the name. The smallest layouts have no room for it. */
     val line: Boolean,
-    val growth: Boolean,
+    /** The bar that shows how far the pet has grown. Only the largest layout has it. */
+    val growth: Spot?,
     val gift: Spot,
     val window: Spot?,
     val shelf: Spot?,
@@ -85,7 +86,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             val pet = box(0f, 4f, minOf(w - 8f, h - 16f, 260f))
             PetPlan(
                 cares, Spot(w - RING - 8f, 8f, RING, RING), pet, floorUnder(pet),
-                Spot(14f, 0f, w - RING - 24f, RING), line = false, growth = false,
+                Spot(14f, 0f, w - RING - 24f, RING), line = false, growth = null,
                 gift = giftSpot(w - GIFT - 2f, 2f), window = null, shelf = null,
             )
         }
@@ -96,7 +97,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             val side = minOf(h - 16f, room, 260f)
             val pet = box((room - side) / 3, 4f, side)
             PetPlan(
-                cares, buttons, pet, floorUnder(pet), Spot(14f, 0f, room - 14f, RING), line = false, growth = false,
+                cares, buttons, pet, floorUnder(pet), Spot(14f, 0f, room - 14f, RING), line = false, growth = null,
                 gift = giftSpot(minOf(room - GIFT, pet.x + side * 0.85f), 2f), window = null, shelf = null,
             )
         }
@@ -110,7 +111,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             val buttonsH = RING + if (named) word else 0f
             PetPlan(
                 cares, Spot(x, h - 8f - buttonsH, buttonsW, buttonsH), pet, floorUnder(pet),
-                Spot(x, 0f, w - x - 10f, minOf(maxOf(RING, head), h - 8f - buttonsH)), line = h >= head + RING + 8f, growth = false,
+                Spot(x, 0f, w - x - 10f, minOf(maxOf(RING, head), h - 8f - buttonsH)), line = h >= head + RING + 8f, growth = null,
                 gift = giftSpot(side - 40f, 2f), window = null, shelf = null,
             )
         }
@@ -121,7 +122,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             val pet = box(0f, under, minOf(w - 4f, (h - under - top) * HEADROOM, 260f))
             PetPlan(
                 cares, Spot(5f, h - 8f - RING, w - 10f, RING), pet, floorUnder(pet),
-                nameSpot(14f, w - 8f), line = true, growth = false,
+                nameSpot(14f, w - 8f), line = true, growth = null,
                 gift = giftSpot(w - GIFT - 2f, under - 2f), window = null, shelf = shelf,
             )
         }
@@ -134,7 +135,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             val pet = box(((w - side) / 2 - 6f).coerceIn(0f, w - side), under, side)
             PetPlan(
                 cares, Spot(12f, h - 6f - RING - word, w - 24f, RING + word), pet, floorUnder(pet),
-                nameSpot(14f, window.x - 6f), line = true, growth = false,
+                nameSpot(14f, window.x - 6f), line = true, growth = null,
                 gift = giftSpot(minOf(w - GIFT - 4f, pet.x + side * 0.86f), under), window = window, shelf = shelf,
             )
         }
@@ -145,7 +146,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             val side = minOf(buttons.x - 2f, (h - 4f - head) * 1.1f, 260f)
             val pet = box(0f, 4f, side)
             PetPlan(
-                cares, buttons, pet, floorUnder(pet), nameSpot(14f, window?.let { it.x - 6f } ?: (w - 10f)), line = true, growth = false,
+                cares, buttons, pet, floorUnder(pet), nameSpot(14f, window?.let { it.x - 6f } ?: (w - 10f)), line = true, growth = null,
                 gift = giftSpot(buttons.x - GIFT, 4f), window = window, shelf = null,
             )
         }
@@ -157,7 +158,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             val pet = box((w - side) * 0.62f, under, side)
             PetPlan(
                 cares, Spot(10f, h - 10f - RING, w - 20f, RING), pet, floorUnder(pet),
-                nameSpot(14f, window.x - 6f), line = true, growth = true,
+                nameSpot(14f, window.x - 6f), line = true, growth = Spot(14f, head + 3f, SHELF_W, 6f),
                 gift = giftSpot(minOf(w - GIFT - 4f, pet.x + side * 0.92f), under), window = window, shelf = shelf,
             )
         }
