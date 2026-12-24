@@ -166,6 +166,12 @@ class Tint(private val context: Context, private val mode: ThemeMode, private va
         views.setInt(id, "setBackgroundResource", bg)
     }
 
+    /** A thin line between two rows. */
+    fun line(views: RemoteViews, id: Int) {
+        if (mode == ThemeMode.System) views.setInt(id, "setBackgroundResource", R.color.w_line)
+        else views.setInt(id, "setBackgroundColor", Role.Line.pick(dark).toArgb())
+    }
+
     fun chip(views: RemoteViews, id: Int) {
         chipBack(views, id)
         // On System the icon's own colour resource switches with the phone; otherwise tint it outright.
