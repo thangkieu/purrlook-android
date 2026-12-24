@@ -57,6 +57,7 @@ import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.lifecycleScope
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backdrop
+import com.thangkieu.purrlook.core.Festival
 import com.thangkieu.purrlook.core.Mood
 import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.PetConfig
@@ -246,7 +247,7 @@ private fun FestiveSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
         Column(Modifier.weight(1f)) {
             Text("Festive room", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Decorated for Christmas, from 18 December to 1 January.",
+                "Decorated for Christmas, Chinese New Year, Hari Raya Puasa, National Day, Mid-Autumn and Deepavali, from a week before each.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -258,7 +259,7 @@ private fun FestiveSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
 /** This many taps on the title show the tester's part, until the screen closes. */
 private const val TESTER_TAPS = 7
 
-/** For testing only: growing up without waiting for the days to pass, and hide and seek without waiting for luck. */
+/** For testing only: growing up without waiting for the days to pass, hide and seek without waiting for luck, and a holiday's room on any day. */
 @Composable
 private fun Tester(pet: Pet, onChange: ((Pet) -> Pet) -> Unit) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
@@ -278,6 +279,10 @@ private fun Tester(pet: Pet, onChange: ((Pet) -> Pet) -> Unit) {
             )
             TextButton(onClick = { onChange { it.copy(careDays = it.careDays + 1) } }) { Text("Add a care day") }
             TextButton(onClick = { onChange { it.hide(System.currentTimeMillis()) } }) { Text("Start hide and seek") }
+            val rooms = listOf(null) + Festival.entries
+            TextButton(onClick = { onChange { it.copy(testRoom = rooms[(rooms.indexOf(it.testRoom) + 1) % rooms.size]) } }) {
+                Text("Festive room: ${pet.testRoom?.holiday?.occasion ?: "by the date"}")
+            }
         }
     }
 }

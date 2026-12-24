@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- National: goes over the fish bowl, pet_tank. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="152dp" android:height="124.4dp" android:viewportWidth="760" android:viewportHeight="622">
+    <group android:translateX="232" android:translateY="578" android:scaleX="2.5" android:scaleY="2.5">
+        <path android:pathData="M0 0V-32" android:strokeColor="#A87B55" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <group android:translateY="-34">
+            <path android:pathData="M0 0C2-10 10-17 19-15C17-8 11-1 0 0z" android:fillColor="#E0312C" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        </group>
+        <group android:translateY="-34" android:rotation="90">
+            <path android:pathData="M0 0C2-10 10-17 19-15C17-8 11-1 0 0z" android:fillColor="#FFFFFF" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        </group>
+        <group android:translateY="-34" android:rotation="180">
+            <path android:pathData="M0 0C2-10 10-17 19-15C17-8 11-1 0 0z" android:fillColor="#E0312C" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        </group>
+        <group android:translateY="-34" android:rotation="270">
+            <path android:pathData="M0 0C2-10 10-17 19-15C17-8 11-1 0 0z" android:fillColor="#FFFFFF" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        </group>
+        <path android:pathData="M-3.5 -34a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0z" android:fillColor="#F5C031" android:strokeColor="#4A1D10" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <path android:pathData="M128 74Q380 142 632 74" android:strokeColor="#B8322C" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <group android:translateX="164" android:translateY="83.02" android:scaleX="2.1" android:scaleY="2.1">
+        <path android:pathData="M-13 0H13L0 23z" android:fillColor="#E0312C" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="236" android:translateY="96.9" android:scaleX="2.1" android:scaleY="2.1">
+        <path android:pathData="M-13 0H13L0 23z" android:fillColor="#FFFFFF" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="308" android:translateY="105.22" android:scaleX="2.1" android:scaleY="2.1">
+        <path android:pathData="M-13 0H13L0 23z" android:fillColor="#E0312C" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="380" android:translateY="108" android:scaleX="2.1" android:scaleY="2.1">
+        <path android:pathData="M-13 0H13L0 23z" android:fillColor="#FFFFFF" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="452" android:translateY="105.22" android:scaleX="2.1" android:scaleY="2.1">
+        <path android:pathData="M-13 0H13L0 23z" android:fillColor="#E0312C" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="524" android:translateY="96.9" android:scaleX="2.1" android:scaleY="2.1">
+        <path android:pathData="M-13 0H13L0 23z" android:fillColor="#FFFFFF" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="596" android:translateY="83.02" android:scaleX="2.1" android:scaleY="2.1">
+        <path android:pathData="M-13 0H13L0 23z" android:fillColor="#E0312C" android:strokeColor="#4A1D10" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>
