@@ -60,7 +60,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
     val short = h < 225f
     val tall = h >= 325f
     val head = 10f + 39f * text
-    val word = 16f * text
+    val word = 17f * text
     val pill = RING + 10f + 50f * text
     val pillsHigh = RING * 3 + 10f
 
