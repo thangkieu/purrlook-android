@@ -77,7 +77,4 @@ object PetArt {
         Gift.Christmas -> R.drawable.pet_gift_christmas
         Gift.National -> R.drawable.pet_gift_national
     }
-
-    /** The puppy fills its picture, so it is shown at 75% of its box. The kitten is already drawn small in its own. */
-    fun scale(species: Species, stage: Stage): Float = if (species == Species.Dog && stage == Stage.Baby) 0.75f else 1f
 }

@@ -246,6 +246,15 @@ class PetTest {
         assertEquals(null, p.toNextStage)
     }
 
+    @Test fun startingOverMakesItABabyAgainAndKeepsItsName() {
+        val old = pet(food = 20.0).copy(careDays = 20, goodDays = listOf("2026-12-20", "2026-12-21"), lastMove = PetMove.Box, lastMoveAt = noon)
+        assertEquals(Stage.Adult, old.stage)
+        val new = old.startOver(noon + hour)
+        assertEquals(Pet(old.species, old.name, savedAt = noon + hour), new)
+        assertEquals(Stage.Baby, new.stage)
+        assertEquals(null, new.justMoved(noon + hour))
+    }
+
     @Test fun theSmallWidgetsButtonIsForTheLowestNeed() {
         assertEquals(Care.Play, pet(food = 50.0, fn = 20.0, clean = 30.0).mostNeeded(noon))
         assertEquals(Care.Feed, pet(food = 30.0, fn = 30.0, clean = 30.0).mostNeeded(noon))

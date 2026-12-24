@@ -10,7 +10,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -254,11 +253,12 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
         if (solid) Furniture(plan, room, now, zone)
         if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(shelf, room, solid) }
         Sprite(p, mood, now, plan.pet, size.width.value)
-        // Smaller than the picture, which is empty at the sides and above the head.
+        // Smaller than the picture, which is empty at the sides and above the head. The pet moving shows the
+        // tap worked; the usual ripple would flash a box around it.
         val side = plan.pet.w
         At(Spot(plan.pet.x + side * 0.1f, plan.pet.y + side * 0.2f, side * 0.8f, side * 0.8f), low = true) {
             Box(
-                modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<StrokeCallback>())
+                modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<StrokeCallback>(), rippleOverride = R.drawable.no_ripple)
                     .semantics { contentDescription = "Stroke ${pet.name}" },
             ) {}
         }
@@ -268,7 +268,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
         if (gift != null) {
             At(plan.gift, low = true) {
                 Box(
-                    modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<GiftCallback>())
+                    modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<GiftCallback>(), rippleOverride = R.drawable.no_ripple)
                         .semantics { contentDescription = "Pick up the ${gift.label}" },
                     contentAlignment = Alignment.BottomCenter,
                 ) {
@@ -371,28 +371,25 @@ private fun GrowthBar(grown: Float, width: Float, room: Room) {
 }
 
 /** The drawn move just after a tap. The launcher plays it once and it ends on a still pet. */
-private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<Int>, mood: Mood, box: Dp): RemoteViews {
+private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<Int>, mood: Mood): RemoteViews {
     val views = RemoteViews(context.packageName, PetMoves.layout(move))
     views.setContentDescription(R.id.pet_move, "${pet.name}, ${moodWords[mood]}")
     views.setImageViewResource(R.id.pet_first, frames.first())
     frames.forEachIndexed { i, frame -> views.setImageViewResource(PetMoves.FRAME_VIEWS[i], frame) }
     views.setImageViewResource(R.id.pet_main, if (PetMoves.endsOnMood(move)) PetArt.of(pet.species, pet.stage, mood) else frames.last())
-    // A baby is smaller than its box; the space goes on top so its feet stay on the ground.
-    val top = box.value * (1 - PetArt.scale(pet.species, pet.stage)) * context.resources.displayMetrics.density
-    views.setViewPadding(R.id.pet_move, 0, top.toInt(), 0, 0)
     return views
 }
 
 @Composable
 private fun Sprite(pet: Pet, mood: Mood, now: Long, spot: Spot, width: Float) {
     val move = pet.justMoved(now)
-    val frames = move?.let { PetMoves.frames(pet.species, pet.stage, it) }
-    if (move != null && frames != null) {
+    if (move != null) {
+        val frames = PetMoves.frames(pet.species, pet.stage, move)
         // Wider than the picture where there's space, so the pet has room to run, and still centred on it.
         val middle = spot.x + spot.w / 2
         val half = minOf(middle, width - middle, spot.w * 0.75f)
         At(Spot(middle - half, spot.y, half * 2, spot.h), low = true) {
-            AndroidRemoteViews(moveViews(LocalContext.current, pet, move, frames, mood, spot.h.dp), modifier = GlanceModifier.fillMaxSize())
+            AndroidRemoteViews(moveViews(LocalContext.current, pet, move, frames, mood), modifier = GlanceModifier.fillMaxSize())
         }
         return
     }
@@ -403,7 +400,7 @@ private fun Sprite(pet: Pet, mood: Mood, now: Long, spot: Spot, width: Float) {
                 provider = ImageProvider(PetArt.of(pet.species, pet.stage, mood)),
                 contentDescription = "${pet.name}, ${moodWords[mood]}",
                 contentScale = ContentScale.Fit,
-                modifier = GlanceModifier.size((spot.w * PetArt.scale(pet.species, pet.stage)).dp),
+                modifier = GlanceModifier.size(spot.w.dp),
             )
         }
     }
