@@ -78,13 +78,19 @@ class PetPlanTest {
             listOf(160, 244, 328).flatMap { w -> listOf(168, 260, 352).map { w to it } }.filter { (w, h) -> petPlan(w.toFloat(), h.toFloat(), 1f).corner != null })
     }
 
+    @Test fun thePetIsOnTheRightOfTheWideShortWidget() {
+        val plan = petPlan(328f, 168f, 1f)
+        assertEquals(328f, plan.pet.right, 0.1f)
+        assertTrue(plan.buttons.right <= plan.pet.x && plan.name.right <= plan.pet.x)
+    }
+
     @Test fun theHidingPlacesAreEasyToTapAndClearOfTheButtons() {
         for ((w, h) in sizes + listOf(269f to 117f, 553f to 117f, 553f to 183f, 110f to 110f)) for (text in listOf(1f, 1.3f, 2f)) {
             val plan = petPlan(w, h, text)
             val at = "$w x $h, text $text: $plan"
             val places = plan.places(w)
             if (places == null) {
-                assertTrue("only a narrow widget goes without in $at", w < 150f || plan.buttons.x < 144f)
+                assertTrue("only a narrow widget goes without in $at", w < 150f || plan.buttons.x < 144f && w - plan.buttons.right < 144f)
                 continue
             }
             for (s in places) {

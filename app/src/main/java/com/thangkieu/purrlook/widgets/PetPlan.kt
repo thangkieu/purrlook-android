@@ -10,7 +10,7 @@ internal enum class Cares {
     One,
     /** Down the right side, no words. */
     Column,
-    /** In a row beside the pet, under the name. */
+    /** In a row on the left of the pet, under the name. */
     Beside,
     /** In a row under the pet, no words. */
     Row,
@@ -81,12 +81,13 @@ internal fun PetPlan.petIn(scene: Scene): Spot {
  * widget too narrow for three that are easy to tap.
  */
 internal fun PetPlan.places(w: Float): List<Spot>? {
-    val beside = cares == Cares.Column || cares == Cares.Beside || cares == Cares.Pills
-    val each = (if (beside) buttons.x else w) / PetConfig.PLACES
+    val from = if (cares == Cares.Beside) buttons.right else 0f
+    val to = if (cares == Cares.Column || cares == Cares.Pills) buttons.x else w
+    val each = (to - from) / PetConfig.PLACES
     if (each < RING) return null
     // The one button of the smallest layout is above the last box.
     val high = maxOf(RING, minOf(each, pet.h, if (cares == Cares.One) pet.bottom - buttons.bottom else pet.h))
-    return List(PetConfig.PLACES) { Spot(it * each, pet.bottom - high, each, high) }
+    return List(PetConfig.PLACES) { Spot(from + it * each, pet.bottom - high, each, high) }
 }
 
 /** Where the pet pops out of [place]: larger than the boxes, so it's easy to see on a small widget too. */
@@ -164,16 +165,16 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
         }
         Cares.Beside -> {
             val side = minOf(h - 10f, w * 0.47f, 260f)
-            val pet = box(0f, 4f, side)
-            val x = side + 8f
-            val buttonsW = minOf(w - x - 10f, 210f)
+            val pet = box(w - side, 4f, side)
+            val right = pet.x - 8f
+            val buttonsW = minOf(right - 10f, 210f)
             // The words go when the name and the buttons already fill the height.
             val named = h >= head + RING + word + 10f
             val buttonsH = RING + if (named) word else 0f
             PetPlan(
-                cares, Spot(x, h - 8f - buttonsH, buttonsW, buttonsH), pet, floorUnder(pet),
-                Spot(x, 0f, w - x - 10f, minOf(maxOf(RING, head), h - 8f - buttonsH)), line = h >= head + RING + 8f, growth = null,
-                gift = giftSpot(side - 40f, 2f), window = null, shelf = null, string = head,
+                cares, Spot(10f, h - 8f - buttonsH, buttonsW, buttonsH), pet, floorUnder(pet),
+                Spot(14f, 0f, right - 14f, minOf(maxOf(RING, head), h - 8f - buttonsH)), line = h >= head + RING + 8f, growth = null,
+                gift = giftSpot(right, 2f), window = null, shelf = null, string = head,
             )
         }
         Cares.Row -> {

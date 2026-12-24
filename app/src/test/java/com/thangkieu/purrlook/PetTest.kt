@@ -254,14 +254,22 @@ class PetTest {
         assertEquals(Gift.Christmas, Gifts.waiting(st, Species.Cat, at(2027, 12, 25, 9), zone))
     }
 
-    @Test fun theRoomIsDecoratedFromAWeekBeforeChristmasToNewYearsDay() {
+    @Test fun theRoomIsDecoratedFromAWeekBeforeEachHoliday() {
         fun on(y: Int, m: Int, d: Int) = Festival.on(LocalDate.of(y, m, d))
         assertEquals(null, on(2026, 12, 17))
         assertEquals(Festival.Christmas, on(2026, 12, 18))
         assertEquals(Festival.Christmas, on(2026, 12, 25))
         assertEquals(Festival.Christmas, on(2027, 1, 1))
         assertEquals(null, on(2027, 1, 2))
-        assertEquals(null, on(2027, 2, 6))
+        assertEquals(null, on(2027, 1, 29))
+        assertEquals(Festival.NewYear, on(2027, 1, 30))
+        assertEquals("the fifteenth day", Festival.NewYear, on(2027, 2, 20))
+        assertEquals(null, on(2027, 2, 21))
+        assertEquals(Festival.Raya, on(2027, 3, 3))
+        assertEquals(null, on(2027, 3, 13))
+        assertEquals(Festival.National, on(2027, 8, 11))
+        assertEquals(Festival.MidAutumn, on(2027, 9, 15))
+        assertEquals(Festival.Deepavali, on(2027, 10, 28))
         // The treat keeps its own, shorter days.
         assertEquals(null, Gifts.holiday(LocalDate.of(2026, 12, 18)))
     }

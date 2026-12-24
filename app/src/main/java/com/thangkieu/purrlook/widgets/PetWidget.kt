@@ -227,11 +227,11 @@ private val moodWords = mapOf(
 
 /** The colours of the room and what's in it, dressed up in [decor] at a holiday. The dark ones are also for the night. */
 private class Room(p: Palette, val decor: Decor?) {
-    val wall = if (p.solid) p.pair(decor?.wall ?: Color(0xFFDDD7F0), Color(0xFF37325A)) else p.background
-    val floor = p.pair(decor?.floor ?: Color(0xFFC6BBE4), Color(0xFF2A2546))
-    val skirting = p.pair(decor?.skirting ?: Color(0xFFB1A4D6), Color(0xFF4D4677))
-    val rug = p.pair(decor?.rug?.first ?: Color(0xFFF3DFE3), decor?.rug?.second ?: Color(0xFF5B4A78))
-    val rugEdge = p.pair(decor?.rugEdge?.first ?: Color(0xFFE3BFC8), decor?.rugEdge?.second ?: Color(0xFF75608F))
+    val wall = if (p.solid) p.pair(decor?.paint ?: Color(0xFFDDD7F0), Color(0xFF37325A)) else p.background
+    val floor = p.pair(Color(0xFFC6BBE4), Color(0xFF2A2546))
+    val skirting = p.pair(Color(0xFFB1A4D6), Color(0xFF4D4677))
+    val rug = p.pair(Color(0xFFF3DFE3), Color(0xFF5B4A78))
+    val rugEdge = p.pair(Color(0xFFE3BFC8), Color(0xFF75608F))
     val shelf = p.pair(Color(0xFFA87B55), Color(0xFF7C5B4A))
     val ink = p.pair(Color(0xFF2A2140), Color(0xFFF3EFFF))
     val soft = p.pair(Color(0xFF554B70), Color(0xFFC5BCE4))
@@ -255,7 +255,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val pet = state.petFor(widgetId)
     val zone = ZoneId.systemDefault()
     val solid = LocalPalette.current.solid
-    val festival = if (solid && state.styleFor(widgetId).festive) Festival.on(Instant.ofEpochMilli(now).atZone(zone).toLocalDate()) else null
+    val festival = if (solid && state.styleFor(widgetId).festive) pet?.testRoom ?: Festival.on(Instant.ofEpochMilli(now).atZone(zone).toLocalDate()) else null
     val room = Room(LocalPalette.current, festival?.decor)
     val card = GlanceModifier.fillMaxSize().background(room.wall).cornerRadius(24.dp)
     if (pet == null) {
@@ -367,48 +367,51 @@ private fun OwnHome(scene: Scene, decor: Decor?) {
 
 /** A picture stretched over the whole of its place. */
 @Composable
-private fun Filling(picture: Int) = Image(
-    provider = ImageProvider(picture), contentDescription = null, contentScale = ContentScale.FillBounds,
-    modifier = GlanceModifier.fillMaxSize(),
-)
+private fun Filling(picture: Int, scale: ContentScale = ContentScale.FillBounds, modifier: GlanceModifier = GlanceModifier.fillMaxSize()) =
+    Image(provider = ImageProvider(picture), contentDescription = null, contentScale = scale, modifier = modifier)
 
 /** The floor, the [rug] under the pet, the window and a holiday's decorations. [corner] is whether its big piece has room. */
 @Composable
 private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId, rug: Boolean, corner: Boolean) {
     val width = LocalSize.current.width.value
     val height = LocalSize.current.height.value
+    val decor = room.decor
+    val look = LocalPalette.current
     Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+        // Down behind the top of the floor, so no gap shows between them.
+        if (decor != null) At(Spot(0f, 0f, width, plan.floor + 4)) { Filling(look.picture(decor.wall), ContentScale.Crop) }
         At(Spot(0f, plan.floor, width, height - plan.floor), low = true) {
             Column(modifier = GlanceModifier.fillMaxSize()) {
-                Spacer(GlanceModifier.fillMaxWidth().height(4.dp).background(room.skirting))
-                Spacer(GlanceModifier.fillMaxWidth().defaultWeight().background(room.floor))
+                if (decor != null) {
+                    Filling(look.picture(decor.skirting), modifier = GlanceModifier.fillMaxWidth().height(7.dp))
+                    Filling(look.picture(decor.floor), ContentScale.Crop, GlanceModifier.fillMaxWidth().defaultWeight())
+                } else {
+                    Spacer(GlanceModifier.fillMaxWidth().height(4.dp).background(room.skirting))
+                    Spacer(GlanceModifier.fillMaxWidth().defaultWeight().background(room.floor))
+                }
             }
         }
-        val decor = room.decor
         if (decor != null) {
             Box(modifier = GlanceModifier.fillMaxSize().padding(top = plan.string.dp), contentAlignment = Alignment.TopStart) {
-                Image(
-                    provider = ImageProvider(LocalPalette.current.picture(decor.string)),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = GlanceModifier.fillMaxWidth().height(48.dp),
-                )
+                Filling(look.picture(decor.string), ContentScale.Crop, GlanceModifier.fillMaxWidth().height(48.dp))
             }
-            if (corner && plan.corner != null) At(plan.corner, low = true) { Filling(LocalPalette.current.picture(decor.onFloor)) }
+            if (corner && plan.corner != null) At(plan.corner, low = true) { Filling(look.picture(decor.corner)) }
         }
         if (rug) {
             val side = plan.pet.w
             val edge = Spot(plan.pet.x + side * 0.08f, plan.pet.bottom - side * 0.14f, side * 0.84f, side * 0.17f)
-            At(edge, low = true) { Rug(room.rugEdge) }
-            At(Spot(edge.x + 3, edge.y + 3, edge.w - 6, edge.h - 6), low = true) { Rug(room.rug) }
+            if (decor != null) {
+                At(edge.copy(y = edge.y - side * 0.02f, h = side * 0.19f), low = true) { Filling(look.picture(decor.rug)) }
+            } else {
+                At(edge, low = true) { Rug(room.rugEdge) }
+                At(Spot(edge.x + 3, edge.y + 3, edge.w - 6, edge.h - 6), low = true) { Rug(room.rug) }
+            }
         }
         if (plan.window != null) {
             val hour = Instant.ofEpochMilli(now).atZone(zone).hour
             val day = hour in 7 until 19
-            At(plan.window) {
-                Filling(if (day) R.drawable.pet_window_day else R.drawable.pet_window_night)
-                if (decor != null) Filling(if (day) decor.onWindow.first else decor.onWindow.second)
-            }
+            val views = decor?.window ?: (R.drawable.pet_window_day to R.drawable.pet_window_night)
+            At(plan.window) { Filling(if (day) views.first else views.second) }
         }
     }
 }

@@ -135,6 +135,8 @@ data class Pet(
     val goodDays: List<String> = emptyList(),
     /** The last game of hide and seek, until the next tap on anything else. [hidingAt] says if it's still on. */
     val hiding: Hiding? = null,
+    /** For testing only: the room it has on any day, or null to go by the date. */
+    val testRoom: Festival? = null,
 ) {
     val stage: Stage
         get() = when {
