@@ -170,7 +170,8 @@ private fun PetSetup(widgetId: Int, state: AppState, onSave: (Species, String, W
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Picker("Look", listOf("Phone", "Light", "Dark"), look.ordinal) { look = ThemeMode.entries[it] }
-                    Picker("Background", listOf("Solid", "Frosted", "See-through"), backdrop.ordinal) { backdrop = Backdrop.entries[it] }
+                    // On the pet widget, the solid background is the room it lives in.
+                    Picker("Background", listOf("Room", "Frosted", "See-through"), backdrop.ordinal) { backdrop = Backdrop.entries[it] }
                 }
             }
         }
