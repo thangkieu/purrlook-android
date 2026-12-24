@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.glance.appwidget.updateAll
 import androidx.test.platform.app.InstrumentationRegistry
+import com.thangkieu.purrlook.core.Chase
 import com.thangkieu.purrlook.core.Hiding
 import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.PetMove
@@ -23,6 +24,7 @@ import com.thangkieu.purrlook.widgets.PetWidget
 import com.thangkieu.purrlook.widgets.PetWidgetReceiver
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -194,18 +196,30 @@ class PetWidgetTest {
     }
 
     @Test
-    fun aMarimoChasesABubbleNotAButterfly() {
-        place(300, 340, food = 60.0, species = Species.Marimo)
+    fun everyPetShowsAndChasesItsOwnThing() {
+        place(300, 340, food = 60.0)
         assertTrue("large widget never showed", waitFor("large") { "Play" in texts() })
-        // Play picks one of its moves at random, so this starts the run itself.
-        runBlocking {
-            Store.update(ctx) { st -> st.withPet(Species.Marimo) { it.copy(lastMove = PetMove.Run, lastMoveAt = System.currentTimeMillis()) } }
-            PetClock.touch()
-            PetWidget().updateAll(ctx)
+        for (species in Species.entries) {
+            val name = "My ${species.label}"
+            // Play picks one of its moves at random, so this starts the run itself.
+            fun show(move: PetMove?) = runBlocking {
+                Store.update(ctx) { st ->
+                    val now = System.currentTimeMillis()
+                    st.copy(
+                        pets = st.pets + (species to Pet(species, name, savedAt = now, lastMove = move, lastMoveAt = now)),
+                        widgetPet = st.widgetPet + (id to species),
+                    )
+                }
+                PetClock.touch()
+                PetWidget().updateAll(ctx)
+            }
+            show(null)
+            assertTrue("$species shows", waitFor("$species") { names().any { it.startsWith("$name, ") } })
+            show(PetMove.Run)
+            assertTrue("$species plays", waitFor("$species run") { "$name, playing" in names() })
+            val chased = onMain { all().map { it.id }.filter { it == R.id.pet_butterfly || it == R.id.pet_bubble } }
+            assertEquals("$species chases", listOf(if (species.chases == Chase.Bubble) R.id.pet_bubble else R.id.pet_butterfly), chased)
         }
-        assertTrue("the bubble shows", waitFor("bubble") { onMain { all().any { it.id == R.id.pet_bubble } } })
-        assertTrue("no butterfly", onMain { all().none { it.id == R.id.pet_butterfly } })
-        assertTrue("playing picture", "Miu, playing" in names())
     }
 
     @Test

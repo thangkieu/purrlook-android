@@ -1,12 +1,14 @@
 package com.thangkieu.purrlook
 
+import com.thangkieu.purrlook.core.Home
 import com.thangkieu.purrlook.widgets.Cares
 import com.thangkieu.purrlook.widgets.Spot
-import com.thangkieu.purrlook.widgets.inTank
+import com.thangkieu.purrlook.widgets.home
+import com.thangkieu.purrlook.widgets.petIn
 import com.thangkieu.purrlook.widgets.petPlan
 import com.thangkieu.purrlook.widgets.places
 import com.thangkieu.purrlook.widgets.popOut
-import com.thangkieu.purrlook.widgets.tank
+import com.thangkieu.purrlook.widgets.scene
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,14 +53,14 @@ class PetPlanTest {
         }
     }
 
-    @Test fun theTankStandsWhereThePetWouldAndHoldsThePetInTheWater() {
-        for ((w, h) in sizes) {
+    @Test fun aHomeOfItsOwnStandsWhereThePetWouldAndHoldsThePet() {
+        for (scene in Home.entries.mapNotNull { it.scene }) for ((w, h) in sizes) {
             val plan = petPlan(w, h, 1f)
-            val tank = plan.tank()
-            val pet = plan.inTank()
-            assertTrue("$plan", tank.x >= 0 && tank.right <= w && tank.y >= plan.pet.y && tank.bottom == plan.pet.bottom)
+            val home = plan.home(scene)
+            val pet = plan.petIn(scene)
+            assertTrue("$scene $plan", home.x >= 0 && home.right <= w && home.y >= plan.pet.y && home.bottom == plan.pet.bottom)
             // The picture is empty at the top, so only the pet has to be under the rim.
-            assertTrue("$plan", pet.x > tank.x && pet.right < tank.right && pet.bottom < tank.bottom && pet.y + pet.h * 0.16f > tank.y)
+            assertTrue("$scene $plan", pet.x > home.x && pet.right < home.right && pet.bottom < home.bottom && pet.y + pet.h * 0.16f > home.y)
         }
     }
 

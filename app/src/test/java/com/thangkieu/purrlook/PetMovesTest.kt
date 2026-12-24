@@ -6,6 +6,7 @@ import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Stage
 import com.thangkieu.purrlook.widgets.PetArt
 import com.thangkieu.purrlook.widgets.PetMoves
+import com.thangkieu.purrlook.widgets.PetPictures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,13 +25,30 @@ class PetMovesTest {
     }
 
     @Test
-    fun theMarimoAndTheFishAreDrawnTheSameAtEveryAge() {
-        for (species in listOf(Species.Cat, Species.Dog)) for (stage in Stage.entries) assertEquals(stage, PetArt.drawnAs(species, stage))
-        for (species in listOf(Species.Marimo, Species.Fish)) for (stage in Stage.entries) {
-            for (move in PetMove.entries) assertEquals(PetMoves.frames(species, Stage.Baby, move), PetMoves.frames(species, stage, move))
-            for (mood in Mood.entries) assertEquals(PetArt.of(species, Stage.Baby, mood), PetArt.of(species, stage, mood))
+    fun everyPetHasAPictureOfItsOwnForEveryMoodAtEveryAgeItIsDrawn() {
+        val seen = mutableSetOf<Int>()
+        for (species in Species.entries) for (stage in Stage.entries.filter { PetArt.drawnAs(species, it) == it }) for (mood in Mood.entries) {
+            assertTrue("$species $stage $mood", seen.add(PetArt.of(species, stage, mood)))
         }
-        val pictures = Species.entries.flatMap { s -> Mood.entries.map { PetArt.of(s, Stage.Baby, it) } }
-        assertEquals("every baby has a picture for every mood", pictures.size, pictures.toSet().size)
+    }
+
+    @Test
+    fun aPetKeepsTheDrawingsOfTheAgeBeforeUntilItsOwnAreIn() {
+        for (species in Species.entries) {
+            var last = Stage.Baby
+            for (stage in Stage.entries) {
+                if ("${species.name}_${stage.name}".lowercase() in PetPictures.all) last = stage
+                assertEquals("$species $stage", last, PetArt.drawnAs(species, stage))
+                for (move in PetMove.entries) assertEquals(PetMoves.frames(species, last, move), PetMoves.frames(species, stage, move))
+                for (mood in Mood.entries) assertEquals(PetArt.of(species, last, mood), PetArt.of(species, stage, mood))
+            }
+        }
+        for (species in listOf(Species.Cat, Species.Dog)) for (stage in Stage.entries) assertEquals(stage, PetArt.drawnAs(species, stage))
+    }
+
+    @Test
+    fun everyDrawnPetIsOneYouCanPick() {
+        val species = Species.entries.map { it.name.lowercase() }.toSet()
+        assertEquals(species, PetPictures.all.keys.map { it.substringBefore('_') }.toSet())
     }
 }

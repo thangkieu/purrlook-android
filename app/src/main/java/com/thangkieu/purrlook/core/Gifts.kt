@@ -17,7 +17,7 @@ enum class Gift(val label: String, val occasion: String? = null) {
     National("red and white pinwheel", "National Day"),
 }
 
-/** Which gift is waiting, and picking it up. The album is shared by the cat and the dog. */
+/** Which gift is waiting, and picking it up. All your pets share the album. */
 object Gifts {
     /** A holiday treat waits on the day and the two days after. */
     const val HOLIDAY_DAYS = 3L

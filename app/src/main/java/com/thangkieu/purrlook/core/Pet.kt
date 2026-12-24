@@ -5,11 +5,26 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.random.Random
 
-/** The kinds of pet. You can have one of each. Saved by name. Those [inWater] live in the fish bowl. */
+/**
+ * The kinds of pet, and all that sets one apart besides its drawings. You can have one of each. They are saved by
+ * name, and the names are also in the names of the picture files (pet_cat_baby_happy), so never rename or remove one.
+ */
 @Serializable
-enum class Species(val label: String, val inWater: Boolean = false) {
-    Cat("Cat"), Dog("Dog"), Marimo("Marimo", inWater = true), Fish("Fish", inWater = true)
+enum class Species(val label: String, val home: Home, val chases: Chase, val hidesIn: HidingPlace) {
+    Cat("Cat", Home.Room, Chase.Butterfly, HidingPlace.Box),
+    Dog("Dog", Home.Room, Chase.Butterfly, HidingPlace.Box),
+    Marimo("Marimo", Home.Bowl, Chase.Bubble, HidingPlace.Cup),
+    Fish("Fish", Home.Bowl, Chase.Bubble, HidingPlace.Pot),
 }
+
+/** Where a pet lives: on the rug in the room, or in something of its own that stands there. */
+enum class Home { Room, Bowl }
+
+/** What a pet runs after when you play with it. */
+enum class Chase { Butterfly, Bubble }
+
+/** What a pet hides in for hide and seek, and the [word] for it. Its own Box move has it popping out of the same thing. */
+enum class HidingPlace(val word: String) { Box("box"), Cup("cup"), Pot("pot") }
 
 @Serializable
 enum class Stage(val label: String) { Baby("Baby"), Young("Young"), Adult("Adult") }
