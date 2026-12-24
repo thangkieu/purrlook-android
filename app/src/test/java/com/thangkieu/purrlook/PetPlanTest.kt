@@ -64,6 +64,20 @@ class PetPlanTest {
         }
     }
 
+    @Test fun decorationsStayOnTheWidgetAndClearOfTheWordsAndButtons() {
+        for ((w, h) in sizes + listOf(269f to 117f, 553f to 117f, 553f to 183f, 110f to 110f)) for (text in listOf(1f, 1.3f, 2f)) {
+            val plan = petPlan(w, h, text)
+            val at = "$w x $h, text $text: $plan"
+            assertTrue("string is on the wall in $at", plan.string >= 10f + 21f * text && plan.string < h)
+            plan.shelf?.let { assertTrue("string is under the shelf in $at", plan.string >= it.bottom) }
+            val corner = plan.corner ?: continue
+            assertTrue("inside in $at", corner.x >= 0 && corner.right <= w && corner.y >= 0 && corner.bottom <= h)
+            for (s in listOfNotNull(plan.name, plan.shelf, plan.window, plan.buttons)) assertTrue("$s is free in $at", overlap(s, corner) <= 2f)
+        }
+        assertEquals("3x3, 3x4 and 4x4 have the big piece", listOf(244 to 260, 244 to 352, 328 to 352),
+            listOf(160, 244, 328).flatMap { w -> listOf(168, 260, 352).map { w to it } }.filter { (w, h) -> petPlan(w.toFloat(), h.toFloat(), 1f).corner != null })
+    }
+
     @Test fun theHidingPlacesAreEasyToTapAndClearOfTheButtons() {
         for ((w, h) in sizes + listOf(269f to 117f, 553f to 117f, 553f to 183f, 110f to 110f)) for (text in listOf(1f, 1.3f, 2f)) {
             val plan = petPlan(w, h, text)

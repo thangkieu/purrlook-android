@@ -266,6 +266,8 @@ data class WidgetStyle(
     val auto: Boolean? = null,
     /** Photo widgets: shuffled, or in the order you added them. */
     val shuffle: Boolean? = null,
+    /** Pet widgets: the room is decorated around holidays. */
+    val festive: Boolean = true,
 )
 
 /** A widget card's background: solid, frosted (almost solid) or see-through. */

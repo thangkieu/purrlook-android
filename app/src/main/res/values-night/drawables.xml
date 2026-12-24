@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Festive drawings that follow the phone's light or dark theme. -->
+<resources>
+    <drawable name="pet_festive_christmas_string">@drawable/pet_festive_christmas_string_dark</drawable>
+    <drawable name="pet_festive_christmas_floor">@drawable/pet_festive_christmas_floor_dark</drawable>
+</resources>

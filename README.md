@@ -12,7 +12,7 @@ Home-screen widgets for Android: your stocks, your photos, and the next buses wh
 
 - **Tic-tac-toe:** a game played on the widget itself. Choose the phone (easy plays at random, hard never loses) or 2 players when you add it, and change it later in the widget's settings, which starts a new game and clears the score. Against the phone you are X. The starting player alternates each game, and each widget keeps its own game and score.
 
-- **Pet:** a small pet, such as a cat, a dog or a marimo (a little moss ball), that lives on the home screen. Tap Feed, Play or Clean, whose rings show how full each need is, or tap the pet to stroke it. Now and then Play starts a game of hide and seek: tap the box, cup or pot you think it hides in. Pets that live in water have a fish bowl. Every size from 2×2 to 4×4 has its own layout, and the taller ones add a shelf with the last gifts it brought you.
+- **Pet:** a small pet, such as a cat, a dog or a marimo (a little moss ball), that lives on the home screen. Tap Feed, Play or Clean, whose rings show how full each need is, or tap the pet to stroke it. Now and then Play starts a game of hide and seek: tap the box, cup or pot you think it hides in. Pets that live in water have a fish bowl. Every size from 2×2 to 4×4 has its own layout, and the taller ones add a shelf with the last gifts it brought you. From 18 December to 1 January the room is decorated for Christmas; a switch in the pet's settings turns that off.
 
 **Widget setup:** adding a stocks, photo, trains-and-buses or tic-tac-toe widget opens its setup screen, and holding the widget and choosing its settings opens it again. It has a preview, a carousel to pick the list, album, place or opponent, and the widget's own style: for photos, Fit (Fill or Whole photo), Next photo (On tap or Every 12 s) and Order (Shuffle or As added); for stocks, buses and tic-tac-toe, Look (Phone, Light or Dark) and Background (Solid or See-through). The Photos tab's switches set where a new photo widget starts.
 
@@ -41,6 +41,12 @@ Each new build is signed with the same key, so later versions install over the o
 3. Only for a new home, thing to chase or hiding place: add it to `Home`, `Chase` or `HidingPlace` in the same file, then its picture and sizes where the compiler asks for them.
 
 The tests go through every species, age and picture by themselves.
+
+## Add a festive room
+
+1. Add an entry to `Festival` in `core/Festival.kt`: the holiday's treat, whose date it uses, and how many days before and after to decorate.
+2. Draw its string, floor piece, window and bowl pieces as vector drawables, all but the bowl's in a light and a dark version, and name the string and the floor piece in `values/drawables.xml` and `values-night/drawables.xml`.
+3. Give its colours and drawings in `widgets/PetDecor.kt`, where the compiler asks for them, and update the text of the switch in `widgets/PetSetupActivity.kt`.
 
 ## Make a release
 

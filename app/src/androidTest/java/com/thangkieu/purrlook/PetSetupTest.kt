@@ -64,6 +64,17 @@ class PetSetupTest {
         inst.runOnMainSync { activity.finish() }
     }
 
+    @Test fun theFestiveRoomCanBeTurnedOffAndOnlyTheRoomHasIt() {
+        runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis())), widgetPet = mapOf(987654 to Species.Cat), widgetStyle = emptyMap()) } }
+        open()
+        compose.onNodeWithText("Frosted").performScrollTo().performClick()
+        compose.onNodeWithText("Festive room").assertDoesNotExist()
+        compose.onNodeWithText("Room").performScrollTo().performClick()
+        compose.onNodeWithText("Festive room").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(10_000) { runBlocking { Store.get(ctx) }.widgetStyle[987654]?.festive == false }
+    }
+
     @Test fun sevenTapsOnTheTitleLetATesterGrowThePet() {
         runBlocking { Store.update(ctx) { it.copy(pets = mapOf(Species.Cat to Pet(Species.Cat, "Miu", savedAt = System.currentTimeMillis()))) } }
         val activity = open()

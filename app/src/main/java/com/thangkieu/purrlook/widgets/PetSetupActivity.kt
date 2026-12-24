@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -35,6 +36,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -134,6 +137,7 @@ private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -
     var names by remember { mutableStateOf(Species.entries.associateWith { state.pets[it]?.name ?: "" }) }
     var look by remember { mutableStateOf(state.lookFor(widgetId)) }
     var backdrop by remember { mutableStateOf(state.backdropFor(widgetId)) }
+    var festive by remember { mutableStateOf(state.styleFor(widgetId).festive) }
     var asking by remember { mutableStateOf(false) }
     var titleTaps by remember { mutableIntStateOf(0) }
     val existing = widgetId in state.widgetPet
@@ -177,12 +181,14 @@ private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -
                     Picker("Look", listOf("Phone", "Light", "Dark"), look.ordinal) { look = ThemeMode.entries[it] }
                     // On the pet widget, the solid background is the room it lives in.
                     Picker("Background", listOf("Room", "Frosted", "See-through"), backdrop.ordinal) { backdrop = Backdrop.entries[it] }
+                    // Only the room can be decorated.
+                    if (backdrop == Backdrop.Solid) FestiveSwitch(festive) { festive = it }
                 }
             }
             if (titleTaps >= TESTER_TAPS && have != null) Tester(have) { onChange(species, it) }
         }
         Button(
-            onClick = { onSave(species, name.trim().ifBlank { species.label }, state.styleFor(widgetId).copy(look = look).withBackdrop(backdrop)) },
+            onClick = { onSave(species, name.trim().ifBlank { species.label }, state.styleFor(widgetId).copy(look = look, festive = festive).withBackdrop(backdrop)) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(56.dp),
         ) {
             Text(if (existing) "Save" else "Add widget", style = MaterialTheme.typography.titleMedium)
@@ -227,6 +233,25 @@ private fun PetCard(species: Species, pet: Pet?, on: Boolean, modifier: Modifier
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
+
+@Composable
+private fun FestiveSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Festive room", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Decorated for Christmas, from 18 December to 1 January.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 
