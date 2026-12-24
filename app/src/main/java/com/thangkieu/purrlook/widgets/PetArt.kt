@@ -7,11 +7,14 @@ import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Stage
 
 /**
- * Jay's 48 pet sprites, one for each kind, stage and mood, kept as WebP in drawable-nodpi.
+ * The pet sprites, one for each kind, stage and mood, kept as WebP in drawable-nodpi.
  * Listed by name here so each one is a real resource reference.
  */
 object PetArt {
-    fun of(species: Species, stage: Stage, mood: Mood): Int = when ("${species.name.lowercase()}_${stage.name.lowercase()}_${mood.name.lowercase()}") {
+    /** The age a pet is drawn at. Only the baby marimo has drawings so far, so it keeps them as it grows. */
+    fun drawnAs(species: Species, stage: Stage): Stage = if (species == Species.Marimo) Stage.Baby else stage
+
+    fun of(species: Species, stage: Stage, mood: Mood): Int = when ("${species.name.lowercase()}_${drawnAs(species, stage).name.lowercase()}_${mood.name.lowercase()}") {
         "cat_baby_neutral" -> R.drawable.pet_cat_baby_neutral
         "cat_baby_happy" -> R.drawable.pet_cat_baby_happy
         "cat_baby_hungry" -> R.drawable.pet_cat_baby_hungry
@@ -60,6 +63,14 @@ object PetArt {
         "dog_adult_eating" -> R.drawable.pet_dog_adult_eating
         "dog_adult_playing" -> R.drawable.pet_dog_adult_playing
         "dog_adult_dirty" -> R.drawable.pet_dog_adult_dirty
+        "marimo_baby_neutral" -> R.drawable.pet_marimo_baby_neutral
+        "marimo_baby_happy" -> R.drawable.pet_marimo_baby_happy
+        "marimo_baby_hungry" -> R.drawable.pet_marimo_baby_hungry
+        "marimo_baby_sad" -> R.drawable.pet_marimo_baby_sad
+        "marimo_baby_sleeping" -> R.drawable.pet_marimo_baby_sleeping
+        "marimo_baby_eating" -> R.drawable.pet_marimo_baby_eating
+        "marimo_baby_playing" -> R.drawable.pet_marimo_baby_playing
+        "marimo_baby_dirty" -> R.drawable.pet_marimo_baby_dirty
         else -> R.drawable.pet_cat_baby_neutral
     }
 

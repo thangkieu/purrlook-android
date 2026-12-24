@@ -153,7 +153,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Your cat or dog, cared for on the widget itself. -->
+        <!-- Your pet, cared for on the widget itself. -->
         <receiver
             android:name=".widgets.PetWidgetReceiver"
             android:exported="true"

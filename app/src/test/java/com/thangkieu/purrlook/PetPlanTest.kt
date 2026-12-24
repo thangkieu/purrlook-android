@@ -2,7 +2,9 @@ package com.thangkieu.purrlook
 
 import com.thangkieu.purrlook.widgets.Cares
 import com.thangkieu.purrlook.widgets.Spot
+import com.thangkieu.purrlook.widgets.inTank
 import com.thangkieu.purrlook.widgets.petPlan
+import com.thangkieu.purrlook.widgets.tank
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +46,17 @@ class PetPlanTest {
             val plan = petPlan(w, h, 1f)
             val shelf = plan.shelf ?: continue
             assertTrue("$plan", plan.pet.y + plan.pet.h * 0.16f >= shelf.bottom - 1)
+        }
+    }
+
+    @Test fun theTankStandsWhereThePetWouldAndHoldsThePetInTheWater() {
+        for ((w, h) in sizes) {
+            val plan = petPlan(w, h, 1f)
+            val tank = plan.tank()
+            val pet = plan.inTank()
+            assertTrue("$plan", tank.x >= 0 && tank.right <= w && tank.y >= plan.pet.y && tank.bottom == plan.pet.bottom)
+            // The picture is empty at the top, so only the pet has to be under the rim.
+            assertTrue("$plan", pet.x > tank.x && pet.right < tank.right && pet.bottom < tank.bottom && pet.y + pet.h * 0.16f > tank.y)
         }
     }
 

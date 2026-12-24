@@ -5,9 +5,9 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.random.Random
 
-/** Cat or dog. You can have one of each. */
+/** The kinds of pet. You can have one of each. Saved by name. */
 @Serializable
-enum class Species(val label: String) { Cat("Cat"), Dog("Dog") }
+enum class Species(val label: String) { Cat("Cat"), Dog("Dog"), Marimo("Marimo") }
 
 @Serializable
 enum class Stage(val label: String) { Baby("Baby"), Young("Young"), Adult("Adult") }
@@ -77,7 +77,7 @@ object PetConfig {
 }
 
 /**
- * Your cat or dog. The needs are as they were at [savedAt]; [at] works out what they are now, since
+ * One of your pets. The needs are as they were at [savedAt]; [at] works out what they are now, since
  * Purr Widgets runs no timer. It never changes in place: each step gives back a new pet.
  */
 @Serializable

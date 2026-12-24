@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -78,7 +79,7 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
- * Your cat or dog on the home screen. Feed, Play and Clean on the widget itself; the needs drop with
+ * Your pet on the home screen. Feed, Play and Clean on the widget itself; the needs drop with
  * time, worked out whenever it redraws. It lives in a small room; [petPlan] fits the room to the widget's size.
  */
 class PetWidget : GlanceAppWidget() {
@@ -233,7 +234,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     if (pet == null) {
         Column(modifier = card.padding(12.dp)) {
             Text(
-                "Hold the widget and choose its settings to pick a cat or a dog",
+                "Hold the widget and choose its settings to pick a pet",
                 style = TextStyle(color = room.soft, fontSize = 12.sp),
                 maxLines = 4,
             )
@@ -250,9 +251,11 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val solid = LocalPalette.current.solid
     // Glance draws at most 10 children in a box, back to front.
     Box(modifier = card, contentAlignment = Alignment.TopStart) {
-        if (solid) Furniture(plan, room, now, zone)
+        val swims = p.species == Species.Marimo
+        if (solid) Furniture(plan, room, now, zone, rug = !swims)
         if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(shelf, room, solid) }
-        Sprite(p, mood, now, plan.pet, size.width.value)
+        if (swims) At(plan.tank(), low = true) { Tank() }
+        Sprite(p, mood, now, if (swims) plan.inTank() else plan.pet, size.width.value)
         // Smaller than the picture, which is empty at the sides and above the head. The pet moving shows the
         // tap worked; the usual ripple would flash a box around it.
         val side = plan.pet.w
@@ -297,9 +300,16 @@ private fun At(spot: Spot, low: Boolean = false, content: @Composable () -> Unit
     }
 }
 
-/** The floor, the rug under the pet and the window. */
+/** The home of a pet that lives in water. It stands in the room, or on the plain card. */
 @Composable
-private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId) {
+private fun Tank() = Image(
+    provider = ImageProvider(R.drawable.pet_tank), contentDescription = null, contentScale = ContentScale.FillBounds,
+    modifier = GlanceModifier.fillMaxSize(),
+)
+
+/** The floor, the [rug] under the pet and the window. */
+@Composable
+private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId, rug: Boolean) {
     val width = LocalSize.current.width.value
     val height = LocalSize.current.height.value
     Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
@@ -309,10 +319,12 @@ private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId) {
                 Spacer(GlanceModifier.fillMaxWidth().defaultWeight().background(room.floor))
             }
         }
-        val side = plan.pet.w
-        val rug = Spot(plan.pet.x + side * 0.08f, plan.pet.bottom - side * 0.14f, side * 0.84f, side * 0.17f)
-        At(rug, low = true) { Rug(room.rugEdge) }
-        At(Spot(rug.x + 3, rug.y + 3, rug.w - 6, rug.h - 6), low = true) { Rug(room.rug) }
+        if (rug) {
+            val side = plan.pet.w
+            val edge = Spot(plan.pet.x + side * 0.08f, plan.pet.bottom - side * 0.14f, side * 0.84f, side * 0.17f)
+            At(edge, low = true) { Rug(room.rugEdge) }
+            At(Spot(edge.x + 3, edge.y + 3, edge.w - 6, edge.h - 6), low = true) { Rug(room.rug) }
+        }
         if (plan.window != null) {
             val hour = Instant.ofEpochMilli(now).atZone(zone).hour
             At(plan.window) {
@@ -356,8 +368,10 @@ private fun NameAndLine(pet: Pet, plan: PetPlan, room: Room, now: Long, zone: Zo
     Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 10.dp)) {
         Text(pet.name, style = TextStyle(color = room.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         if (plan.line) {
-            val short = plan.name.w < 145 * textScale()
-            Text(petLine(pet, now, zone, short), style = TextStyle(color = room.soft, fontSize = 12.sp), maxLines = 1)
+            // About 5.8 dp a letter. Without room for all of it, it leaves out the days.
+            val whole = petLine(pet, now, zone)
+            val fits = plan.name.w >= whole.length * 5.8f * textScale()
+            Text(if (fits) whole else petLine(pet, now, zone, short = true), style = TextStyle(color = room.soft, fontSize = 12.sp), maxLines = 1)
         }
     }
 }
@@ -377,6 +391,11 @@ private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<In
     views.setImageViewResource(R.id.pet_first, frames.first())
     frames.forEachIndexed { i, frame -> views.setImageViewResource(PetMoves.FRAME_VIEWS[i], frame) }
     views.setImageViewResource(R.id.pet_main, if (PetMoves.endsOnMood(move)) PetArt.of(pet.species, pet.stage, mood) else frames.last())
+    if (move == PetMove.Run) {
+        val bubble = pet.species == Species.Marimo
+        views.setViewVisibility(R.id.pet_butterfly, if (bubble) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.pet_bubble, if (bubble) View.VISIBLE else View.GONE)
+    }
     return views
 }
 
