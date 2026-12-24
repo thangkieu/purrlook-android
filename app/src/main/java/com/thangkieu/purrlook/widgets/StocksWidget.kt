@@ -6,7 +6,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -21,12 +26,13 @@ import com.thangkieu.purrlook.work.Refresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 
 /**
  * The stock widget: one watchlist at a time on a single card, with previous and next buttons
  * to change list. A list with one ticker, or any list on a small widget, shows its first ticker
- * big with today's chart. A wide widget with three or more tickers shows the first big on the left
- * and the rest as a list on the right. A list of exactly two tickers shows them side by side, each with its chart.
+ * big with today's chart. A wide widget gives each ticker a row with its own chart and a thin line between
+ * rows (see [StockLines]). On a medium one, two tickers sit side by side and more are listed without charts.
  *
  * Every change redraws the whole widget from saved data, so nothing on it depends on what the
  * launcher kept from before.
@@ -239,16 +245,31 @@ private class StockCard(private val context: Context, private val state: AppStat
 
         var extra = 0
         val shape = StockShape.of(list.symbols.size, widthDp)
-        val split = shape == StockShape.Split
+        val lines = shape == StockShape.Lines
         val pair = shape == StockShape.Pair
         val singleCard = shape == StockShape.Single
         // The design's small card has no list name; show it only when there are lists to switch between.
         val headerShown = !singleCard || several
+        val fontScale = context.resources.configuration.fontScale
+        val plan = if (lines) linesPlan(list.symbols, widthDp, heightDp, fontScale) else null
+        val hidden = if (plan != null) list.symbols.size - plan.shown else 0
         // "Updated · time" stays in one place for every list on this widget: on top beside the list name
         // when the widget is wide enough for both, otherwise in the footer.
         val timeOnTop = headerShown && !compact && state.quotesUpdatedAt > 0
         views.setViewVisibility(R.id.header, if (headerShown) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.header_time, if (timeOnTop) "Updated · " + Format.clock(state.quotesUpdatedAt) else "")
+        val clock = Format.clock(state.quotesUpdatedAt)
+        views.setTextViewText(
+            R.id.header_time,
+            when {
+                // Tickers without a row are counted here, not after the list's name, which may be cut short.
+                hidden > 0 && (!timeOnTop || (several && widthDp < StockLines.WIDE_DP)) -> "+$hidden more"
+                !timeOnTop -> ""
+                hidden > 0 -> "+$hidden more · $clock"
+                // The arrows take the room of "Updated" on a three-column widget.
+                plan != null || (several && widthDp < StockLines.WIDE_DP) -> clock
+                else -> "Updated · $clock"
+            },
+        )
         when {
             list.symbols.isEmpty() -> {
                 views.setViewVisibility(R.id.single, View.GONE)
@@ -265,15 +286,10 @@ private class StockCard(private val context: Context, private val state: AppStat
                 views.addView(R.id.pair, RemoteViews(context.packageName, R.layout.widget_stock_gap))
                 views.addView(R.id.pair, column(list.symbols[1], colWdp, chartHdp))
             }
-            split -> {
-                single(views, list.symbols.first(), widthDp, heightDp, compact = true, header = headerShown, split = true)
-                views.setViewVisibility(R.id.split_gap, View.VISIBLE)
+            plan != null -> {
                 views.setViewVisibility(R.id.rows, View.VISIBLE)
                 views.removeAllViews(R.id.rows)
-                val fit = ((heightDp - 66) / 24).coerceIn(1, 10)
-                val rest = list.symbols.drop(1)
-                rest.take(fit).forEach { views.addView(R.id.rows, row(it, compact = true)) }
-                extra = rest.size - fit
+                lines(list.symbols.take(plan.shown), plan, widthDp).forEach { views.addView(R.id.rows, it) }
             }
             singleCard -> {
                 single(views, list.symbols.first(), widthDp, heightDp, compact, several)
@@ -290,7 +306,8 @@ private class StockCard(private val context: Context, private val state: AppStat
             }
         }
 
-        val foot = footer(list, index, extra, timeOnTop)
+        // The header says "+4 more" for the rows, so their footer is only for a problem.
+        val foot = if (lines && state.quotesUpdatedAt > 0) "" else footer(list, index, extra, timeOnTop)
         views.setTextViewText(R.id.footer, foot)
         views.setViewVisibility(R.id.footer, if (foot.isEmpty()) View.GONE else View.VISIBLE)
         tint.text(views, R.id.footer, Role.Muted)
@@ -299,20 +316,17 @@ private class StockCard(private val context: Context, private val state: AppStat
 
     /**
      * The launcher keeps the widget's views and replays each update onto them when the layout is the
-     * same, so anything an earlier list showed (the two columns, the list on the right, a hidden name,
-     * a smaller price) stays unless this update puts it back. Start every update from the layout's defaults.
+     * same, so anything an earlier list showed (the two columns, the rows, a hidden chart) stays unless this update puts it back. Start every update from the layout's defaults.
      */
     private fun clear(views: RemoteViews) {
         StockShape.HIDDEN_EACH_DRAW.forEach { views.setViewVisibility(it, View.GONE) }
         StockShape.EMPTIED_EACH_DRAW.forEach { views.removeAllViews(it) }
         views.setViewVisibility(R.id.card, View.VISIBLE)
         views.setViewVisibility(R.id.header, View.VISIBLE)
-        views.setViewVisibility(R.id.name, View.VISIBLE)
         views.setViewVisibility(R.id.chart, View.VISIBLE)
-        views.setTextViewTextSize(R.id.price, TypedValue.COMPLEX_UNIT_SP, 30f)
     }
 
-    private fun single(views: RemoteViews, symbol: String, widthDp: Int, heightDp: Int, compact: Boolean, header: Boolean, split: Boolean = false) {
+    private fun single(views: RemoteViews, symbol: String, widthDp: Int, heightDp: Int, compact: Boolean, header: Boolean) {
         views.setViewVisibility(R.id.single, View.VISIBLE)
         views.setViewVisibility(R.id.rows, View.GONE)
         val q = state.quotes[symbol]
@@ -322,33 +336,31 @@ private class StockCard(private val context: Context, private val state: AppStat
         val name = listOf(Format.place(symbol), state.displayName(symbol)).filter { it.isNotBlank() }.distinct().joinToString(" · ")
         views.setTextViewText(R.id.name, name)
         tint.text(views, R.id.name, Role.Muted)
-        if (split) {
-            // Half the width: no name line and a smaller price, so today's chart fits under it.
-            views.setViewVisibility(R.id.name, View.GONE)
-            views.setTextViewTextSize(R.id.price, TypedValue.COMPLEX_UNIT_SP, 24f)
-        }
         views.setTextViewText(R.id.price, q?.let { Format.price(it.price, it.currency) } ?: "–")
         tint.text(views, R.id.price, Role.Text)
         views.setTextViewText(R.id.change, Format.percent(q?.changePercent))
         tint.text(views, R.id.change, changeRole(q?.changePercent))
         tint.changeChip(views, R.id.change, Format.direction(q?.changePercent))
 
-        // A wide card puts today's chart beside the price; a small one puts it under, when there's room.
+        // A wide card puts today's chart beside the price, over the card's full height; a small one puts it
+        // under, when there's room.
         val density = context.resources.displayMetrics.density
-        val textHdp = (if (split) 82 else 112) + (if (header) 18 else 0)
-        val sideWdp = (widthDp - 36 - 150 - 14).coerceAtLeast(0)
+        val fontScale = context.resources.configuration.fontScale
+        val price = q?.let { Format.price(it.price, it.currency) } ?: "–"
+        val textWdp = maxOf(if (widthDp >= StockLines.WIDE_DP || widthDp < StockShape.LINES_DP) 150 else 104, textDp(price, 30f, "sans-serif", bold = true))
+        val sideWdp = (widthDp - 36 - textWdp - 14).coerceAtLeast(0)
         val side = !compact && sideWdp >= 60
-        val chartWdp = when {
-            side -> sideWdp
-            split -> ((widthDp - 36 - 14) / 2).coerceAtLeast(0)
-            else -> (widthDp - 36).coerceAtLeast(0)
-        }
-        val chartHdp = if (side) 96 else (heightDp - textHdp - 46).coerceAtLeast(0)
+        val chartWdp = if (side) sideWdp else (widthDp - 36).coerceAtLeast(0)
+        // Without a header line above it, the side chart starts below the refresh button.
+        val sideTopDp = if (header) 6 else 26
+        val headerDp = if (header) (18 * fontScale).toInt() else 0
+        val chartHdp = if (side) (heightDp - 30 - headerDp - (19 * fontScale).toInt() - sideTopDp).coerceAtLeast(0)
+        else (heightDp - 112 - (if (header) 18 else 0) - 46).coerceAtLeast(0)
         val bmp = q?.points?.let {
             ChartBitmap.draw(
                 it, q.previousClose,
                 (chartWdp * density).toInt().coerceAtMost(640),
-                (chartHdp * density).toInt().coerceAtMost(280),
+                (chartHdp * density).toInt().coerceAtMost(if (side) 900 else 280),
                 density,
             )
         }
@@ -357,7 +369,10 @@ private class StockCard(private val context: Context, private val state: AppStat
         views.setViewVisibility(other, View.GONE)
         if (bmp != null && chartHdp >= 24) {
             views.setViewVisibility(target, View.VISIBLE)
+            // The side chart is as wide as its picture.
+            bmp.density = context.resources.displayMetrics.densityDpi
             views.setImageViewBitmap(target, bmp)
+            if (side) views.setViewPadding(target, 0, (sideTopDp * density).toInt(), 0, 0)
         } else {
             views.setViewVisibility(target, View.GONE)
         }
@@ -394,16 +409,107 @@ private class StockCard(private val context: Context, private val state: AppStat
         return c
     }
 
-    private fun row(symbol: String, compact: Boolean = false): RemoteViews {
-        val r = RemoteViews(context.packageName, if (compact) R.layout.widget_stock_row_compact else R.layout.widget_stock_row)
+    /** How wide [text] draws, in dp, with the phone's own text size. */
+    private fun textDp(text: String, sp: Float, family: String, bold: Boolean = false): Int {
+        val metrics = context.resources.displayMetrics
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
+            typeface = Typeface.create(family, if (bold) Typeface.BOLD else Typeface.NORMAL)
+            fontFeatureSettings = "tnum"
+        }
+        return ceil(paint.measureText(text) / metrics.density).toInt() + 1
+    }
+
+    private fun priceText(symbol: String) = state.quotes[symbol]?.let { Format.price(it.price, it.currency) } ?: "–"
+
+    /** The widths of a row's columns, in dp. */
+    private class LineWidths(val price: Int, val change: Int, val numbers: Int, val chart: Int)
+
+    /** Each column is as wide as its longest text, so nothing is cut off and the columns line up. */
+    private fun lineWidths(symbols: List<String>, plan: StockLines, widthDp: Int): LineWidths {
+        val priceWdp = symbols.maxOf { textDp(priceText(it), plan.priceSp, "sans-serif", plan.big) }
+        val changeWdp = symbols.maxOf { textDp(Format.percent(state.quotes[it]?.changePercent), plan.changeSp, "sans-serif-medium") }
+        val codeWdp = symbols.maxOf { textDp(Format.shortSymbol(it), plan.codeSp, "sans-serif", bold = true) }
+        val numbersWdp = if (plan.stacked) 8 + maxOf(priceWdp, changeWdp + if (plan.big) 14 else 0) else 16 + priceWdp + changeWdp
+        // The chart gives way before the ticker does.
+        return LineWidths(priceWdp, changeWdp, numbersWdp, minOf(plan.chartWdp, widthDp - 36 - codeWdp - numbersWdp - 8))
+    }
+
+    private fun linesPlan(symbols: List<String>, widthDp: Int, heightDp: Int, fontScale: Float): StockLines {
+        val footer = state.quotesUpdatedAt == 0L
+        val plan = StockLines.of(symbols.size, widthDp, heightDp, fontScale, footer)
+        // Large text can leave a short row no room for its chart. Taller rows, with the price over the change, have it.
+        return if (plan.stacked || lineWidths(symbols.take(plan.shown), plan, widthDp).chart >= MIN_CHART_DP) plan
+        else StockLines.of(symbols.size, widthDp, heightDp, fontScale, footer, stack = true)
+    }
+
+    /** A wide widget's rows: one ticker each, with today's chart on the right and a thin line between them. */
+    private fun lines(symbols: List<String>, plan: StockLines, widthDp: Int): List<RemoteViews> {
+        val density = context.resources.displayMetrics.density
+        val widths = lineWidths(symbols, plan, widthDp)
+        val chartWdp = widths.chart
+        return symbols.mapIndexed { i, symbol ->
+            val q = state.quotes[symbol]
+            val price = priceText(symbol)
+            val r = RemoteViews(context.packageName, if (plan.stacked) R.layout.widget_stock_line_stacked else R.layout.widget_stock_line)
+            if (i == 0) r.setViewVisibility(R.id.line_divider, View.GONE) else tint.line(r, R.id.line_divider)
+
+            r.setTextViewText(R.id.line_symbol, Format.shortSymbol(symbol))
+            r.setTextViewTextSize(R.id.line_symbol, TypedValue.COMPLEX_UNIT_SP, plan.codeSp)
+            tint.text(r, R.id.line_symbol, Role.Text)
+            val name = state.displayName(symbol)
+            r.setTextViewText(R.id.line_name, name)
+            r.setTextViewTextSize(R.id.line_name, TypedValue.COMPLEX_UNIT_SP, plan.nameSp)
+            r.setViewVisibility(R.id.line_name, if (plan.names && name.isNotBlank()) View.VISIBLE else View.GONE)
+            tint.text(r, R.id.line_name, Role.Muted)
+
+            // The big price is bold; a widget can't change a view's font, so the text itself carries it.
+            r.setTextViewText(R.id.line_price, if (plan.big) SpannableString(price).apply { setSpan(StyleSpan(Typeface.BOLD), 0, length, 0) } else price)
+            r.setTextViewTextSize(R.id.line_price, TypedValue.COMPLEX_UNIT_SP, plan.priceSp)
+            tint.text(r, R.id.line_price, Role.Text)
+            r.setTextViewText(R.id.line_change, Format.percent(q?.changePercent))
+            r.setTextViewTextSize(R.id.line_change, TypedValue.COMPLEX_UNIT_SP, plan.changeSp)
+            tint.text(r, R.id.line_change, changeRole(q?.changePercent))
+            if (plan.big) {
+                tint.changeChip(r, R.id.line_change, Format.direction(q?.changePercent))
+                val side = (7 * density).toInt()
+                r.setViewPadding(R.id.line_change, side, density.toInt(), side, density.toInt())
+            }
+            if (!plan.stacked) {
+                r.setInt(R.id.line_price, "setMinWidth", (widths.price * density).toInt())
+                r.setInt(R.id.line_change, "setMinWidth", (widths.change * density).toInt())
+            } else {
+                // Prices of different lengths must not shift the charts.
+                r.setInt(R.id.line_price, "setMinWidth", ((widths.numbers - 8) * density).toInt())
+            }
+
+            val bmp = if (chartWdp < MIN_CHART_DP) null else q?.points?.let {
+                ChartBitmap.draw(it, q.previousClose, (chartWdp * density).toInt(), (plan.chartHdp * density).toInt().coerceAtMost(500), density)
+            }
+            if (bmp != null) {
+                bmp.density = context.resources.displayMetrics.densityDpi
+                r.setImageViewBitmap(R.id.line_chart, bmp)
+            } else if (chartWdp >= MIN_CHART_DP) {
+                // No chart for this ticker yet: an empty picture keeps its price in the column.
+                val gap = Bitmap.createBitmap((chartWdp * density).toInt(), 1, Bitmap.Config.ARGB_8888)
+                gap.density = context.resources.displayMetrics.densityDpi
+                r.setImageViewBitmap(R.id.line_chart, gap)
+                r.setViewVisibility(R.id.line_chart, View.INVISIBLE)
+            } else {
+                r.setViewVisibility(R.id.line_chart, View.GONE)
+            }
+            r
+        }
+    }
+
+    private fun row(symbol: String): RemoteViews {
+        val r = RemoteViews(context.packageName, R.layout.widget_stock_row)
         val q = state.quotes[symbol]
         r.setTextViewText(R.id.row_symbol, Format.shortSymbol(symbol))
         tint.text(r, R.id.row_symbol, Role.Text)
-        if (!compact) {
-            r.setTextViewText(R.id.row_tag, Format.market(symbol))
-            tint.text(r, R.id.row_tag, Role.Muted)
-            tint.tag(r, R.id.row_tag)
-        }
+        r.setTextViewText(R.id.row_tag, Format.market(symbol))
+        tint.text(r, R.id.row_tag, Role.Muted)
+        tint.tag(r, R.id.row_tag)
         r.setTextViewText(R.id.row_price, q?.let { Format.price(it.price, it.currency) } ?: "–")
         tint.text(r, R.id.row_price, Role.Text)
         r.setTextViewText(R.id.row_change, Format.percent(q?.changePercent))
@@ -424,6 +530,11 @@ private class StockCard(private val context: Context, private val state: AppStat
         return parts.joinToString(" · ")
     }
 
+    private companion object {
+        /** A row's chart is left out when it would be narrower than this. */
+        const val MIN_CHART_DP = 24
+    }
+
     private fun changeRole(p: Double?) = when (Format.direction(p)) {
         1 -> Role.Up
         -1 -> Role.Down
@@ -433,26 +544,66 @@ private class StockCard(private val context: Context, private val state: AppStat
 
 /** How a stock widget lays out one watchlist. */
 internal enum class StockShape {
-    Empty, Single, Pair, Split, Rows;
+    Empty, Single, Pair, Lines, Rows;
 
     companion object {
+        /** About three columns: from here on, a row has room for a chart. */
+        const val LINES_DP = 250
+
         fun of(count: Int, widthDp: Int): StockShape {
             val compact = widthDp < 200
             return when {
                 count == 0 -> Empty
+                // A wide widget: one row per ticker, each with its chart.
+                widthDp >= LINES_DP && count > 1 -> Lines
                 // Exactly two tickers: side by side, each with its own chart, when each half has room for a price.
                 count == 2 && widthDp >= 160 -> Pair
                 compact || count == 1 -> Single
-                // A wide widget with three or more tickers: the first big with its chart on the left, the rest listed on the right.
-                widthDp >= 250 && count > 2 -> Split
                 else -> Rows
             }
         }
 
         /** Views that only some shapes show: hidden at the start of every draw. */
-        val HIDDEN_EACH_DRAW = listOf(R.id.single, R.id.split_gap, R.id.pair, R.id.rows, R.id.chart_side, R.id.empty)
+        val HIDDEN_EACH_DRAW = listOf(R.id.single, R.id.pair, R.id.rows, R.id.chart_side, R.id.empty)
 
         /** Containers filled per list: emptied at the start of every draw. */
         val EMPTIED_EACH_DRAW = listOf(R.id.pair, R.id.rows)
+    }
+}
+
+/**
+ * How a wide stock widget draws its rows, from the height each one gets. As rows get shorter, the large
+ * price goes first, then the name; the chart stays on every row. A row never gets shorter than [MIN_ROW]:
+ * tickers that don't fit are counted in the header. Heights grow with the phone's text size.
+ */
+internal data class StockLines(val shown: Int, val rowHdp: Float, val wide: Boolean, val big: Boolean, val names: Boolean, private val stack: Boolean = false) {
+    /** Price over change. Side by side they need a wide widget, and [stack] is for when that still is too little. */
+    val stacked get() = big || stack || (names && !wide)
+    val codeSp get() = if (big) 16f else 14f
+    val nameSp get() = if (big) 12f else 11f
+    val priceSp get() = if (big) 18f else 14f
+    val changeSp get() = if (big) 13f else if (stacked) 12f else 14f
+    val chartWdp get() = when {
+        wide -> if (big) 140 else 100
+        names -> 84
+        else -> 44
+    }
+    /** The row less its line and the space above and below the chart. */
+    val chartHdp get() = rowHdp - 7
+
+    companion object {
+        /** About four columns. */
+        const val WIDE_DP = 320
+        const val MIN_ROW = 24f
+        const val NAME_ROW = 34f
+        const val BIG_ROW = 56f
+
+        fun of(count: Int, widthDp: Int, heightDp: Int, fontScale: Float, footer: Boolean, stack: Boolean = false): StockLines {
+            // The card's padding, the header line, the space under it and, while there are no prices, the footer.
+            val body = heightDp - 30 - 18 * fontScale - 6 - if (footer) 19 * fontScale else 0f
+            val shown = (body / ((if (stack) NAME_ROW else MIN_ROW) * fontScale)).toInt().coerceIn(1, count.coerceAtLeast(1))
+            val row = body / shown
+            return StockLines(shown, row, widthDp >= WIDE_DP, big = row >= BIG_ROW * fontScale, names = row >= NAME_ROW * fontScale, stack = stack)
+        }
     }
 }

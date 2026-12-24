@@ -2,7 +2,7 @@
 <!--
   The stock widget: one watchlist at a time on one card, laid out as on the design page.
   One ticker (or a small widget): code, name, a big price and the change, with today's chart beside it or under it.
-  Several tickers: a teal list name and the time on top, then one row per ticker with its exchange tag.
+  Several tickers: a teal list name and the time on top, then one row per ticker. On a wide widget each row has today's chart.
   The buttons sit in one row at the top right: previous and next list (only with two or more lists), then refresh.
   Every widget button is the same 30dp circle with an 18dp icon.
 -->
@@ -61,7 +61,7 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- The body: one ticker big, the list of rows, or (on a wide widget with three or more tickers) both side by side. -->
+        <!-- The body: one ticker big, two side by side, or the list of rows. -->
         <LinearLayout
             android:id="@+id/body"
             android:layout_width="match_parent"
@@ -136,16 +136,6 @@
                         android:maxLines="1"
                         android:textSize="14sp" />
                 </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/chart_side"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="14dp"
-                    android:layout_weight="1"
-                    android:contentDescription="@string/chart"
-                    android:scaleType="fitXY"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <ImageView
@@ -158,12 +148,14 @@
                 android:scaleType="fitXY" />
         </LinearLayout>
 
-        <!-- Space between the big ticker and the list, shown only side by side. -->
+        <!-- Today's chart to the right of the big ticker, over the card's full height. Its width comes from the picture. -->
         <ImageView
-            android:id="@+id/split_gap"
-            android:layout_width="14dp"
-            android:layout_height="1dp"
-            android:importantForAccessibility="no"
+            android:id="@+id/chart_side"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="14dp"
+            android:contentDescription="@string/chart"
+            android:scaleType="fitXY"
             android:visibility="gone" />
 
         <!-- Two tickers side by side, each with its chart. -->
