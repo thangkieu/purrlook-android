@@ -16,7 +16,7 @@ import org.junit.Test
 
 /**
  * The widget picker draws each widget's preview layout as RemoteViews. Every widget must name one,
- * and each one must inflate as RemoteViews in light and dark with something to see (words, or the Lock button's icon).
+ * and each one must inflate as RemoteViews in light and dark with something to see (words or a picture).
  */
 class WidgetPreviewTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -25,7 +25,7 @@ class WidgetPreviewTest {
     fun everyWidgetHasAPreviewThatInflates() {
         val providers = AppWidgetManager.getInstance(context).installedProviders
             .filter { it.provider.packageName == context.packageName }
-        assertTrue("found widgets: ${providers.size}", providers.size >= 8)
+        assertTrue("found widgets: ${providers.size}", providers.size >= 7)
         for (p in providers) {
             val layout = if (Build.VERSION.SDK_INT >= 31) p.previewLayout else 0
             assertTrue("${p.provider.shortClassName} has a preview layout", layout != 0)

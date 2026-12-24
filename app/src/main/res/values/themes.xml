@@ -5,8 +5,8 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <!-- The lock tap: see-through and with no animation, so locking shows no screen of its own. -->
-    <style name="Theme.Purrlook.Lock" parent="android:Theme.Translucent.NoTitleBar">
+    <!-- Near me reading where the phone is: see-through and with no animation, so it shows no screen of its own. -->
+    <style name="Theme.Purrlook.Invisible" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowAnimationStyle">@style/Purrlook.NoAnimation</item>
         <item name="android:colorBackground">@android:color/transparent</item>
         <!-- The base theme leaves the status and navigation bars to the phone, which paints them black. -->

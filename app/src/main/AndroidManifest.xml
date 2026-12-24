@@ -182,14 +182,6 @@
             android:excludeFromRecents="true"
             android:taskAffinity="" />
 
-        <activity
-            android:name=".lock.LockActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@style/Theme.Purrlook.Lock" />
-
         <!-- Lịch âm widget settings: phone calendar events on or off, and which calendars. -->
         <activity
             android:name=".widgets.LunarSetupActivity"
@@ -222,34 +214,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.Purrlook.Lock" />
-
-        <receiver
-            android:name=".lock.LockWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_lock_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_lock_info" />
-        </receiver>
-
-        <!-- Only for the Lock widget. You switch it on yourself; it can only lock the screen. -->
-        <receiver
-            android:name=".lock.LockAdmin"
-            android:exported="true"
-            android:label="@string/lock_admin_label"
-            android:description="@string/lock_admin_description"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/lock_admin" />
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-            </intent-filter>
-        </receiver>
+            android:theme="@style/Theme.Purrlook.Invisible" />
 
         <service
             android:name=".widgets.NearMeService"
