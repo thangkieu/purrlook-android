@@ -256,7 +256,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
         Sprite(p, mood, now, plan.pet, size.width.value)
         // Smaller than the picture, which is empty at the sides and above the head.
         val side = plan.pet.w
-        At(Spot(plan.pet.x + side * 0.1f, plan.pet.y + side * 0.2f, side * 0.8f, side * 0.8f)) {
+        At(Spot(plan.pet.x + side * 0.1f, plan.pet.y + side * 0.2f, side * 0.8f, side * 0.8f), low = true) {
             Box(
                 modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<StrokeCallback>())
                     .semantics { contentDescription = "Stroke ${pet.name}" },
@@ -266,7 +266,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
         val grown = p.grown
         if (plan.growth != null && grown != null) At(plan.growth) { GrowthBar(grown, plan.growth.w, room) }
         if (gift != null) {
-            At(plan.gift) {
+            At(plan.gift, low = true) {
                 Box(
                     modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<GiftCallback>())
                         .semantics { contentDescription = "Pick up the ${gift.label}" },
@@ -276,16 +276,22 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
                 }
             }
         }
-        At(plan.buttons) { CareButtons(p, plan, room) }
+        At(plan.buttons, low = plan.cares != Cares.One && plan.cares != Cares.Column) { CareButtons(p, plan, room) }
     }
 }
 
-/** Puts something at an exact place on the widget. Taps beside it go through to what's behind. */
+/**
+ * Puts something at an exact place on the widget. Taps beside it go through to what's behind. What stands on
+ * the floor goes by the [low] edge: some home screens draw a widget a little shorter than they say, and
+ * measured from the top its bottom would be cut off.
+ */
 @Composable
-private fun At(spot: Spot, content: @Composable () -> Unit) {
+private fun At(spot: Spot, low: Boolean = false, content: @Composable () -> Unit) {
+    val whole = GlanceModifier.fillMaxSize()
     Box(
-        modifier = GlanceModifier.fillMaxSize().padding(start = spot.x.dp, top = spot.y.coerceAtLeast(0f).dp),
-        contentAlignment = Alignment.TopStart,
+        modifier = if (low) whole.padding(start = spot.x.dp, bottom = (LocalSize.current.height.value - spot.bottom).coerceAtLeast(0f).dp)
+        else whole.padding(start = spot.x.dp, top = spot.y.coerceAtLeast(0f).dp),
+        contentAlignment = if (low) Alignment.BottomStart else Alignment.TopStart,
     ) {
         Box(modifier = GlanceModifier.width(spot.w.dp).height(spot.h.dp), contentAlignment = Alignment.TopStart, content = content)
     }
@@ -294,15 +300,19 @@ private fun At(spot: Spot, content: @Composable () -> Unit) {
 /** The floor, the rug under the pet and the window. */
 @Composable
 private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId) {
+    val width = LocalSize.current.width.value
+    val height = LocalSize.current.height.value
     Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-        Column(modifier = GlanceModifier.fillMaxSize().padding(top = plan.floor.dp)) {
-            Spacer(GlanceModifier.fillMaxWidth().height(4.dp).background(room.skirting))
-            Spacer(GlanceModifier.fillMaxWidth().defaultWeight().background(room.floor))
+        At(Spot(0f, plan.floor, width, height - plan.floor), low = true) {
+            Column(modifier = GlanceModifier.fillMaxSize()) {
+                Spacer(GlanceModifier.fillMaxWidth().height(4.dp).background(room.skirting))
+                Spacer(GlanceModifier.fillMaxWidth().defaultWeight().background(room.floor))
+            }
         }
         val side = plan.pet.w
         val rug = Spot(plan.pet.x + side * 0.08f, plan.pet.bottom - side * 0.14f, side * 0.84f, side * 0.17f)
-        At(rug) { Rug(room.rugEdge) }
-        At(Spot(rug.x + 3, rug.y + 3, rug.w - 6, rug.h - 6)) { Rug(room.rug) }
+        At(rug, low = true) { Rug(room.rugEdge) }
+        At(Spot(rug.x + 3, rug.y + 3, rug.w - 6, rug.h - 6), low = true) { Rug(room.rug) }
         if (plan.window != null) {
             val hour = Instant.ofEpochMilli(now).atZone(zone).hour
             At(plan.window) {
@@ -381,12 +391,12 @@ private fun Sprite(pet: Pet, mood: Mood, now: Long, spot: Spot, width: Float) {
         // Wider than the picture where there's space, so the pet has room to run, and still centred on it.
         val middle = spot.x + spot.w / 2
         val half = minOf(middle, width - middle, spot.w * 0.75f)
-        At(Spot(middle - half, spot.y, half * 2, spot.h)) {
+        At(Spot(middle - half, spot.y, half * 2, spot.h), low = true) {
             AndroidRemoteViews(moveViews(LocalContext.current, pet, move, frames, mood, spot.h.dp), modifier = GlanceModifier.fillMaxSize())
         }
         return
     }
-    At(spot) {
+    At(spot, low = true) {
         // Bottom centre of its box, whatever the size of the picture file.
         Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Image(
