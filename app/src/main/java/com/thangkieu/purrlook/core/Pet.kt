@@ -28,7 +28,7 @@ enum class PetMove(val care: Care?, val mood: Mood) {
     Eat(Care.Feed, Mood.Eating), Snack(Care.Feed, Mood.Eating),
     Run(Care.Play, Mood.Playing), Yarn(Care.Play, Mood.Playing), Box(Care.Play, Mood.Playing),
     Shake(Care.Clean, Mood.Happy), Bath(Care.Clean, Mood.Happy),
-    Stroke(null, Mood.Happy), Stretch(null, Mood.Happy), Grumble(null, Mood.Sleeping),
+    Stroke(null, Mood.Happy), Heart(null, Mood.Happy), Stretch(null, Mood.Happy), Grumble(null, Mood.Sleeping),
 }
 
 /** Every number that sets how the pet behaves, in one place so it's easy to tune. */
@@ -161,8 +161,8 @@ data class Pet(
         )
     }
 
-    /** A tap on the pet itself. It purrs, stretches first thing in the morning, and grumbles if you wake it at night. */
-    fun stroke(now: Long, zone: ZoneId): Pet {
+    /** A tap on the pet itself. It rolls over or smiles with a heart, stretches first thing in the morning, and grumbles if you wake it at night. */
+    fun stroke(now: Long, zone: ZoneId, random: Random = Random.Default): Pet {
         val p = at(now)
         if (asleep(now, zone)) return p.copy(lastMove = PetMove.Grumble, lastMoveAt = now, lastGift = null)
         val today = dateOf(now, zone)
@@ -170,7 +170,11 @@ data class Pet(
         return p.copy(
             fun_ = clamp(p.fun_ + PetConfig.STROKE),
             strokedOn = today,
-            lastMove = if (morning && strokedOn != today) PetMove.Stretch else PetMove.Stroke,
+            lastMove = when {
+                morning && strokedOn != today -> PetMove.Stretch
+                random.nextBoolean() -> PetMove.Heart
+                else -> PetMove.Stroke
+            },
             lastMoveAt = now,
             lastGift = null,
         )

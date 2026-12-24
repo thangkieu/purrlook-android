@@ -95,16 +95,21 @@ class PetTest {
         }
     }
 
+    @Test fun aStrokeRollsItOverOrGetsAHeart() {
+        val seen = (0 until 30).map { pet().stroke(noon, zone, Random(it)).lastMove }.toSet()
+        assertEquals(setOf(PetMove.Stroke, PetMove.Heart), seen)
+    }
+
     @Test fun strokingItStretchesInTheMorningAndGrumblesAtNight() {
         val eight = at(2026, 12, 22, 8)
         val first = pet(fn = 50.0, savedAt = eight).stroke(eight, zone)
         assertEquals(PetMove.Stretch, first.lastMove)
         assertEquals(50 + PetConfig.STROKE, first.fun_, 0.001)
         // Once a day.
-        assertEquals(PetMove.Stroke, first.stroke(eight + 5000, zone).lastMove)
+        assertNotEquals(PetMove.Stretch, first.stroke(eight + 5000, zone).lastMove)
         assertEquals(PetMove.Stretch, first.stroke(eight + 24 * hour, zone).lastMove)
         // Not after noon.
-        assertEquals(PetMove.Stroke, pet().stroke(noon, zone).lastMove)
+        assertNotEquals(PetMove.Stretch, pet().stroke(noon, zone).lastMove)
         // At night it grumbles, gets nothing out of it, and goes back to sleep.
         val night = at(2026, 12, 22, 23)
         val woken = pet(fn = 50.0, savedAt = night).stroke(night, zone)
