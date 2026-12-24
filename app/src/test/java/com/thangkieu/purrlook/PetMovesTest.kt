@@ -11,9 +11,9 @@ import org.junit.Test
 
 class PetMovesTest {
     @Test
-    fun catsOfEveryAgeAndTheYoungDogHaveEveryMoveWithDrawingsOfTheirOwn() {
+    fun catsOfEveryAgeAndTheYoungAndAdultDogsHaveEveryMoveWithDrawingsOfTheirOwn() {
         val seen = mutableSetOf<Int>()
-        val drawn = Stage.entries.map { Species.Cat to it } + (Species.Dog to Stage.Young)
+        val drawn = Stage.entries.map { Species.Cat to it } + (Species.Dog to Stage.Young) + (Species.Dog to Stage.Adult)
         for ((species, stage) in drawn) for (move in PetMove.entries) {
             val frames = PetMoves.frames(species, stage, move)!!
             assertEquals("$species $stage $move", if (move == PetMove.Run) 32 else 16, frames.size)
@@ -25,6 +25,6 @@ class PetMovesTest {
 
     @Test
     fun aPetWithoutDrawingsHasNoMoves() {
-        for (stage in listOf(Stage.Baby, Stage.Adult)) assertNull(PetMoves.frames(Species.Dog, stage, PetMove.Eat))
+        assertNull(PetMoves.frames(Species.Dog, Stage.Baby, PetMove.Eat))
     }
 }
