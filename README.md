@@ -6,8 +6,6 @@ Home-screen widgets for Android: your stocks, your photos, and the next buses wh
 - **Photos:** a slideshow of photos you pick with Android's photo picker. Purr Widgets keeps a smaller copy of each, so the widget stays fast. Tap the photo for the next one, which slides in from the side. With "Slide by itself" on, it also moves on every 12 seconds while the widget is on screen. Tapping a photo no longer opens Purr Widgets; open the app from its icon. Each widget can show its own album.
 - **Trains and buses:** live next-bus times at stops you choose (or find near you), in two columns on a wide widget (with several stops, each stop gets a column with its buses under it, and a short stop leaves room for the next one below), and MRT line disruption alerts for the lines you pick (none picked, no alerts shown). Each widget can show its own place, like Home or Office, or **Near me**: tapping ↻ on it reads where the phone is (only on that tap, never in the background) and shows the closest stops. Needs your own free LTA DataMall key, which you paste into the app; it never leaves the phone.
 
-- **Lock screen:** a one-tap widget that locks the phone. It uses Android's device admin with one power only, lock the screen (an accessibility service would be blocked by Play Protect for sideloaded apps in Singapore). Switch it on once in the app; after a widget lock, the next unlock asks for your PIN, pattern or password rather than fingerprint or face. Switch it off in the app before uninstalling.
-
 - **Lịch âm (lunar calendar):** today's Vietnamese lunar date (like "Mùng 6 tháng 11", năm Bính Ngọ) with this week or this month, Mùng 1 and Rằm marked with a light-red dot and the Buddhist commemorations with a red dot, and the days to keep in the next 30 days. Four designs by size: small, wide (this week), tall (with the list) and large (a month you can page through; tap a date to see it in the header, tap it again or ↺ to come back). All in Vietnamese, offline, no permissions. It uses Android's built-in ICU Chinese calendar, worked out for UTC+8 (China and Singapore); Vietnam's calendar uses UTC+7 and very rarely starts a month a day apart. A table covering 2024 to early 2037 is the fallback, and a test checks it against ICU for every day of 2024 to 2036. It redraws itself just after midnight.
 
 - **Tic-tac-toe:** a game played on the widget itself. Choose the phone (easy plays at random, hard never loses) or 2 players when you add it, and change it later in the widget's settings, which starts a new game and clears the score. Against the phone you are X. The starting player alternates each game, and each widget keeps its own game and score.
@@ -30,7 +28,7 @@ Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore.
 
 1. On your phone, open this repository's **Releases** page (signed in to GitHub) and download **purrlook.apk** from the newest version, such as v1.0.0 (or from **latest**, the newest test build, until the first version is out).
 2. Open the downloaded file. Android asks whether to allow installing apps from that source. Allow it, then tap **Install**.
-3. Long-press your home screen, tap **Widgets**, find **Purr Widgets**, and drag out Stocks, Photos, Transport, Lịch âm, Tic-tac-toe, Pet or Lock screen.
+3. Long-press your home screen, tap **Widgets**, find **Purr Widgets**, and drag out Stocks, Photos, Transport, Lịch âm, Tic-tac-toe or Pet.
 
 Each new build is signed with the same key, so later versions install over the old one and keep your settings.
 

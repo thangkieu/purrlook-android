@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -39,10 +38,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import android.content.Intent
-import com.thangkieu.purrlook.lock.LockActivity
-import com.thangkieu.purrlook.lock.LockAdmin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -149,8 +144,6 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                     Overline("Pet album", Modifier.padding(top = 8.dp))
                     PetAlbumRow(saved.value?.gifts.orEmpty().count { it.value > 0 })
                 }
-                Overline("Lock screen widget", Modifier.padding(top = 8.dp))
-                LockStatus()
                 Overline("About", Modifier.padding(top = 8.dp))
                 val version = remember {
                     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
@@ -214,27 +207,5 @@ private fun PetAlbumRow(found: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Hint("$found of ${Gift.entries.size} gifts found. Your pet leaves one the morning after a good day.", Modifier.weight(1f))
         androidx.compose.material3.OutlinedButton(onClick = { context.startActivity(PetAlbumActivity.open(context)) }) { Text("Open") }
-    }
-}
-
-/** Whether the tap-to-lock widget can work yet, with a button to the setup steps. */
-@Composable
-private fun LockStatus() {
-    val context = LocalContext.current
-    var on by remember { mutableStateOf(LockAdmin.isOn(context)) }
-    // Read again each time you come back from Settings.
-    LifecycleResumeEffect(Unit) {
-        on = LockAdmin.isOn(context)
-        onPauseOrDispose { }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Hint(
-            if (on) "Ready. Tap the Lock screen widget to lock your phone."
-            else "Switch it on once before the Lock screen widget can lock your phone.",
-            Modifier.weight(1f),
-        )
-        Button(onClick = { context.startActivity(LockActivity.guide(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-            Text(if (on) "Steps" else "Set up")
-        }
     }
 }
