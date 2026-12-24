@@ -15,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The widget picker draws each widget's preview layout as RemoteViews. Every Purrlook widget must name one,
+ * The widget picker draws each widget's preview layout as RemoteViews. Every widget must name one,
  * and each one must inflate as RemoteViews in light and dark with something to see (words, or the Lock button's icon).
  */
 class WidgetPreviewTest {

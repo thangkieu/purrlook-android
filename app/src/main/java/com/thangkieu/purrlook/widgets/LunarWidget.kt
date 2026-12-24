@@ -107,7 +107,7 @@ object PhoneLunar : LunarSource {
     }
 }
 
-/** The calendar's colours in the Purr suite look, with a dark twin; Light, Dark or the phone's setting as Purrlook's theme says. */
+/** The calendar's colours in the Purr suite look, with a dark twin; Light, Dark or the phone's setting as Purr Widgets' theme says. */
 private class Ink(mode: ThemeMode) {
     private val m = mode
     private fun c(day: Long, night: Long): ColorProvider = when (m) {
@@ -565,7 +565,7 @@ private fun NavButtons(k: Ink, reset: Boolean, byWeek: Boolean = false) {
     }
 }
 
-/** Same 30dp circle and 18dp icon as the other Purrlook widgets' buttons. */
+/** Same 30dp circle and 18dp icon as the other Purr Widgets' buttons. */
 @Composable
 private fun NavButton(icon: Int, label: String, step: Int, k: Ink, byWeek: Boolean, visible: Boolean = true) {
     val base = GlanceModifier.size(30.dp).cornerRadius(15.dp).background(k.box)

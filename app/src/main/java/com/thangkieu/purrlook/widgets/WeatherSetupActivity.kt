@@ -107,7 +107,7 @@ private fun WeatherSetup(widgetId: Int, first: AppState, onSave: (String, Widget
     var look by remember { mutableStateOf(first.lookFor(widgetId)) }
     var backdrop by remember { mutableStateOf(first.backdropFor(widgetId)) }
     val existing = widgetId in first.widgetArea
-    // The area list comes from NEA's 2-hour forecast; fetch it once if Purrlook has none yet.
+    // The area list comes from NEA's 2-hour forecast; fetch it once if Purr Widgets has none yet.
     LaunchedEffect(Unit) { if (first.weather.areas.isEmpty()) runCatching { WeatherData.refresh(context) } }
 
     val fixed = buildList {

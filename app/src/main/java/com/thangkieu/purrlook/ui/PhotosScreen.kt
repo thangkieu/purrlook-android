@@ -277,7 +277,7 @@ private fun AlbumPage(album: Album, canDelete: Boolean, onBack: () -> Unit, onRe
             )
             Hint(
                 if (selecting) "Tap photos to select them, then tap the bin to remove them. The originals stay in your gallery."
-                else "Add opens Android's photo picker, so Purrlook only sees the photos you choose. Hold a photo to select photos to remove.",
+                else "Add opens Android's photo picker, so Purr Widgets only sees the photos you choose. Hold a photo to select photos to remove.",
             )
         }
     }
@@ -317,7 +317,7 @@ private fun DeleteAlbumDialog(album: Album, onDismiss: () -> Unit, onDeleted: ()
     var done by remember { mutableStateOf(false) }
     ConfirmSheet(
         title = "Delete ${album.name}?",
-        text = "Its ${album.photos.size} copies are removed from Purrlook. The originals stay in your gallery.",
+        text = "Its ${album.photos.size} copies are removed from Purr Widgets. The originals stay in your gallery.",
         confirm = "Delete",
         onConfirm = {
             done = true

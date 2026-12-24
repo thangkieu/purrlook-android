@@ -32,6 +32,13 @@ class PetWidgetTest {
     private lateinit var view: AppWidgetHostView
     private var id = 0
 
+    private fun options(width: Int, height: Int) = Bundle().apply {
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, width)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height)
+    }
+
     private fun place(width: Int, height: Int, food: Double, careDays: Int = 0, species: Species = Species.Cat) {
         inst.runOnMainSync {
             host = AppWidgetHost(ctx, 4646)
@@ -48,12 +55,7 @@ class PetWidgetTest {
             }
         }
         assertTrue(manager.bindAppWidgetIdIfAllowed(id, ComponentName(ctx, PetWidgetReceiver::class.java)))
-        manager.updateAppWidgetOptions(id, Bundle().apply {
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, width)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height)
-        })
+        manager.updateAppWidgetOptions(id, options(width, height))
         val activity = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         inst.runOnMainSync {
             view = host.createView(ctx, id, manager.getAppWidgetInfo(id))
@@ -104,12 +106,12 @@ class PetWidgetTest {
         place(300, 340, food = 30.0)
         assertTrue("large widget never showed everything", waitFor("large") {
             val t = texts(); val n = names()
-            "Miu" in t && "Feed" in t && "Play" in t && "Clean" in t && n.any { it.startsWith("Food 2") && it.endsWith("out of 100") } && n.any { it.startsWith("Miu, ") }
+            "Miu" in t && "Feed" in t && "Play" in t && "Clean" in t && n.any { it.startsWith("Feed Miu, food 2") && it.endsWith("out of 100") } && n.any { it.startsWith("Miu, ") }
         })
         val targets = onMain { all().filter { it !== view && it.hasOnClickListeners() }.map { it.height } }
         assertTrue("buttons are at least 48dp: $targets", targets.size >= 3 && targets.all { it >= px(48) - 1 })
         val feed = onMain {
-            var v: View? = all().firstOrNull { it.contentDescription?.toString() == "Feed Miu" }
+            var v: View? = all().firstOrNull { it.contentDescription?.startsWith("Feed Miu") == true }
             while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
             v
         }
@@ -120,20 +122,37 @@ class PetWidgetTest {
     }
 
     @Test
-    fun smallShowsOnlyThePetAndATapCaresForIt() {
-        place(150, 160, food = 20.0)
-        assertTrue("small widget never showed the pet alone", waitFor("small") {
-            val t = texts(); val n = names()
-            n.any { it.startsWith("Miu, ") } && "Miu" !in t && "Feed" !in t && "Play" !in t && "Clean" !in t
+    fun smallShowsTheLowestNeedAndATapOnThePetStrokesIt() {
+        place(160, 168, food = 20.0)
+        assertTrue("small widget never showed its one button", waitFor("small") {
+            val n = names()
+            "Miu" in texts() && "Stroke Miu" in n && n.any { it.startsWith("Feed Miu") } && n.none { it.startsWith("Play Miu") || it.startsWith("Clean Miu") }
         })
-        val pet = onMain {
-            var v: View? = all().firstOrNull { it.contentDescription?.toString() == "Feed Miu" }
-            while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
-            v
-        }
-        assertTrue("a tap on the pet feeds it", onMain { pet?.performClick() == true })
+        assertTrue("the button takes a tap", tapOn(names().first { it.startsWith("Feed Miu") }))
         assertTrue("fed", waitFor("fed") { runBlocking { Store.get(ctx).pets[Species.Cat]!!.food } > 50 })
         assertTrue("eating picture", waitFor("eating") { names().contains("Miu, eating") })
+        assertTrue("another need is the lowest now", waitFor("next need") { names().any { it.startsWith("Play Miu") || it.startsWith("Clean Miu") || it.startsWith("Feed Miu, food 5") || it.startsWith("Feed Miu, food 6") } })
+        val fun_ = runBlocking { Store.get(ctx).pets[Species.Cat]!!.fun_ }
+        assertTrue("the pet takes a tap", tapOn("Stroke Miu"))
+        if (!Pet.asleep(System.currentTimeMillis(), java.time.ZoneId.systemDefault())) {
+            assertTrue("stroked", waitFor("stroked") { runBlocking { Store.get(ctx).pets[Species.Cat]!!.fun_ } > fun_ })
+        }
+    }
+
+    @Test
+    fun everySizeShowsWhatItHasRoomFor() {
+        val sizes = listOf(160, 244, 328).flatMap { w -> listOf(168, 260, 352).map { h -> w to h } }
+        place(sizes[0].first, sizes[0].second, food = 60.0, careDays = 5)
+        for ((w, h) in sizes) {
+            manager.updateAppWidgetOptions(id, options(w, h))
+            inst.runOnMainSync { view.layoutParams = view.layoutParams.apply { width = px(w); height = px(h) } }
+            runBlocking { PetWidget().updateAll(ctx) }
+            val buttons = if (w == 160 && h == 168) 1 else 3
+            assertTrue("$w x $h", waitFor("$w x $h") {
+                names().count { it.endsWith("out of 100") } == buttons && ("Open the gift album" in names()) == (h == 352) &&
+                    texts().count { it.endsWith("%") } == (if (w == 328 && h > 168) 3 else 0)
+            })
+        }
     }
 
     @Test
@@ -144,7 +163,7 @@ class PetWidgetTest {
         assertTrue("still before a tap", !moving())
         listOf("Feed" to "eating", "Play" to "playing", "Clean" to "happy").forEach { (button, word) ->
             val target = onMain {
-                var v: View? = all().firstOrNull { it.contentDescription?.toString() == "$button Miu" }
+                var v: View? = all().firstOrNull { it.contentDescription?.startsWith("$button Miu") == true }
                 while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
                 v
             }
@@ -160,7 +179,7 @@ class PetWidgetTest {
         place(300, 340, food = 30.0, species = Species.Dog)
         assertTrue("large widget never showed", waitFor("large") { "Feed" in texts() })
         val feed = onMain {
-            var v: View? = all().firstOrNull { it.contentDescription?.toString() == "Feed Miu" }
+            var v: View? = all().firstOrNull { it.contentDescription?.startsWith("Feed Miu") == true }
             while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
             v
         }

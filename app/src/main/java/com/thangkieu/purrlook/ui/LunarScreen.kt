@@ -174,11 +174,11 @@ fun LunarScreen(s: AppState) {
         val wants = (s.chaySet != ChaySet.Off && (s.chayEve || s.chayDay)) || s.lunarEvents.any { it.remindEve || it.remindDay }
         if (wants && !allowed) {
             Section {
-                Text("Purrlook chưa được gửi thông báo, nên sẽ không có nhắc nhở.", style = MaterialTheme.typography.bodyMedium)
+                Text("Purr Widgets chưa được gửi thông báo, nên sẽ không có nhắc nhở.", style = MaterialTheme.typography.bodyMedium)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     OutlinedButton(onClick = { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Cho phép thông báo") }
                 } else {
-                    Hint("Bật thông báo cho Purrlook trong Cài đặt của điện thoại.")
+                    Hint("Bật thông báo cho Purr Widgets trong Cài đặt của điện thoại.")
                 }
             }
         }

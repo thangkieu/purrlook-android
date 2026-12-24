@@ -126,7 +126,7 @@ private fun PetSetup(widgetId: Int, state: AppState, onSave: (Species, String, W
         ) {
             Text("Pet", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 20.dp))
             Text(
-                "Pick a cat or a dog and give it a name. It lives in Purrlook, so removing the widget keeps it, and adding it again brings it back.",
+                "Pick a cat or a dog and give it a name. It lives in Purr Widgets, so removing the widget keeps it, and adding it again brings it back.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

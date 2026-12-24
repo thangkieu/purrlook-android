@@ -188,7 +188,7 @@ private class StockCard(private val context: Context, private val state: AppStat
         views.setViewVisibility(R.id.card, View.GONE)
         views.setViewVisibility(R.id.nav, View.GONE)
         views.setViewVisibility(R.id.empty, View.VISIBLE)
-        views.setTextViewText(R.id.empty, "Couldn't draw this list. Tap to open Purrlook.")
+        views.setTextViewText(R.id.empty, "Couldn't draw this list. Tap to open Purr Widgets.")
         tint.card(views, R.id.empty)
         tint.text(views, R.id.empty, Role.Muted)
         return views
@@ -416,7 +416,7 @@ private class StockCard(private val context: Context, private val state: AppStat
         when {
             list.symbols.isEmpty() -> parts += "No tickers in this list yet"
             state.stocksError != null && state.quotesUpdatedAt == 0L -> parts += state.stocksError!!
-            state.quotesUpdatedAt == 0L -> parts += "Open Purrlook to load prices"
+            state.quotesUpdatedAt == 0L -> parts += "Open Purr Widgets to load prices"
             !timeOnTop -> parts += "Updated · " + Format.clock(state.quotesUpdatedAt)
         }
         if (extra > 0) parts += "+$extra more"

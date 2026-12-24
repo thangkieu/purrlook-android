@@ -11,7 +11,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Only while a Purrlook screen is open: "Find stops near me" and ↻ on a Near me widget, both
+    <!-- Only while a Purr Widgets screen is open: "Find stops near me" and ↻ on a Near me widget, both
          tapped by you. No background location. Fine lets Android offer "Precise"; approximate alone
          can be off by a few km, too far to find the right stop. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -20,7 +20,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Lịch âm can show events already on the phone, only after you turn it on in the widget's
-         settings. Read only: Purrlook never adds or changes events. -->
+         settings. Read only: Purr Widgets never adds or changes events. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Lịch âm reminders: notifications at 8 PM and 8 AM, on time, and set again after a restart. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -85,7 +85,7 @@
                 android:resource="@xml/widget_transit_info" />
         </receiver>
 
-        <!-- Counts the bus widget's minutes down between data refreshes. Only Purrlook sends it. -->
+        <!-- Counts the bus widget's minutes down between data refreshes. Only Purr Widgets sends it. -->
         <receiver
             android:name=".widgets.BusTickReceiver"
             android:exported="false" />

@@ -2,7 +2,7 @@ package com.thangkieu.purrlook.core
 
 import kotlinx.serialization.Serializable
 
-/** Everything Purrlook keeps: your choices plus the last prices and arrivals it fetched. */
+/** Everything Purr Widgets keeps: your choices plus the last prices and arrivals it fetched. */
 @Serializable
 data class AppState(
     /** Your lists of tickers. The stock widget shows one list at a time; its arrows change list. */

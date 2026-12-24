@@ -15,7 +15,7 @@ import java.util.zip.ZipOutputStream
 object ZipBackup {
     private const val FOLDER = "photos/"
     private const val MAX_JSON = 10L * 1024 * 1024
-    /** Purrlook's own copies are well under 2 MB each. */
+    /** Purr Widgets' own copies are well under 2 MB each. */
     private const val MAX_PHOTO = 25L * 1024 * 1024
 
     fun write(state: AppState, install: String, now: Long, photos: File, to: OutputStream) {
@@ -57,7 +57,7 @@ object ZipBackup {
                 }
             }
         }
-        val b = backup ?: throw BackupProblem("This isn't a Purrlook backup file.")
+        val b = backup ?: throw BackupProblem("This isn't a Purr Widgets backup file.")
         if (b.photos.any { !File(work, it).exists() }) throw BackupProblem("This backup file is incomplete: some photos are missing.")
         photos.mkdirs()
         for (name in b.photos) {

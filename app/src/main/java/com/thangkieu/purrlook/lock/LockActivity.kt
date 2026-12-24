@@ -87,8 +87,8 @@ class LockActivity : ComponentActivity() {
                 Hint("After a widget lock, Android asks for your PIN, pattern or password the next time you unlock, not your fingerprint or face. The power button works as usual.")
             }
             if (!on) {
-                Step(1, "Switch on Purrlook lock", "Android shows what Purrlook asks for: only to lock the screen. Tap Activate.", "Switch on") {
-                    startActivity(LockAdmin.switchOnIntent(this@LockActivity, "Lets the Lock widget lock your screen. Purrlook can do nothing else with this."))
+                Step(1, "Switch on Purr Widgets lock", "Android shows what Purr Widgets asks for: only to lock the screen. Tap Activate.", "Switch on") {
+                    startActivity(LockAdmin.switchOnIntent(this@LockActivity, "Lets the Lock widget lock your screen. Purr Widgets can do nothing else with this."))
                 }
                 Step(2, "Only if Android blocks step 1", "If Android says it's a restricted setting, open App info, tap the ⋮ menu at the top right, choose Allow restricted settings, then do step 1 again.", "Open App info") {
                     openAppInfo(this@LockActivity)
@@ -103,7 +103,7 @@ class LockActivity : ComponentActivity() {
                 TextButton(onClick = onClose) { Text("Close") }
             }
             if (on) {
-                Hint("Switch the lock off here before you uninstall Purrlook; Android won't uninstall it while the lock is on.", Modifier.padding(horizontal = 20.dp))
+                Hint("Switch the lock off here before you uninstall Purr Widgets; Android won't uninstall it while the lock is on.", Modifier.padding(horizontal = 20.dp))
             }
         }
     }

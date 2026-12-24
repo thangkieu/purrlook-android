@@ -68,8 +68,8 @@ class Palette(private val mode: ThemeMode, private val backdrop: Backdrop = Back
         ThemeMode.Dark -> ColorProvider(dark)
     }
     val background = of(cardColor(false, backdrop), cardColor(true, backdrop))
-    /** The pet's lavender card from the suite draft, on a solid background; frosted and see-through stay as they are. */
-    val petGround = if (backdrop == Backdrop.Solid) of(Color(0xFFDDD7F0), Color(0xFF2F2B44)) else background
+    /** Whether the wallpaper stays hidden, so the pet widget can draw a room of its own. */
+    val solid = backdrop == Backdrop.Solid
     val text = of(Role.Text)
     val muted = of(Role.Muted)
     val up = of(Role.Up)
@@ -91,10 +91,9 @@ class Palette(private val mode: ThemeMode, private val backdrop: Backdrop = Back
 
 val LocalPalette = staticCompositionLocalOf { Palette(ThemeMode.System) }
 
-/** Widget colours for the theme you picked in Purrlook. Up is green and down is rust, as in the suite draft, each with its own arrow. */
+/** Widget colours for the theme you picked in Purr Widgets. Up is green and down is rust, as in the suite draft, each with its own arrow. */
 object Look {
     val background: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.background
-    val petGround: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.petGround
     val text: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.text
     val muted: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.muted
     val up: ColorProvider @Composable @ReadOnlyComposable get() = LocalPalette.current.up

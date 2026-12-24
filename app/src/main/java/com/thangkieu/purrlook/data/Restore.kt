@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 
-/** Puts a backup, whose photos are already on the phone, in place of what Purrlook has now. */
+/** Puts a backup, whose photos are already on the phone, in place of what Purr Widgets has now. */
 object Restore {
     const val DONE = "Restored. Your LTA key isn't in the backup, so add it again if this phone doesn't have it."
 

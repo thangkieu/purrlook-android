@@ -10,7 +10,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Reads events already on the phone, from any calendar app that syncs to it. Read only: Purrlook never
+ * Reads events already on the phone, from any calendar app that syncs to it. Read only: Purr Widgets never
  * adds, changes or sends events anywhere.
  */
 object PhoneCalendar {

@@ -13,14 +13,14 @@ import kotlinx.coroutines.launch
 
 /**
  * What ↻ on a Near me widget opens. It has no screen of its own: it reads where the phone is while
- * it's open (so Purrlook never needs location in the background), saves the spot and closes. The
+ * it's open (so Purr Widgets never needs location in the background), saves the spot and closes. The
  * refresh then finds the closest stops and their buses. The first time, Android asks to allow location.
  */
 class NearMeActivity : ComponentActivity() {
     private val kind get() = if (intent?.getStringExtra(NearMeService.EXTRA_KIND) == Kind.Weather.key) Kind.Weather else Kind.Buses
 
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { it }) locate() else stop("Location is off for Purrlook. Tap ↻ to allow it.")
+        if (result.values.any { it }) locate() else stop("Location is off for Purr Widgets. Tap ↻ to allow it.")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

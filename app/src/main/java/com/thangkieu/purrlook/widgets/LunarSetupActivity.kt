@@ -132,7 +132,7 @@ private fun Setup(state: AppState, onSave: (Boolean, List<Long>) -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text("Phone calendar events", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Dots under the date in each calendar's colour, and a list in the day sheet. Purrlook only reads your calendar; it never changes events.",
+                            "Dots under the date in each calendar's colour, and a list in the day sheet. Purr Widgets only reads your calendar; it never changes events.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -148,7 +148,7 @@ private fun Setup(state: AppState, onSave: (Boolean, List<Long>) -> Unit) {
                     )
                 }
                 if (denied && !allowed) {
-                    Text("Calendar access is off for Purrlook.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    Text("Calendar access is off for Purr Widgets.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                     // After a second no, Android stops asking; the app's settings page is the only way back.
                     val canAsk = ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.READ_CALENDAR)
                     FilledTonalButton(onClick = {
@@ -157,7 +157,7 @@ private fun Setup(state: AppState, onSave: (Boolean, List<Long>) -> Unit) {
                         } else {
                             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                         }
-                    }) { Text(if (canAsk) "Allow calendar access" else "Open Purrlook's settings") }
+                    }) { Text(if (canAsk) "Allow calendar access" else "Open Purr Widgets' settings") }
                 }
             }
         }

@@ -15,8 +15,8 @@ import java.net.URLEncoder
 import java.util.UUID
 
 /**
- * Purrlook's hidden folder in your Google Drive (appDataFolder). The permission covers only this
- * folder: Purrlook can't see any other file in the Drive.
+ * Purr Widgets' hidden folder in your Google Drive (appDataFolder). The permission covers only this
+ * folder: Purr Widgets can't see any other file in the Drive.
  */
 class Drive(private val token: String, private val base: String = "https://www.googleapis.com") : Vault {
 

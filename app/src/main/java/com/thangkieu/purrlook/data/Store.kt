@@ -21,9 +21,9 @@ private object AppStateSerializer : Serializer<AppState> {
     override suspend fun readFrom(input: InputStream): AppState = try {
         json.decodeFromString(AppState.serializer(), input.readBytes().decodeToString()).migrated()
     } catch (e: SerializationException) {
-        throw CorruptionException("Couldn't read Purrlook's saved settings", e)
+        throw CorruptionException("Couldn't read Purr Widgets' saved settings", e)
     } catch (e: IllegalArgumentException) {
-        throw CorruptionException("Couldn't read Purrlook's saved settings", e)
+        throw CorruptionException("Couldn't read Purr Widgets' saved settings", e)
     }
 
     override suspend fun writeTo(t: AppState, output: OutputStream) {
@@ -33,7 +33,7 @@ private object AppStateSerializer : Serializer<AppState> {
 
 private val Context.appStore: DataStore<AppState> by dataStore("purrlook.json", AppStateSerializer)
 
-/** One place for Purrlook's settings and last-fetched data, shared by the app and its widgets. */
+/** One place for Purr Widgets' settings and last-fetched data, shared by the app and its widgets. */
 object Store {
     fun data(context: Context): Flow<AppState> = context.applicationContext.appStore.data
 

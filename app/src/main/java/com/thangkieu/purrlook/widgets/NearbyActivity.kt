@@ -259,11 +259,11 @@ class NearbyActivity : ComponentActivity() {
                 }
                 when (phase) {
                     Phase.Ready -> Unit
-                    Phase.NoPermission -> Message("Location is off for Purrlook, so I can't tell which stops are near you.") {
+                    Phase.NoPermission -> Message("Location is off for Purr Widgets, so I can't tell which stops are near you.") {
                         FilledTonalButton(onClick = { ask.launch(Here.permissions) }) { Text("Allow location") }
                     }
                     Phase.NoLocation -> Message("Couldn't get your location. Is location on?") {}
-                    Phase.NoKey -> Message("Add your LTA key in Purrlook's Transport tab first.") {}
+                    Phase.NoKey -> Message("Add your LTA key in Purr Widgets' Transport tab first.") {}
                     Phase.NoStops -> Message("Couldn't load the bus stop list from LTA. Check your connection and tap ↻.") {}
                     Phase.Asking, Phase.Locating -> Unit
                 }

@@ -1,0 +1,51 @@
+package com.thangkieu.purrlook
+
+import com.thangkieu.purrlook.widgets.Cares
+import com.thangkieu.purrlook.widgets.Spot
+import com.thangkieu.purrlook.widgets.petPlan
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PetPlanTest {
+    /** Cell sizes from 2×2 to 4×4 on phones with small, usual and large cells. */
+    private val sizes = listOf(listOf(130, 203, 276) to listOf(220, 338, 456), listOf(160, 244, 328) to listOf(168, 260, 352), listOf(190, 285, 380) to listOf(200, 310, 420))
+        .flatMap { (ws, hs) -> ws.flatMap { w -> hs.map { h -> w.toFloat() to h.toFloat() } } }
+
+    @Test fun eachSizeGetsItsOwnLayout() {
+        fun cares(w: Int, h: Int) = petPlan(w.toFloat(), h.toFloat(), 1f).cares
+        assertEquals(listOf(Cares.One, Cares.Column, Cares.Beside), listOf(160, 244, 328).map { cares(it, 168) })
+        assertEquals(listOf(Cares.Row, Cares.NamedRow, Cares.Pills), listOf(160, 244, 328).map { cares(it, 260) })
+        assertEquals(listOf(Cares.Row, Cares.NamedRow, Cares.PillRow), listOf(160, 244, 328).map { cares(it, 352) })
+    }
+
+    @Test fun everythingStaysOnTheWidgetAndNothingCoversTheButtons() {
+        val landscape = listOf(127f to 117f, 269f to 117f, 553f to 117f, 553f to 183f, 110f to 110f)
+        for ((w, h) in sizes + landscape) for (text in listOf(1f, 1.3f, 2f)) {
+            val plan = petPlan(w, h, text)
+            val at = "$w x $h, text $text: $plan"
+            for (s in listOfNotNull(plan.buttons, plan.pet, plan.name, plan.gift, plan.window, plan.shelf)) {
+                assertTrue("inside $s in $at", s.x >= 0 && s.right <= w + 0.5f && s.bottom <= h + 0.5f && s.w > 0 && s.h > 0)
+            }
+            assertTrue("pet is big enough in $at", plan.pet.w >= minOf(w, h) * 0.45f || text > 1.3f)
+            // The pet and the gift may lean on the edge of the buttons, but no more.
+            for (s in listOf(plan.gift, plan.name) + listOfNotNull(plan.window, plan.shelf)) {
+                assertTrue("buttons are free of $s in $at", overlap(s, plan.buttons) <= 2f)
+            }
+            plan.window?.let { win -> plan.shelf?.let { assertTrue("window and shelf in $at", overlap(win, it) <= 0f) } }
+            plan.shelf?.let { assertTrue("shelf is under the name in $at", it.y >= plan.name.bottom) }
+            assertTrue("tap targets in $at", plan.buttons.h >= 48f && plan.gift.w >= 48f)
+        }
+    }
+
+    @Test fun thePetHasRoomUnderTheShelf() {
+        for ((w, h) in sizes) {
+            val plan = petPlan(w, h, 1f)
+            val shelf = plan.shelf ?: continue
+            assertTrue("$plan", plan.pet.y + plan.pet.h * 0.16f >= shelf.bottom - 1)
+        }
+    }
+
+    /** The narrower side of the part two places share. */
+    private fun overlap(a: Spot, b: Spot): Float = minOf(minOf(a.right, b.right) - maxOf(a.x, b.x), minOf(a.bottom, b.bottom) - maxOf(a.y, b.y))
+}

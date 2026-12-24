@@ -1,26 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Pet widget. Shown in the widget picker before the widget is added; the words and numbers are samples. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="12dp" android:background="@drawable/w_card">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Miu" android:textSize="13sp" android:textColor="@color/w_accent" android:maxLines="1" android:textStyle="bold" /><TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Young cat · 9 care days to grow" android:textSize="11sp" android:textColor="@color/w_muted" android:maxLines="1" /></LinearLayout>
-<ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:scaleType="fitCenter" android:src="@drawable/pet_cat_young_happy" />
-<LinearLayout android:layout_width="match_parent" android:layout_height="16dp" android:orientation="horizontal" android:gravity="center_vertical">
-  <TextView android:layout_width="42dp" android:layout_height="wrap_content" android:text="Food" android:textSize="11sp" android:textColor="@color/w_muted" />
-  <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="6dp" android:background="@drawable/w_preview_bar">
-    <FrameLayout android:layout_width="120dp" android:layout_height="6dp" android:background="@drawable/w_preview_food" />
-  </FrameLayout>
-</LinearLayout><LinearLayout android:layout_width="match_parent" android:layout_height="16dp" android:orientation="horizontal" android:gravity="center_vertical">
-  <TextView android:layout_width="42dp" android:layout_height="wrap_content" android:text="Fun" android:textSize="11sp" android:textColor="@color/w_muted" />
-  <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="6dp" android:background="@drawable/w_preview_bar">
-    <FrameLayout android:layout_width="90dp" android:layout_height="6dp" android:background="@drawable/w_preview_fun" />
-  </FrameLayout>
-</LinearLayout><LinearLayout android:layout_width="match_parent" android:layout_height="16dp" android:orientation="horizontal" android:gravity="center_vertical">
-  <TextView android:layout_width="42dp" android:layout_height="wrap_content" android:text="Clean" android:textSize="11sp" android:textColor="@color/w_muted" />
-  <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="6dp" android:background="@drawable/w_preview_bar">
-    <FrameLayout android:layout_width="140dp" android:layout_height="6dp" android:background="@drawable/w_preview_clean" />
-  </FrameLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_preview_room">
+<FrameLayout android:layout_width="match_parent" android:layout_height="108dp" android:layout_gravity="bottom" android:background="@drawable/w_preview_floor" />
+<ImageView android:layout_width="54dp" android:layout_height="60dp" android:layout_gravity="end" android:layout_marginTop="14dp" android:layout_marginEnd="14dp" android:src="@drawable/pet_window_day" />
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:layout_marginTop="10dp" android:orientation="vertical">
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Miu" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/w_pet_ink" android:maxLines="1" />
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Young cat" android:textSize="12sp" android:textColor="@color/w_pet_soft" android:maxLines="1" />
 </LinearLayout>
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
-<TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:gravity="center" android:text="Feed" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_accent" android:background="@drawable/w_preview_pill" /><FrameLayout android:layout_width="6dp" android:layout_height="1dp" /><TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:gravity="center" android:text="Play" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_accent" android:background="@drawable/w_preview_pill" /><FrameLayout android:layout_width="6dp" android:layout_height="1dp" /><TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:gravity="center" android:text="Clean" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_accent" android:background="@drawable/w_preview_pill" /></LinearLayout>
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginTop="40dp" android:layout_marginBottom="74dp" android:scaleType="fitCenter" android:src="@drawable/pet_cat_young_happy" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:layout_marginStart="12dp" android:layout_marginEnd="12dp" android:layout_marginBottom="6dp" android:orientation="horizontal">
+  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
+    <FrameLayout android:layout_width="48dp" android:layout_height="48dp">
+      <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/pet_disc" android:tint="@color/w_pet_button" />
+      <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/pet_track" android:tint="#E09A0C" />
+      <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/pet_care_feed" />
+    </FrameLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Feed" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/w_pet_ink" android:maxLines="1" />
+  </LinearLayout>
+  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
+    <FrameLayout android:layout_width="48dp" android:layout_height="48dp">
+      <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/pet_disc" android:tint="@color/w_pet_button" />
+      <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/pet_track" android:tint="#3E7CC4" />
+      <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/pet_care_play" />
+    </FrameLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Play" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/w_pet_ink" android:maxLines="1" />
+  </LinearLayout>
+  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
+    <FrameLayout android:layout_width="48dp" android:layout_height="48dp">
+      <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/pet_disc" android:tint="@color/w_pet_button" />
+      <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/pet_track" android:tint="#2E9482" />
+      <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/pet_care_clean" />
+    </FrameLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Clean" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/w_pet_ink" android:maxLines="1" />
+  </LinearLayout>
 </LinearLayout>
+</FrameLayout>

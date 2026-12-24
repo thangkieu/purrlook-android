@@ -78,7 +78,7 @@ object PetConfig {
 
 /**
  * Your cat or dog. The needs are as they were at [savedAt]; [at] works out what they are now, since
- * Purrlook runs no timer. It never changes in place: each step gives back a new pet.
+ * Purr Widgets runs no timer. It never changes in place: each step gives back a new pet.
  */
 @Serializable
 data class Pet(
@@ -118,6 +118,14 @@ data class Pet(
         get() = when (stage) {
             Stage.Baby -> PetConfig.YOUNG_AT - careDays
             Stage.Young -> PetConfig.ADULT_AT - careDays
+            Stage.Adult -> null
+        }
+
+    /** How far it is through this stage, from 0 to 1, or null once adult. */
+    val grown: Float?
+        get() = when (stage) {
+            Stage.Baby -> careDays / PetConfig.YOUNG_AT.toFloat()
+            Stage.Young -> (careDays - PetConfig.YOUNG_AT) / (PetConfig.ADULT_AT - PetConfig.YOUNG_AT).toFloat()
             Stage.Adult -> null
         }
 
@@ -180,16 +188,6 @@ data class Pet(
         )
     }
 
-    /**
-     * What a tap on the smallest widget does, where the pet is the only thing to tap: the lowest need, or
-     * null to stroke it, once today is a care day and nothing is low.
-     */
-    fun smallTap(now: Long, zone: ZoneId): Care? {
-        val p = at(now)
-        val fine = minOf(p.food, p.fun_, p.clean) >= PetConfig.HAPPY_FROM
-        return if (fine && dayCounted && day == dateOf(now, zone)) null else mostNeeded(now)
-    }
-
     /** The move a tap started in the last few seconds before [now], or null once it's over. */
     fun justMoved(now: Long): PetMove? = lastMove.takeIf { now - lastMoveAt in 0 until PetConfig.JUST_TAPPED_MS }
 
@@ -199,8 +197,7 @@ data class Pet(
     /** Asleep after lunch. A pet that needs something stays up. */
     fun napping(now: Long, zone: ZoneId): Boolean {
         val p = at(now)
-        val low = p.food < PetConfig.HUNGRY_BELOW || p.clean < PetConfig.DIRTY_BELOW || p.fun_ < PetConfig.SAD_BELOW
-        return !low && Instant.ofEpochMilli(now).atZone(zone).hour in PetConfig.NAP_FROM until PetConfig.NAP_UNTIL
+        return Care.entries.none(p::low) && Instant.ofEpochMilli(now).atZone(zone).hour in PetConfig.NAP_FROM until PetConfig.NAP_UNTIL
     }
 
     /** Which picture shows at [now]: the first rule that fits. */
@@ -218,10 +215,24 @@ data class Pet(
         }
     }
 
+    /** How full the need behind a button was at [savedAt], from 0 to 100. */
+    fun level(what: Care): Double = when (what) {
+        Care.Feed -> food
+        Care.Play -> fun_
+        Care.Clean -> clean
+    }
+
+    /** Whether that need is low enough for the pet to look hungry, sad or dirty. */
+    fun low(what: Care): Boolean = level(what) < when (what) {
+        Care.Feed -> PetConfig.HUNGRY_BELOW
+        Care.Play -> PetConfig.SAD_BELOW
+        Care.Clean -> PetConfig.DIRTY_BELOW
+    }
+
     /** The button for the lowest need at [now]; food first when two are level. */
     fun mostNeeded(now: Long): Care {
         val p = at(now)
-        return listOf(Care.Feed to p.food, Care.Play to p.fun_, Care.Clean to p.clean).minBy { it.second }.first
+        return Care.entries.minBy(p::level)
     }
 
     private val config get() = PetConfig

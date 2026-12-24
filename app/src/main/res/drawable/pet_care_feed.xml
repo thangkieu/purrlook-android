@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Feed button: a bowl of food. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M15,23c0,-3 3,-3 3.5,-4.5 1.5,-2 3,-1 4,0 1,-2 3.5,-2 4.5,0 1.5,-1 4,0 4,2 2,0 2.5,1.5 2,2.5z" android:fillColor="#B5713C" android:strokeColor="#3E1C0A" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M13,23h22l-2.5,9.5h-17z" android:fillColor="#FFE9CF" android:strokeColor="#3E1C0A" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

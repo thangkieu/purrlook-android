@@ -22,7 +22,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import com.thangkieu.purrlook.R
 
-/** Purrlook's green, taken from the app icon (Jay's pick, Dec 22). */
+/** Purr Widgets' green, taken from the app icon (Jay's pick, Dec 22). */
 const val SEED = 0xFF355D43.toInt()
 
 /** The Purr suite's soft pastels, shared with Purrdo and Purr Journal. */
@@ -37,7 +37,7 @@ object Pastel {
 
 /**
  * The Purr suite's base (Purr Journal and Purrdo): a warm off-white ground, white cards, ink #33292B,
- * with Purrlook's own icon green as the one accent. Dark keeps the suite's blue-grey night.
+ * with Purr Widgets' own icon green as the one accent. Dark keeps the suite's blue-grey night.
  */
 fun purrColorScheme(@Suppress("UNUSED_PARAMETER") seedArgb: Int, dark: Boolean): ColorScheme =
     if (!dark) {

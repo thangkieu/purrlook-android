@@ -71,7 +71,7 @@ fun BackupSettings() {
             title = { Text("Backup found") },
             text = {
                 Text(
-                    "This Google account has a Purrlook backup from ${day(context, found.madeAt)}, made by another phone or an earlier install. " +
+                    "This Google account has a Purr Widgets backup from ${day(context, found.madeAt)}, made by another phone or an earlier install. " +
                         "Restoring it replaces the lists, places, photos, pets and lunar days on this phone.",
                 )
             },
@@ -183,7 +183,7 @@ fun BackupFileSettings() {
                 runCatching { export.launch("purrlook-backup-${LocalDate.now()}.zip") }
             }) { Text("Export") }
             OutlinedButton(enabled = status.busy == null, onClick = {
-                // Some file apps label a zip differently. Purrlook checks what's inside.
+                // Some file apps label a zip differently. Purr Widgets checks what's inside.
                 runCatching { import.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
             }) { Text("Import") }
         }
