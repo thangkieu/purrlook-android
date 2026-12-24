@@ -165,6 +165,8 @@ class PetWidgetTest {
         fun moving() = onMain { all().any { it.id == R.id.pet_move } }
         assertTrue("still before a tap", !moving())
         listOf("Feed" to "eating", "Play" to "playing", "Clean" to "happy").forEach { (button, word) ->
+            // Play sometimes hides the pet instead of moving it, but never after the box: that game has its own test.
+            if (button == "Play") runBlocking { Store.update(ctx) { st -> st.withPet(Species.Cat) { it.copy(lastMove = PetMove.Box) } } }
             val target = onMain {
                 var v: View? = all().firstOrNull { it.contentDescription?.startsWith("$button Miu") == true }
                 while (v != null && v !== view && !v.hasOnClickListeners()) v = v.parent as? View
