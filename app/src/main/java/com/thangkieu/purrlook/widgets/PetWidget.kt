@@ -63,6 +63,7 @@ import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backdrop
 import com.thangkieu.purrlook.core.Care
+import com.thangkieu.purrlook.core.Chase
 import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.Gifts
 import com.thangkieu.purrlook.core.Hiding
@@ -211,17 +212,10 @@ internal fun petLine(pet: Pet, now: Long, zone: ZoneId, short: Boolean = false):
     return "$kind · $left ${if (left == 1) "day" else "days"} to grow"
 }
 
-/** What a pet hides in. */
-private fun placeWord(species: Species): String = when (species) {
-    Species.Cat, Species.Dog -> "box"
-    Species.Marimo -> "cup"
-    Species.Fish -> "pot"
-}
-
 /** The line under the name during hide and seek. */
 internal fun hidingLine(pet: Pet, game: Hiding): String = when {
     game.found -> "You found me!"
-    game.looked.isEmpty() -> "Hiding! Tap a ${placeWord(pet.species)}"
+    game.looked.isEmpty() -> "Hiding! Tap a ${pet.species.hidesIn.word}"
     else -> "Not there. Try again"
 }
 
@@ -283,15 +277,15 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val solid = LocalPalette.current.solid
     // Glance draws at most 10 children in a box, back to front.
     Box(modifier = card, contentAlignment = Alignment.TopStart) {
-        val swims = p.species.inWater
-        if (solid) Furniture(plan, room, now, zone, rug = !swims && game == null)
+        val scene = p.species.home.scene
+        if (solid) Furniture(plan, room, now, zone, rug = scene == null && game == null)
         if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(shelf, room, solid) }
         if (game != null && places != null) {
             if (game.found) Sprite(p, mood, now, plan.popOut(places[game.place], size.width.value), size.width.value)
             else HidingPlaces(p, game, places)
         } else {
-            if (swims) At(plan.tank(), low = true) { Tank() }
-            Sprite(p, mood, now, if (swims) plan.inTank() else plan.pet, size.width.value)
+            if (scene != null) At(plan.home(scene), low = true) { OwnHome(scene) }
+            Sprite(p, mood, now, if (scene != null) plan.petIn(scene) else plan.pet, size.width.value)
         }
         // Smaller than the picture, which is empty at the sides and above the head. The pet moving shows the
         // tap worked; the usual ripple would flash a box around it.
@@ -340,7 +334,7 @@ private fun At(spot: Spot, low: Boolean = false, content: @Composable () -> Unit
 /** The boxes, cups or pots of hide and seek. The ones you looked in stand open. */
 @Composable
 private fun HidingPlaces(pet: Pet, game: Hiding, places: List<Spot>) {
-    val word = placeWord(pet.species)
+    val word = pet.species.hidesIn.word
     Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
         places.forEachIndexed { i, spot ->
             val open = i in game.looked
@@ -351,7 +345,7 @@ private fun HidingPlaces(pet: Pet, game: Hiding, places: List<Spot>) {
                     contentAlignment = Alignment.BottomCenter,
                 ) {
                     Image(
-                        provider = ImageProvider(PetArt.hidingPlace(pet.species, open)),
+                        provider = ImageProvider(PetArt.of(pet.species.hidesIn, open)),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = GlanceModifier.size(minOf(spot.w, spot.h).dp),
@@ -362,10 +356,10 @@ private fun HidingPlaces(pet: Pet, game: Hiding, places: List<Spot>) {
     }
 }
 
-/** The home of a pet that lives in water. It stands in the room, or on the plain card. */
+/** A home of the pet's own, such as the fish bowl. It stands in the room, or on the plain card. */
 @Composable
-private fun Tank() = Image(
-    provider = ImageProvider(R.drawable.pet_tank), contentDescription = null, contentScale = ContentScale.FillBounds,
+private fun OwnHome(scene: Scene) = Image(
+    provider = ImageProvider(scene.picture), contentDescription = null, contentScale = ContentScale.FillBounds,
     modifier = GlanceModifier.fillMaxSize(),
 )
 
@@ -446,6 +440,12 @@ private fun GrowthBar(grown: Float, width: Float, room: Room) {
     }
 }
 
+/** What the pet runs after, in widget_pet_play. */
+private fun chaseView(chase: Chase): Int = when (chase) {
+    Chase.Butterfly -> R.id.pet_butterfly
+    Chase.Bubble -> R.id.pet_bubble
+}
+
 /** The drawn move just after a tap. The launcher plays it once and it ends on a still pet. */
 private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<Int>, mood: Mood): RemoteViews {
     val views = RemoteViews(context.packageName, PetMoves.layout(move))
@@ -454,9 +454,7 @@ private fun moveViews(context: Context, pet: Pet, move: PetMove, frames: List<In
     frames.forEachIndexed { i, frame -> views.setImageViewResource(PetMoves.FRAME_VIEWS[i], frame) }
     views.setImageViewResource(R.id.pet_main, if (PetMoves.endsOnMood(move)) PetArt.of(pet.species, pet.stage, mood) else frames.last())
     if (move == PetMove.Run) {
-        val bubble = pet.species.inWater
-        views.setViewVisibility(R.id.pet_butterfly, if (bubble) View.GONE else View.VISIBLE)
-        views.setViewVisibility(R.id.pet_bubble, if (bubble) View.VISIBLE else View.GONE)
+        Chase.entries.forEach { views.setViewVisibility(chaseView(it), if (it == pet.species.chases) View.VISIBLE else View.GONE) }
     }
     return views
 }

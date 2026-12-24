@@ -51,7 +51,7 @@
         </FrameLayout>
     </FrameLayout>
     <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_chase_once">
-        <!-- The widget shows one of the two: the bubble is for a pet in water. -->
+        <!-- The widget shows the one its species chases: see Chase. -->
         <FrameLayout android:id="@+id/pet_butterfly" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_butterfly_once">
             <ImageView android:src="@drawable/pet_butterfly" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
         </FrameLayout>

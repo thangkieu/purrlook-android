@@ -1,5 +1,7 @@
 package com.thangkieu.purrlook.widgets
 
+import com.thangkieu.purrlook.R
+import com.thangkieu.purrlook.core.Home
 import com.thangkieu.purrlook.core.PetConfig
 
 /** How the Feed, Play and Clean buttons sit. */
@@ -44,16 +46,27 @@ internal data class PetPlan(
     val shelf: Spot?,
 )
 
-/** The size of the tank picture. */
-private const val TANK_SHAPE = 622f / 760f
+/**
+ * A home that stands in the room, with the pet in it. [shape] is the height of its [picture] for a width of 1, [petSize]
+ * the pet's size next to one out in the room, and [ground] how far up the picture the pet's feet are, from 0 to 1.
+ */
+internal data class Scene(val picture: Int, val shape: Float, val petSize: Float, val ground: Float)
 
-/** The tank of a pet that lives in water, where another pet would stand. */
-internal fun PetPlan.tank(): Spot = (pet.w * TANK_SHAPE).let { high -> Spot(pet.x, pet.bottom - high, pet.w, high) }
+/** Null for a pet that lives out in the room, on the rug. */
+internal val Home.scene: Scene?
+    get() = when (this) {
+        Home.Room -> null
+        Home.Bowl -> Scene(R.drawable.pet_tank, shape = 622f / 760f, petSize = 0.66f, ground = 0.13f)
+    }
 
-/** That pet's picture in its tank: smaller, and on the sand. */
-internal fun PetPlan.inTank(): Spot {
-    val side = pet.w * 0.66f
-    return Spot(pet.x + (pet.w - side) / 2, tank().bottom - tank().h * 0.13f - side, side, side)
+/** The pet's own home, where another pet would stand. */
+internal fun PetPlan.home(scene: Scene): Spot = (pet.w * scene.shape).let { high -> Spot(pet.x, pet.bottom - high, pet.w, high) }
+
+/** The pet's picture in its home. */
+internal fun PetPlan.petIn(scene: Scene): Spot {
+    val side = pet.w * scene.petSize
+    val home = home(scene)
+    return Spot(pet.x + (pet.w - side) / 2, home.bottom - home.h * scene.ground - side, side, side)
 }
 
 /**

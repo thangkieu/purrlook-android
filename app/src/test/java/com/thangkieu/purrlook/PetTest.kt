@@ -301,6 +301,17 @@ class PetTest {
         assertEquals(null, new.justMoved(noon + hour))
     }
 
+    /** Add new ones here if you like, but never change or take one out: a phone that has it saved couldn't read any of its settings. */
+    @Test fun savedNamesNeverChange() {
+        fun kept(names: List<String>, vararg saved: String) = assertEquals(emptyList<String>(), saved.toList() - names.toSet())
+        kept(Species.entries.map { it.name }, "Cat", "Dog", "Marimo", "Fish")
+        kept(PetMove.entries.map { it.name }, "Eat", "Snack", "Run", "Yarn", "Box", "Shake", "Bath", "Stroke", "Heart", "Stretch", "Grumble")
+        kept(
+            Gift.entries.map { it.name }, "Feather", "Shell", "Frangipani", "Button", "Bell", "Crane",
+            "NewYear", "Raya", "Deepavali", "MidAutumn", "Christmas", "National",
+        )
+    }
+
     @Test fun theSmallWidgetsButtonIsForTheLowestNeed() {
         assertEquals(Care.Play, pet(food = 50.0, fn = 20.0, clean = 30.0).mostNeeded(noon))
         assertEquals(Care.Feed, pet(food = 30.0, fn = 30.0, clean = 30.0).mostNeeded(noon))
