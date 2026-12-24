@@ -64,6 +64,7 @@ import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backdrop
 import com.thangkieu.purrlook.core.Care
 import com.thangkieu.purrlook.core.Chase
+import com.thangkieu.purrlook.core.Festival
 import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.Gifts
 import com.thangkieu.purrlook.core.Hiding
@@ -224,13 +225,13 @@ private val moodWords = mapOf(
     Mood.Sleeping to "asleep", Mood.Eating to "eating", Mood.Playing to "playing", Mood.Dirty to "dirty",
 )
 
-/** The colours of the room and what's in it. The dark ones are also for the night. */
-private class Room(p: Palette) {
-    val wall = if (p.solid) p.pair(Color(0xFFDDD7F0), Color(0xFF37325A)) else p.background
-    val floor = p.pair(Color(0xFFC6BBE4), Color(0xFF2A2546))
-    val skirting = p.pair(Color(0xFFB1A4D6), Color(0xFF4D4677))
-    val rug = p.pair(Color(0xFFF3DFE3), Color(0xFF5B4A78))
-    val rugEdge = p.pair(Color(0xFFE3BFC8), Color(0xFF75608F))
+/** The colours of the room and what's in it, dressed up in [decor] at a holiday. The dark ones are also for the night. */
+private class Room(p: Palette, val decor: Decor?) {
+    val wall = if (p.solid) p.pair(decor?.wall ?: Color(0xFFDDD7F0), Color(0xFF37325A)) else p.background
+    val floor = p.pair(decor?.floor ?: Color(0xFFC6BBE4), Color(0xFF2A2546))
+    val skirting = p.pair(decor?.skirting ?: Color(0xFFB1A4D6), Color(0xFF4D4677))
+    val rug = p.pair(decor?.rug?.first ?: Color(0xFFF3DFE3), decor?.rug?.second ?: Color(0xFF5B4A78))
+    val rugEdge = p.pair(decor?.rugEdge?.first ?: Color(0xFFE3BFC8), decor?.rugEdge?.second ?: Color(0xFF75608F))
     val shelf = p.pair(Color(0xFFA87B55), Color(0xFF7C5B4A))
     val ink = p.pair(Color(0xFF2A2140), Color(0xFFF3EFFF))
     val soft = p.pair(Color(0xFF554B70), Color(0xFFC5BCE4))
@@ -252,7 +253,10 @@ private class Room(p: Palette) {
 private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     val size = LocalSize.current
     val pet = state.petFor(widgetId)
-    val room = Room(LocalPalette.current)
+    val zone = ZoneId.systemDefault()
+    val solid = LocalPalette.current.solid
+    val festival = if (solid && state.styleFor(widgetId).festive) Festival.on(Instant.ofEpochMilli(now).atZone(zone).toLocalDate()) else null
+    val room = Room(LocalPalette.current, festival?.decor)
     val card = GlanceModifier.fillMaxSize().background(room.wall).cornerRadius(24.dp)
     if (pet == null) {
         Column(modifier = card.padding(12.dp)) {
@@ -264,7 +268,6 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
         }
         return
     }
-    val zone = ZoneId.systemDefault()
     val p = pet.at(now)
     val mood = pet.mood(now, zone)
     val plan = petPlan(size.width.value, size.height.value, textScale())
@@ -274,17 +277,16 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     // Out of the way while the pet moves or hides.
     val gift = if (pet.justMoved(now) == null && game == null) Gifts.waiting(state, pet.species, now, zone) else null
     val shelf = Gifts.latest(state, 3)
-    val solid = LocalPalette.current.solid
     // Glance draws at most 10 children in a box, back to front.
     Box(modifier = card, contentAlignment = Alignment.TopStart) {
         val scene = p.species.home.scene
-        if (solid) Furniture(plan, room, now, zone, rug = scene == null && game == null)
+        if (solid) Furniture(plan, room, now, zone, rug = scene == null && game == null, corner = game == null && plan.cornerShows(scene))
         if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(shelf, room, solid) }
         if (game != null && places != null) {
             if (game.found) Sprite(p, mood, now, plan.popOut(places[game.place], size.width.value), size.width.value)
             else HidingPlaces(p, game, places)
         } else {
-            if (scene != null) At(plan.home(scene), low = true) { OwnHome(scene) }
+            if (scene != null) At(plan.home(scene), low = true) { OwnHome(scene, room.decor) }
             Sprite(p, mood, now, if (scene != null) plan.petIn(scene) else plan.pet, size.width.value)
         }
         // Smaller than the picture, which is empty at the sides and above the head. The pet moving shows the
@@ -358,14 +360,21 @@ private fun HidingPlaces(pet: Pet, game: Hiding, places: List<Spot>) {
 
 /** A home of the pet's own, such as the fish bowl. It stands in the room, or on the plain card. */
 @Composable
-private fun OwnHome(scene: Scene) = Image(
-    provider = ImageProvider(scene.picture), contentDescription = null, contentScale = ContentScale.FillBounds,
+private fun OwnHome(scene: Scene, decor: Decor?) {
+    Filling(scene.picture)
+    if (decor != null && scene.picture == R.drawable.pet_tank) Filling(decor.onBowl)
+}
+
+/** A picture stretched over the whole of its place. */
+@Composable
+private fun Filling(picture: Int) = Image(
+    provider = ImageProvider(picture), contentDescription = null, contentScale = ContentScale.FillBounds,
     modifier = GlanceModifier.fillMaxSize(),
 )
 
-/** The floor, the [rug] under the pet and the window. */
+/** The floor, the [rug] under the pet, the window and a holiday's decorations. [corner] is whether its big piece has room. */
 @Composable
-private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId, rug: Boolean) {
+private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId, rug: Boolean, corner: Boolean) {
     val width = LocalSize.current.width.value
     val height = LocalSize.current.height.value
     Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
@@ -375,6 +384,18 @@ private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId, rug: B
                 Spacer(GlanceModifier.fillMaxWidth().defaultWeight().background(room.floor))
             }
         }
+        val decor = room.decor
+        if (decor != null) {
+            Box(modifier = GlanceModifier.fillMaxSize().padding(top = plan.string.dp), contentAlignment = Alignment.TopStart) {
+                Image(
+                    provider = ImageProvider(LocalPalette.current.picture(decor.string)),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = GlanceModifier.fillMaxWidth().height(48.dp),
+                )
+            }
+            if (corner && plan.corner != null) At(plan.corner, low = true) { Filling(LocalPalette.current.picture(decor.onFloor)) }
+        }
         if (rug) {
             val side = plan.pet.w
             val edge = Spot(plan.pet.x + side * 0.08f, plan.pet.bottom - side * 0.14f, side * 0.84f, side * 0.17f)
@@ -383,13 +404,10 @@ private fun Furniture(plan: PetPlan, room: Room, now: Long, zone: ZoneId, rug: B
         }
         if (plan.window != null) {
             val hour = Instant.ofEpochMilli(now).atZone(zone).hour
+            val day = hour in 7 until 19
             At(plan.window) {
-                Image(
-                    provider = ImageProvider(if (hour in 7 until 19) R.drawable.pet_window_day else R.drawable.pet_window_night),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = GlanceModifier.fillMaxSize(),
-                )
+                Filling(if (day) R.drawable.pet_window_day else R.drawable.pet_window_night)
+                if (decor != null) Filling(if (day) decor.onWindow.first else decor.onWindow.second)
             }
         }
     }

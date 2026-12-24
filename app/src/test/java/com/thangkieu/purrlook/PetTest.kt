@@ -2,6 +2,7 @@ package com.thangkieu.purrlook
 
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Care
+import com.thangkieu.purrlook.core.Festival
 import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.Gifts
 import com.thangkieu.purrlook.core.Hiding
@@ -251,6 +252,18 @@ class PetTest {
         assertEquals(mapOf(Gift.Christmas to 1), st.gifts)
         assertEquals(null, Gifts.waiting(st, Species.Cat, at(2026, 12, 26, 9), zone))
         assertEquals(Gift.Christmas, Gifts.waiting(st, Species.Cat, at(2027, 12, 25, 9), zone))
+    }
+
+    @Test fun theRoomIsDecoratedFromAWeekBeforeChristmasToNewYearsDay() {
+        fun on(y: Int, m: Int, d: Int) = Festival.on(LocalDate.of(y, m, d))
+        assertEquals(null, on(2026, 12, 17))
+        assertEquals(Festival.Christmas, on(2026, 12, 18))
+        assertEquals(Festival.Christmas, on(2026, 12, 25))
+        assertEquals(Festival.Christmas, on(2027, 1, 1))
+        assertEquals(null, on(2027, 1, 2))
+        assertEquals(null, on(2027, 2, 6))
+        // The treat keeps its own, shorter days.
+        assertEquals(null, Gifts.holiday(LocalDate.of(2026, 12, 18)))
     }
 
     @Test fun aCareDayNeedsAFeedAndAPlayOrCleanOnTheSameDay() {

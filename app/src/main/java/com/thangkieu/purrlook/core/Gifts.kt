@@ -31,7 +31,8 @@ object Gifts {
         LocalDate.of(2027, 10, 28) to Gift.Deepavali,
     )
 
-    private fun startsOn(date: LocalDate): Gift? {
+    /** The treat of the holiday that falls on [date] itself. */
+    internal fun startsOn(date: LocalDate): Gift? {
         announced.firstOrNull { it.first == date }?.let { return it.second }
         if (date.monthValue == 12 && date.dayOfMonth == 25) return Gift.Christmas
         if (date.monthValue == 8 && date.dayOfMonth == 9) return Gift.National

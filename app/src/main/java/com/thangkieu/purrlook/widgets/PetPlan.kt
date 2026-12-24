@@ -44,6 +44,10 @@ internal data class PetPlan(
     val gift: Spot,
     val window: Spot?,
     val shelf: Spot?,
+    /** Top of what's strung across the wall at a holiday: under the name, or under the shelf. */
+    val string: Float,
+    /** Where a holiday's big piece stands, against the wall. Null where the pet or the buttons need the space. */
+    val corner: Spot? = null,
 )
 
 /**
@@ -61,6 +65,9 @@ internal val Home.scene: Scene?
 
 /** The pet's own home, where another pet would stand. */
 internal fun PetPlan.home(scene: Scene): Spot = (pet.w * scene.shape).let { high -> Spot(pet.x, pet.bottom - high, pet.w, high) }
+
+/** Whether a holiday's big piece shows enough beside the pet's own home, which hides more than the pet alone. */
+internal fun PetPlan.cornerShows(scene: Scene?): Boolean = corner != null && (scene == null || home(scene).x - corner.x >= corner.w * 0.45f)
 
 /** The pet's picture in its home. */
 internal fun PetPlan.petIn(scene: Scene): Spot {
@@ -126,6 +133,14 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
     fun box(x: Float, bottom: Float, side: Float) = Spot(x, h - bottom - side, side, side)
     fun giftSpot(x: Float, bottom: Float) = Spot(x, h - bottom - GIFT, GIFT, GIFT)
     fun floorUnder(pet: Spot) = pet.bottom - pet.h * 0.26f
+    // Without the line under it, the name ends sooner.
+    val underName = 12f + 22f * text
+    /** Its foot is a little in front of the wall. It gets smaller rather than reach what's above, [top]. */
+    fun cornerSpot(pet: Spot, x: Float, top: Float, most: Float): Spot? {
+        val bottom = minOf(floorUnder(pet) + 20f, pet.bottom)
+        val high = minOf(most, bottom - top)
+        return if (high < 56f) null else Spot(x, bottom - high, high / 1.2f, high)
+    }
 
     return when (cares) {
         Cares.One -> {
@@ -133,7 +148,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             PetPlan(
                 cares, Spot(w - RING - 8f, 8f, RING, RING), pet, floorUnder(pet),
                 Spot(14f, 0f, w - RING - 24f, RING), line = false, growth = null,
-                gift = giftSpot(w - GIFT - 2f, 2f), window = null, shelf = null,
+                gift = giftSpot(w - GIFT - 2f, 2f), window = null, shelf = null, string = underName,
             )
         }
         Cares.Column -> {
@@ -144,7 +159,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             val pet = box((room - side) / 3, 4f, side)
             PetPlan(
                 cares, buttons, pet, floorUnder(pet), Spot(14f, 0f, room - 14f, RING), line = false, growth = null,
-                gift = giftSpot(minOf(room - GIFT, pet.x + side * 0.85f), 2f), window = null, shelf = null,
+                gift = giftSpot(minOf(room - GIFT, pet.x + side * 0.85f), 2f), window = null, shelf = null, string = underName,
             )
         }
         Cares.Beside -> {
@@ -158,7 +173,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             PetPlan(
                 cares, Spot(x, h - 8f - buttonsH, buttonsW, buttonsH), pet, floorUnder(pet),
                 Spot(x, 0f, w - x - 10f, minOf(maxOf(RING, head), h - 8f - buttonsH)), line = h >= head + RING + 8f, growth = null,
-                gift = giftSpot(side - 40f, 2f), window = null, shelf = null,
+                gift = giftSpot(side - 40f, 2f), window = null, shelf = null, string = head,
             )
         }
         Cares.Row -> {
@@ -169,7 +184,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             PetPlan(
                 cares, Spot(5f, h - 8f - RING, w - 10f, RING), pet, floorUnder(pet),
                 nameSpot(14f, w - 8f), line = true, growth = null,
-                gift = giftSpot(w - GIFT - 2f, under - 2f), window = null, shelf = shelf,
+                gift = giftSpot(w - GIFT - 2f, under - 2f), window = null, shelf = shelf, string = top + 4f,
             )
         }
         Cares.NamedRow -> {
@@ -183,6 +198,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
                 cares, Spot(12f, h - 6f - RING - word, w - 24f, RING + word), pet, floorUnder(pet),
                 nameSpot(14f, window.x - 6f), line = true, growth = null,
                 gift = giftSpot(minOf(w - GIFT - 4f, pet.x + side * 0.86f), under), window = window, shelf = shelf,
+                string = top + 4f, corner = cornerSpot(pet, 0f, top, 94f),
             )
         }
         Cares.Pills -> {
@@ -193,7 +209,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
             val pet = box(0f, 4f, side)
             PetPlan(
                 cares, buttons, pet, floorUnder(pet), nameSpot(14f, window?.let { it.x - 6f } ?: (w - 10f)), line = true, growth = null,
-                gift = giftSpot(buttons.x - GIFT, 4f), window = window, shelf = null,
+                gift = giftSpot(buttons.x - GIFT, 4f), window = window, shelf = null, string = head + 2f,
             )
         }
         Cares.PillRow -> {
@@ -206,6 +222,7 @@ internal fun petPlan(w: Float, h: Float, text: Float): PetPlan {
                 cares, Spot(10f, h - 10f - RING, w - 20f, RING), pet, floorUnder(pet),
                 nameSpot(14f, window.x - 6f), line = true, growth = Spot(14f, head + 3f, SHELF_W, 6f),
                 gift = giftSpot(minOf(w - GIFT - 4f, pet.x + side * 0.92f), under), window = window, shelf = shelf,
+                string = shelf.bottom + 4f, corner = cornerSpot(pet, 2f, shelf.bottom + 4f, 115f),
             )
         }
     }
