@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bubble a pet in water chases in Play, where it lands: over the head of the pet in the playing picture. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#BFE4F6" android:strokeColor="#4A2208" android:strokeWidth="1.7" android:pathData="M42.8,15 a7.2,7.2 0 1,0 14.4,0 a7.2,7.2 0 1,0 -14.4,0 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M45.7,12.2 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0 Z" />
+</vector>

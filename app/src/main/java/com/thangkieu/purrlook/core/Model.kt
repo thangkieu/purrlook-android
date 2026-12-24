@@ -55,7 +55,7 @@ data class AppState(
     /** The game and score on each tic-tac-toe widget, by widget id. */
     val games: Map<Int, TicTacToe> = emptyMap(),
 
-    /** Your cat and your dog. They live here, not in a widget, so removing a widget keeps them. */
+    /** Your pets, one of each kind at most. They live here, not in a widget, so removing a widget keeps them. */
     val pets: Map<Species, Pet> = emptyMap(),
     /** The album: how many of each gift you've picked up from your pets. */
     val gifts: Map<Gift, Int> = emptyMap(),

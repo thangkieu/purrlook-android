@@ -14,8 +14,10 @@ import android.widget.TextView
 import androidx.glance.appwidget.updateAll
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thangkieu.purrlook.core.Pet
+import com.thangkieu.purrlook.core.PetMove
 import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.widgets.PetClock
 import com.thangkieu.purrlook.widgets.PetWidget
 import com.thangkieu.purrlook.widgets.PetWidgetReceiver
 import kotlinx.coroutines.runBlocking
@@ -186,6 +188,21 @@ class PetWidgetTest {
         assertTrue("Feed takes a tap", onMain { feed?.performClick() == true })
         assertTrue("it moves", waitFor("move") { onMain { all().any { it.id == R.id.pet_move } } })
         assertTrue("eating picture", names().contains("Miu, eating"))
+    }
+
+    @Test
+    fun aMarimoChasesABubbleNotAButterfly() {
+        place(300, 340, food = 60.0, species = Species.Marimo)
+        assertTrue("large widget never showed", waitFor("large") { "Play" in texts() })
+        // Play picks one of its moves at random, so this starts the run itself.
+        runBlocking {
+            Store.update(ctx) { st -> st.withPet(Species.Marimo) { it.copy(lastMove = PetMove.Run, lastMoveAt = System.currentTimeMillis()) } }
+            PetClock.touch()
+            PetWidget().updateAll(ctx)
+        }
+        assertTrue("the bubble shows", waitFor("bubble") { onMain { all().any { it.id == R.id.pet_bubble } } })
+        assertTrue("no butterfly", onMain { all().none { it.id == R.id.pet_butterfly } })
+        assertTrue("playing picture", "Miu, playing" in names())
     }
 
     @Test

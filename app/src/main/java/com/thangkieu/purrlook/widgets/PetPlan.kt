@@ -42,6 +42,18 @@ internal data class PetPlan(
     val shelf: Spot?,
 )
 
+/** The size of the tank picture. */
+private const val TANK_SHAPE = 622f / 760f
+
+/** The tank of a pet that lives in water, where another pet would stand. */
+internal fun PetPlan.tank(): Spot = (pet.w * TANK_SHAPE).let { high -> Spot(pet.x, pet.bottom - high, pet.w, high) }
+
+/** That pet's picture in its tank: smaller, and on the sand. */
+internal fun PetPlan.inTank(): Spot {
+    val side = pet.w * 0.66f
+    return Spot(pet.x + (pet.w - side) / 2, tank().bottom - tank().h * 0.13f - side, side, side)
+}
+
 /** A button's tap target, and the ring drawn in it. */
 internal const val RING = 48f
 private const val GIFT = 48f

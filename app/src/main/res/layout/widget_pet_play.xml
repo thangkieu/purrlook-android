@@ -50,8 +50,12 @@
             </FrameLayout>
         </FrameLayout>
     </FrameLayout>
-    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_butterfly_once">
-        <ImageView android:src="@drawable/pet_butterfly" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_chase_once">
+        <!-- The widget shows one of the two: the bubble is for a pet in water. -->
+        <FrameLayout android:id="@+id/pet_butterfly" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_butterfly_once">
+            <ImageView android:src="@drawable/pet_butterfly" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
+        </FrameLayout>
+        <ImageView android:id="@+id/pet_bubble" android:visibility="gone" android:src="@drawable/pet_bubble" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />
     </FrameLayout>
     <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false" android:layoutAnimation="@anim/pet_rest_play_once">
         <ImageView android:id="@+id/pet_main" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitCenter" />

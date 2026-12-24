@@ -13,13 +13,16 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -65,7 +68,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
- * Setup for the pet widget: a cat or a dog, and its name. One of each at most; picking one you already
+ * Setup for the pet widget: which kind, and its name. One of each at most; picking one you already
  * have brings it back as it is, the name box renames it, and Start over makes it a baby again.
  */
 class PetSetupActivity : ComponentActivity() {
@@ -148,11 +151,11 @@ private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -
                 modifier = Modifier.padding(top = 20.dp).pointerInput(Unit) { detectTapGestures { titleTaps++ } },
             )
             Text(
-                "Pick a cat or a dog and give it a name. It lives in Purr Widgets, so removing the widget keeps it, and adding it again brings it back.",
+                "Pick a pet and give it a name. It lives in Purr Widgets, so removing the widget keeps it, and adding it again brings it back.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Species.entries.forEach { s ->
                     val pet = state.pets[s]
                     val on = s == species
@@ -160,20 +163,21 @@ private fun PetSetup(widgetId: Int, state: AppState, onChange: (Species, (Pet) -
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         border = if (on) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.weight(1f).clickable { species = s },
+                        modifier = Modifier.weight(1f).fillMaxHeight().clickable { species = s },
                     ) {
-                        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             val stage = pet?.stage ?: Stage.Baby
                             Image(
                                 painterResource(PetArt.of(s, stage, Mood.Neutral)),
                                 contentDescription = null,
-                                modifier = Modifier.size(96.dp),
+                                modifier = Modifier.widthIn(max = 96.dp).fillMaxWidth().aspectRatio(1f),
                             )
                             Text(pet?.name ?: s.label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                             Text(
                                 if (pet == null) "New" else "${pet.stage.label} ${s.label.lowercase()}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
                             )
                         }
                     }
