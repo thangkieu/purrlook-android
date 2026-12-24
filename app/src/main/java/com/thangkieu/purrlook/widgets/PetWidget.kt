@@ -253,11 +253,12 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
         if (solid) Furniture(plan, room, now, zone)
         if (plan.shelf != null && (solid || shelf.isNotEmpty())) At(plan.shelf) { GiftShelf(shelf, room, solid) }
         Sprite(p, mood, now, plan.pet, size.width.value)
-        // Smaller than the picture, which is empty at the sides and above the head.
+        // Smaller than the picture, which is empty at the sides and above the head. The pet moving shows the
+        // tap worked; the usual ripple would flash a box around it.
         val side = plan.pet.w
         At(Spot(plan.pet.x + side * 0.1f, plan.pet.y + side * 0.2f, side * 0.8f, side * 0.8f), low = true) {
             Box(
-                modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<StrokeCallback>())
+                modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<StrokeCallback>(), rippleOverride = R.drawable.no_ripple)
                     .semantics { contentDescription = "Stroke ${pet.name}" },
             ) {}
         }
@@ -267,7 +268,7 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
         if (gift != null) {
             At(plan.gift, low = true) {
                 Box(
-                    modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<GiftCallback>())
+                    modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<GiftCallback>(), rippleOverride = R.drawable.no_ripple)
                         .semantics { contentDescription = "Pick up the ${gift.label}" },
                     contentAlignment = Alignment.BottomCenter,
                 ) {
