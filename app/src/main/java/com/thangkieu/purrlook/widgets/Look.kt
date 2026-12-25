@@ -69,15 +69,7 @@ class Palette(private val mode: ThemeMode, private val backdrop: Backdrop = Back
         ThemeMode.Light -> ColorProvider(light)
         ThemeMode.Dark -> ColorProvider(dark)
     }
-    /** The version of a [drawing] that goes with this widget's look. */
-    internal fun picture(drawing: Drawing): Int = when (mode) {
-        ThemeMode.System -> drawing.phone
-        ThemeMode.Light -> drawing.light
-        ThemeMode.Dark -> drawing.dark
-    }
     val background = of(cardColor(false, backdrop), cardColor(true, backdrop))
-    /** Whether the wallpaper stays hidden, so the pet widget can draw a room of its own. */
-    val solid = backdrop == Backdrop.Solid
     val text = of(Role.Text)
     val muted = of(Role.Muted)
     val up = of(Role.Up)

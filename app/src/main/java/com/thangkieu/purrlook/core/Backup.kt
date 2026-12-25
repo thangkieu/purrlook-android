@@ -1,6 +1,7 @@
 package com.thangkieu.purrlook.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /**
  * What a Google Drive backup holds: the choices you made, listed one by one, so a new field in
@@ -24,9 +25,10 @@ data class Backup(
     val slideAuto: Boolean = true,
     val shuffle: Boolean = false,
     val fill: Boolean = true,
-    val pets: Map<Species, Pet> = emptyMap(),
-    val gifts: Map<Gift, Int> = emptyMap(),
-    val treatYear: Map<Gift, Int> = emptyMap(),
+    /** From the former pet widget, passed on untouched. Purr Pet imports these three fields, so never rename them. */
+    val pets: JsonObject = JsonObject(emptyMap()),
+    val gifts: JsonObject = JsonObject(emptyMap()),
+    val treatYear: JsonObject = JsonObject(emptyMap()),
     val chaySet: ChaySet = ChaySet.Off,
     val chayDays: List<Int> = emptyList(),
     val chayEve: Boolean = true,

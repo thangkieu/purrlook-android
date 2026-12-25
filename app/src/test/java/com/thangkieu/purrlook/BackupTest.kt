@@ -3,10 +3,7 @@ package com.thangkieu.purrlook
 import com.thangkieu.purrlook.core.Album
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backup
-import com.thangkieu.purrlook.core.Gift
-import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.Place
-import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Watchlist
 import com.thangkieu.purrlook.data.Account
 import com.thangkieu.purrlook.data.BackupJson
@@ -20,6 +17,8 @@ import com.thangkieu.purrlook.data.VaultFile
 import com.thangkieu.purrlook.data.WrongPassword
 import com.thangkieu.purrlook.data.ZipBackup
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,15 +60,17 @@ class BackupTest {
         fun names() = files.values.map { it.first.name }.sorted()
     }
 
+    private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
+
     private val state = AppState(
         watchlists = listOf(Watchlist("a", "US", listOf("VOO"))),
         ltaKey = "secret-key",
         nearLat = 1.3, nearLon = 103.8,
         places = listOf(Place("p", "Home")),
         albums = listOf(Album("fav", "Favourites", listOf("one.jpg", "two.jpg"))),
-        pets = mapOf(Species.Cat to Pet(Species.Cat, "Mimi", careDays = 9)),
-        gifts = mapOf(Gift.Bell to 2, Gift.Christmas to 1),
-        treatYear = mapOf(Gift.Christmas to 2026),
+        pets = json("""{"Cat":{"species":"Cat","name":"Mimi","careDays":9,"savedAt":5,"goodDays":["2026-12-24"]}}"""),
+        gifts = json("""{"Bell":2,"Christmas":1}"""),
+        treatYear = json("""{"Christmas":2026}"""),
         widgetAlbum = mapOf(4 to "fav"),
     )
 
@@ -101,6 +102,23 @@ class BackupTest {
         assertEquals(state.treatYear, after.treatYear)
         assertEquals("mine", after.ltaKey)
         assertEquals(mapOf(9 to "fav"), after.widgetAlbum)
+    }
+
+    /** Phones and backups from before the pet widget moved to Purr Pet still open, and what they hold can still go there. */
+    @Test fun thePetsOfOlderVersionsArePassedOnUntouched() {
+        val pets = """{"Cat":{"species":"Cat","name":"Mimi","careDays":9,"lastMove":"Stroke","lastGift":"Bell","hiding":null},"Marimo":{"species":"Marimo","name":"Bo"}}"""
+        val rest = """"pets":$pets,"gifts":{"Bell":2,"Christmas":1},"treatYear":{"Christmas":2026}"""
+        val saved = BackupJson.json.decodeFromString(
+            AppState.serializer(),
+            """{$rest,"widgetPet":{"7":"Cat"},"widgetStyle":{"7":{"frosted":true,"festive":false}}}""",
+        ).migrated()
+        val old = BackupJson.read("""{"version":1,"install":"old","madeAt":5,$rest}""")
+        for (state in listOf(saved, old.over(AppState(), emptySet()))) {
+            val out = json(String(BackupJson.write(Backup.of(state, "new", 6))))
+            assertEquals(json(pets), out["pets"])
+            assertEquals(json("""{"Bell":2,"Christmas":1}"""), out["gifts"])
+            assertEquals(json("""{"Christmas":2026}"""), out["treatYear"])
+        }
     }
 
     @Test fun nothingInDriveCanBeReadWithoutThePassword() = runBlocking {

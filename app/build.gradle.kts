@@ -45,53 +45,6 @@ android {
     }
 }
 
-/**
- * Lists the pet pictures, pet_<species>_<age>_<picture>.webp, as Kotlin code for PetArt. An age counts as drawn once
- * its files are there. The build stops if one lacks a picture that another age has.
- */
-@CacheableTask
-abstract class PetPicturesTask : DefaultTask() {
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val pictures: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val out: DirectoryProperty
-
-    @TaskAction
-    fun write() {
-        val name = Regex("pet_([a-z]+_(?:baby|young|adult))_([a-z0-9_]+)\\.webp")
-        val ages = pictures.files.mapNotNull { name.matchEntire(it.name)?.destructured }
-            .groupBy({ (age) -> age }, { (_, picture) -> picture }).toSortedMap()
-        val whole = ages.values.flatten().toSortedSet()
-        val missing = ages.flatMap { (age, has) -> (whole - has.toSet()).map { "pet_${age}_$it.webp" } }
-        if (missing.isNotEmpty()) throw GradleException("Pet pictures missing from drawable-nodpi: ${missing.joinToString()}")
-        val code = buildString {
-            appendLine("package com.thangkieu.purrlook.widgets\n\nimport com.thangkieu.purrlook.R\n")
-            appendLine("/** Every pet picture, by species and age, then by name. Made by the build from the files. */")
-            appendLine("internal object PetPictures {\n    val all: Map<String, Map<String, Int>> = mapOf(")
-            ages.keys.forEach { appendLine("        \"$it\" to $it(),") }
-            appendLine("    )")
-            // A function for each age, since Java limits how long one can be.
-            ages.forEach { (age, has) ->
-                appendLine("\n    private fun $age() = mapOf(")
-                has.sorted().forEach { appendLine("        \"$it\" to R.drawable.pet_${age}_$it,") }
-                appendLine("    )")
-            }
-            appendLine("}")
-        }
-        out.file("com/thangkieu/purrlook/widgets/PetPictures.kt").get().asFile.apply { parentFile.mkdirs() }.writeText(code)
-    }
-}
-
-val petPictures = tasks.register<PetPicturesTask>("petPictures") {
-    pictures.from(fileTree("src/main/res/drawable-nodpi") { include("pet_*.webp") })
-}
-
-androidComponents {
-    onVariants { it.sources.java?.addGeneratedSourceDirectory(petPictures, PetPicturesTask::out) }
-}
-
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)

@@ -10,8 +10,6 @@ Home-screen widgets for Android: your stocks, your photos, and the next buses wh
 
 - **Tic-tac-toe:** a game played on the widget itself. Choose the phone (easy plays at random, hard never loses) or 2 players when you add it, and change it later in the widget's settings, which starts a new game and clears the score. Against the phone you are X. The starting player alternates each game, and each widget keeps its own game and score. The Board setting also offers 6 × 6, where 4 in a row wins. It needs a 4×4 widget or bigger, so its squares stay large enough to tap; on a smaller one it asks you to resize. There, easy misses some of your threes and hard plans several moves ahead. Whoever starts on 6 × 6 can force a win, so against hard you always start.
 
-- **Pet:** a small pet, such as a cat, a dog or a marimo (a little moss ball), that lives on the home screen. Tap Feed, Play or Clean, whose rings show how full each need is, or tap the pet to stroke it; it then asks how you are. When it has a gift for you, a bubble over the gift says to tap it, which puts it in the album. Now and then Play starts a game of hide and seek: tap the box, cup or pot you think it hides in. Pets that live in water have a fish bowl. Every size from 2×2 to 4×4 has its own layout, and the taller ones add a shelf with the last gifts it brought you. From 18 December to 1 January the room is decorated for Christmas; a switch in the pet's settings turns that off.
-
 **Widget setup:** adding a stocks, photo, trains-and-buses or tic-tac-toe widget opens its setup screen, and holding the widget and choosing its settings opens it again. It has a preview, a carousel to pick the list, album, place or opponent, and the widget's own style: for photos, Fit (Fill or Whole photo), Next photo (On tap or Every 12 s) and Order (Shuffle or As added); for stocks, buses and tic-tac-toe, Look (Phone, Light or Dark) and Background (Solid or See-through). The Photos tab's switches set where a new photo widget starts.
 
 The app and the widgets follow a Light, Dark or System theme you pick in Settings (the gear on each screen). The look follows the design page: a warm off-white ground, white cards with rounded corners, one teal accent, Space Grotesk for titles and big numbers and Inter for text (both under the SIL Open Font License, in `app/src/main/assets/licenses`). Up is blue with ▲ and down is orange with ▼.
@@ -20,7 +18,7 @@ Widgets update about every 15 minutes (Android's shortest interval), and the ↻
 
 Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore.
 
-**Google Drive backup:** sign in with Google in Settings. Once a day, if anything changed, Purr Widgets saves your watchlists, places, favourite buses, photo albums, pets, vegetarian days, lunar events and theme to its own hidden folder in your Drive; its permission covers that folder and nothing else in the Drive. Everything in it is locked on the phone (AES-256-GCM, with a key made from your password by PBKDF2) before it goes to Drive. You choose the password when you sign in, and nobody can reset it: if you forget it and lose the phone, the backup can't be opened. Settings also has switches for Auto Backup and for backing up over Wi-Fi only, and buttons to back up now, restore one of the latest 3 backups, change the password, sign out, and delete all backups. The LTA key, the widgets on the home screen and the tic-tac-toe scores aren't in it. If the account already holds a backup from another phone or an earlier install, Purr Widgets asks before replacing it. It works only in builds whose signing key is registered for `com.thangkieu.purrlook` in the Google Cloud project. How each part behaves is written up for all Purr apps in [docs/drive-backup-spec.md](docs/drive-backup-spec.md).
+**Google Drive backup:** sign in with Google in Settings. Once a day, if anything changed, Purr Widgets saves your watchlists, places, favourite buses, photo albums, vegetarian days, lunar events and theme to its own hidden folder in your Drive; its permission covers that folder and nothing else in the Drive. Everything in it is locked on the phone (AES-256-GCM, with a key made from your password by PBKDF2) before it goes to Drive. You choose the password when you sign in, and nobody can reset it: if you forget it and lose the phone, the backup can't be opened. Settings also has switches for Auto Backup and for backing up over Wi-Fi only, and buttons to back up now, restore one of the latest 3 backups, change the password, sign out, and delete all backups. The LTA key, the widgets on the home screen and the tic-tac-toe scores aren't in it. If the account already holds a backup from another phone or an earlier install, Purr Widgets asks before replacing it. It works only in builds whose signing key is registered for `com.thangkieu.purrlook` in the Google Cloud project. How each part behaves is written up for all Purr apps in [docs/drive-backup-spec.md](docs/drive-backup-spec.md).
 
 **Backup file:** Export in Settings saves the same things as one zip, photos included, wherever you choose; Import reads it back on any phone. It needs no Google account. The zip isn't locked with a password.
 
@@ -28,25 +26,13 @@ Built with Kotlin, Jetpack Compose, Glance, WorkManager and DataStore.
 
 1. On your phone, open this repository's **Releases** page (signed in to GitHub) and download **purrlook.apk** from the newest version, such as v1.0.0 (or from **latest**, the newest test build, until the first version is out).
 2. Open the downloaded file. Android asks whether to allow installing apps from that source. Allow it, then tap **Install**.
-3. Long-press your home screen, tap **Widgets**, find **Purr Widgets**, and drag out Stocks, Photos, Transport, Lịch âm, Tic-tac-toe or Pet.
+3. Long-press your home screen, tap **Widgets**, find **Purr Widgets**, and drag out Stocks, Photos, Transport, Lịch âm or Tic-tac-toe.
 
 Each new build is signed with the same key, so later versions install over the old one and keep your settings.
 
-## Add a pet
+## The pet widget
 
-1. Put its pictures in `app/src/main/res/drawable-nodpi`, named `pet_<species>_<age>_<picture>.webp`: 74 for each age, called the same as the cat's. Start with the baby. Until an older age has its own, the pet keeps the drawings of the age before. The build stops and lists the files if an age is incomplete.
-2. Add one entry at the end of `Species` in `core/Pet.kt`: its label, home, what it chases and what it hides in. Never rename or remove a species, because saved pets use the name.
-3. Only for a new home, thing to chase or hiding place: add it to `Home`, `Chase` or `HidingPlace` in the same file, then its picture and sizes where the compiler asks for them.
-
-The tests go through every species, age and picture by themselves.
-
-## Add a festive room
-
-1. Add an entry to `Festival` in `core/Festival.kt`: the holiday's treat, whose date it uses, and how many days before and after to decorate.
-2. Add its pictures. The wall, skirting, floor, rug, big corner piece, string, window and fish bowl's garland are `.webp` files in `drawable-nodpi`. All but the bowl's come in a light and a dark version. Name them, except the window and the bowl's, in `values/drawables.xml` and `values-night/drawables.xml`.
-3. Give its wall colour and pictures in `widgets/PetDecor.kt`, where the compiler asks for them, and update the text of the switch in `widgets/PetSetupActivity.kt`.
-
-To see a room on any day, tap the title "Pet" in the pet's settings seven times, then "Festive room".
+It is now its own app, [Purr Pet](https://github.com/thangkieu/purrpet-android). To move your pets, export a backup file in Purr Widgets' Settings and import it in Purr Pet. Purr Widgets no longer shows them, but it keeps the pets it had, and its backups still carry them, so you can do this after updating too.
 
 ## Make a release
 
