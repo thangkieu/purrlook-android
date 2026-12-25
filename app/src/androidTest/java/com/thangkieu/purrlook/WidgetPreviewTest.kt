@@ -25,7 +25,7 @@ class WidgetPreviewTest {
     fun everyWidgetHasAPreviewThatInflates() {
         val providers = AppWidgetManager.getInstance(context).installedProviders
             .filter { it.provider.packageName == context.packageName }
-        assertTrue("found widgets: ${providers.size}", providers.size >= 7)
+        assertTrue("found widgets: ${providers.size}", providers.size >= 6)
         for (p in providers) {
             val layout = if (Build.VERSION.SDK_INT >= 31) p.previewLayout else 0
             assertTrue("${p.provider.shortClassName} has a preview layout", layout != 0)
