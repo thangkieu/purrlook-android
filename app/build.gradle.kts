@@ -7,7 +7,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// A v1.4.0 tag builds version 1.4.0. Every other build is a test build called 0.1.<run number>.
+// A v1.4.0 tag builds version 1.4.0. Every other build is a test build called "build <run number>", the name it
+// has on the Releases page, so it never looks older than a release.
 val releaseTag = System.getenv("GITHUB_REF_NAME")
     ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" && it.startsWith("v") }
 
@@ -21,7 +22,7 @@ android {
         targetSdk = 35
         // The run number of the Build workflow, so it goes up with every build, tagged or not.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = releaseTag?.removePrefix("v") ?: ("0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0"))
+        versionName = releaseTag?.removePrefix("v") ?: "build $versionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
