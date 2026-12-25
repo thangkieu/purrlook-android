@@ -10,6 +10,7 @@ import com.thangkieu.purrlook.core.Mood
 import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.PetConfig
 import com.thangkieu.purrlook.core.PetMove
+import com.thangkieu.purrlook.core.PetTalk
 import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Stage
 import org.junit.Assert.assertEquals
@@ -145,6 +146,30 @@ class PetTest {
     @Test fun aStrokeRollsItOverOrGetsAHeart() {
         val seen = (0 until 30).map { pet().stroke(noon, zone, Random(it)).lastMove }.toSet()
         assertEquals(setOf(PetMove.Stroke, PetMove.Heart), seen)
+    }
+
+    @Test fun aStrokedPetAsksSomethingNewThatFitsTheHour() {
+        var p = pet()
+        repeat(100) { i ->
+            val last = p.asked
+            val now = noon + i * 10_000L
+            p = p.stroke(now, zone, Random(i))
+            assertTrue(p.asked in PetTalk.at(12))
+            assertNotEquals(last, p.asked)
+            assertEquals(p.asked, p.asks(now))
+        }
+        assertTrue(pet().stroke(at(2026, 12, 21, 23), zone).asked in PetTalk.at(23))
+        assertTrue("How was your day?" in PetTalk.at(20) && "How was your day?" !in PetTalk.at(8))
+    }
+
+    @Test fun theQuestionGoesAwayByItselfOrForAnythingElse() {
+        val p = pet().stroke(noon, zone)
+        assertEquals(null, p.asks(noon + PetConfig.TALK_MS))
+        assertEquals(null, p.asks(noon - 1))
+        assertEquals(null, p.care(Care.Feed, noon + 1000, zone).asks(noon + 1000))
+        assertEquals(null, p.hide(noon + 1000).asks(noon + 1000))
+        val st = AppState(pets = mapOf(Species.Cat to p.copy(goodDays = listOf("2026-01-01"))))
+        assertEquals(null, Gifts.pickUp(st, Species.Cat, noon + 1000, zone).pets.getValue(Species.Cat).asks(noon + 1000))
     }
 
     @Test fun strokingItStretchesInTheMorningAndGrumblesAtNight() {
