@@ -8,6 +8,7 @@ import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.Place
 import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.core.Watchlist
+import com.thangkieu.purrlook.data.Account
 import com.thangkieu.purrlook.data.BackupJson
 import com.thangkieu.purrlook.data.BackupProblem
 import com.thangkieu.purrlook.data.BackupSteps
@@ -40,10 +41,12 @@ class BackupTest {
     private class Pretend : Vault {
         val files = linkedMapOf<String, Pair<VaultFile, ByteArray>>()
         var failOn: String? = null
+        var getFails = false
+        var deletesLeft = Int.MAX_VALUE
         private var n = 0
         override suspend fun list() = files.values.map { it.first }
         override suspend fun get(id: String): ByteArray {
-            if (files.getValue(id).first.name == failOn) throw IOException("cut off")
+            if (getFails || files.getValue(id).first.name == failOn) throw IOException("cut off")
             return files.getValue(id).second
         }
         override suspend fun put(name: String, type: String, bytes: ByteArray) {
@@ -51,7 +54,10 @@ class BackupTest {
             n++
             files["f$n"] = VaultFile("f$n", name, "2026-12-23T00:00:%02dZ".format(n)) to bytes
         }
-        override suspend fun delete(id: String) { files.remove(id) }
+        override suspend fun delete(id: String) {
+            if (deletesLeft-- <= 0) throw IOException("cut off")
+            files.remove(id)
+        }
         fun names() = files.values.map { it.first.name }.sorted()
     }
 
@@ -160,9 +166,60 @@ class BackupTest {
         steps.save(state, "a", 5, lock, replace = false)
         val first = vault.files.entries.single { it.value.first.name == remote("one.jpg") }.key
         steps.save(state.copy(albums = listOf(Album("fav", "Favourites", listOf("one.jpg")))), "a", 6, lock, replace = false)
-        assertEquals(listOf(remote("one.jpg"), BackupSteps.SEALED).sorted(), vault.names())
+        // The older backup still uses the second photo.
+        assertEquals(listOf(remote("one.jpg"), remote("two.jpg"), BackupSteps.SEALED, BackupSteps.SEALED).sorted(), vault.names())
         assertTrue(first in vault.files)
         assertEquals(6L, steps.latest()?.madeAt)
+        for (day in 7L..8L) steps.save(state.copy(albums = listOf(Album("fav", "Favourites", listOf("one.jpg")))), "a", day, lock, replace = false)
+        assertEquals((listOf(remote("one.jpg")) + List(3) { BackupSteps.SEALED }).sorted(), vault.names())
+        assertTrue(first in vault.files)
+    }
+
+    @Test fun theLatestThreeCanBeRestored() = runBlocking {
+        val vault = Pretend()
+        val steps = BackupSteps(vault, phone("one.jpg", "two.jpg"))
+        for (day in 1L..5L) steps.save(state.copy(places = listOf(Place("p", "Day $day"))), "a", day, lock, replace = false)
+        val dir = phone()
+        val there = BackupSteps(vault, dir)
+        val choices = there.choices()
+        assertEquals(listOf(5L, 4L, 3L), choices.map { it.madeAt })
+        assertEquals("Day 3", there.fetch(choices.last(), lock).places.single().name)
+        assertEquals("photo two.jpg", File(dir, "two.jpg").readText())
+    }
+
+    @Test fun aDamagedBackupLeavesTheOthersToChooseFrom() = runBlocking {
+        val vault = Pretend()
+        val steps = BackupSteps(vault, phone("one.jpg", "two.jpg"))
+        assertEquals(0, steps.choices().size)
+        steps.save(state, "a", 5, lock, replace = false)
+        vault.put(BackupSteps.SEALED, "application/json", "{oops".encodeToByteArray())
+        assertEquals(listOf(5L), steps.choices().map { it.madeAt })
+        vault.files.remove(vault.files.values.first { it.first.name == BackupSteps.SEALED }.first.id)
+        assertTrue(runCatching { steps.choices() }.exceptionOrNull() is BackupProblem)
+    }
+
+    @Test fun tidyingUpWithoutAConnectionDeletesNothing() = runBlocking {
+        val vault = Pretend()
+        val steps = BackupSteps(vault, phone("one.jpg", "two.jpg"))
+        steps.save(state, "a", 5, lock, replace = false)
+        vault.getFails = true
+        assertNull(steps.save(state.copy(albums = emptyList()), "a", 6, lock, replace = true))
+        vault.getFails = false
+        assertEquals(listOf(remote("one.jpg"), remote("two.jpg"), BackupSteps.SEALED, BackupSteps.SEALED).sorted(), vault.names())
+    }
+
+    @Test fun deletingAllLeavesNothing() = runBlocking {
+        val vault = Pretend()
+        val steps = BackupSteps(vault, phone("one.jpg", "two.jpg"))
+        steps.save(state, "a", 5, lock, replace = false)
+        steps.save(state, "a", 6, lock, replace = false)
+        // Cut off halfway: the backups are gone first, so none is left without its photos.
+        vault.deletesLeft = 3
+        assertTrue(runCatching { steps.clear() }.exceptionOrNull() is IOException)
+        assertNull(steps.latest())
+        vault.deletesLeft = Int.MAX_VALUE
+        steps.clear()
+        assertEquals(0, vault.files.size)
     }
 
     @Test fun aBackupCutOffHalfwayKeepsTheOldOne() {
@@ -303,6 +360,17 @@ class BackupTest {
         val from = text.indexOf("Content-Type: image/jpeg\r\n\r\n") + "Content-Type: image/jpeg\r\n\r\n".length
         assertArrayEquals(photo, all.copyOfRange(from, from + photo.size))
     }
+
+    @Test fun driveSaysWhoseItIs() = server(
+        200 to """{"user":{"displayName":"Mimi","emailAddress":"mimi@example.com"}}""",
+        200 to "{}",
+    ) { drive, got ->
+        assertEquals(Account("Mimi", "mimi@example.com"), drive.account())
+        assertTrue(got[0].decodeToString().startsWith("GET /drive/v3/about?fields=user(displayName,emailAddress)"))
+        assertEquals(Account("", ""), drive.account())
+    }
+
+    @Test fun deletingWhatIsAlreadyGoneIsFine() = server(404 to "{}") { drive, _ -> drive.delete("x") }
 
     @Test fun driveReportsARefusal() = server(403 to "{}") { drive, _ ->
         val e = runCatching { drive.delete("x") }.exceptionOrNull()

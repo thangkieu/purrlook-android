@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -42,6 +43,16 @@ class Drive(private val token: String, private val base: String = "https://www.g
         return out
     }
 
+    /** Whose Drive this is. The permission for the hidden folder is enough to ask. */
+    suspend fun account(): Account {
+        val body = call("GET", "/drive/v3/about?fields=user(displayName,emailAddress)") {
+            it.inputStream.use { s -> s.readBytes().decodeToString() }
+        }
+        val user = Json.parseToJsonElement(body).jsonObject["user"]?.jsonObject
+        fun field(name: String) = user?.get(name)?.jsonPrimitive?.contentOrNull.orEmpty()
+        return Account(field("displayName"), field("emailAddress"))
+    }
+
     override suspend fun get(id: String): ByteArray =
         call("GET", "/drive/v3/files/$id?alt=media") { it.inputStream.use { s -> s.readBytes() } }
 
@@ -63,7 +74,12 @@ class Drive(private val token: String, private val base: String = "https://www.g
     }
 
     override suspend fun delete(id: String) {
-        call("DELETE", "/drive/v3/files/$id") { }
+        try {
+            call("DELETE", "/drive/v3/files/$id") { }
+        } catch (e: HttpException) {
+            // Already gone, perhaps from a delete that was cut off.
+            if (e.code != 404) throw e
+        }
     }
 
     private suspend fun <T> call(
