@@ -61,7 +61,7 @@ git push origin v1.4.0
 - The APK is always called `purrlook.apk`.
 - `versionCode` is the Build workflow's run number, so it goes up with every build. Keep the workflow in `build.yml`: a new workflow file would start again from 1, and phones refuse to go down.
 - For custom release notes, add `.github/release-notes/v1.4.0.md` before tagging.
-- Every push to main still updates the rolling `latest` test build.
+- Every push to main still updates the rolling `latest` test build, and the app shows its number, like "build 171".
 
 ### The signing key
 
