@@ -443,7 +443,7 @@ private class StockCard(private val context: Context, private val state: AppStat
         else StockLines.of(symbols.size, widthDp, heightDp, fontScale, footer, stack = true)
     }
 
-    /** A wide widget's rows: one ticker each, with today's chart on the right and a thin line between them. */
+    /** A wide widget's rows: one ticker each, with today's chart on the right and a thin line between them that stops before the charts. */
     private fun lines(symbols: List<String>, plan: StockLines, widthDp: Int): List<RemoteViews> {
         val density = context.resources.displayMetrics.density
         val widths = lineWidths(symbols, plan, widthDp)

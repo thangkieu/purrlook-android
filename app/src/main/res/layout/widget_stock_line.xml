@@ -1,95 +1,103 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   One ticker on a wide stock widget: code (and name when there's room), price, change and today's chart on one line.
-  Every row takes an equal share of the list's height. The widget sets the price and change widths, so columns line up.
+  The line above it stops where the chart starts. Every row takes an equal share of the list's height.
+  The widget sets the price and change widths, so columns line up.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="0dp"
     android:layout_weight="1"
-    android:orientation="vertical">
-
-    <ImageView
-        android:id="@+id/line_divider"
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/w_line"
-        android:importantForAccessibility="no" />
+    android:orientation="horizontal">
 
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
         android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/line_divider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/w_line"
+            android:importantForAccessibility="no" />
 
         <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/line_symbol"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:textStyle="bold"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/w_text"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/line_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/w_muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/line_symbol"
+                android:id="@+id/line_price"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFeatureSettings="tnum"
+                android:gravity="end"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
-                android:textStyle="bold"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/w_text"
                 android:textSize="14sp" />
 
             <TextView
-                android:id="@+id/line_name"
+                android:id="@+id/line_change"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginStart="8dp"
+                android:fontFeatureSettings="tnum"
+                android:gravity="end"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/w_muted"
-                android:textSize="11sp" />
+                android:textSize="14sp" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/line_price"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:fontFeatureSettings="tnum"
-            android:gravity="end"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="@color/w_text"
-            android:textSize="14sp" />
-
-        <TextView
-            android:id="@+id/line_change"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:fontFeatureSettings="tnum"
-            android:gravity="end"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="@color/w_muted"
-            android:textSize="14sp" />
-
-        <ImageView
-            android:id="@+id/line_chart"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="3dp"
-            android:layout_marginBottom="3dp"
-            android:contentDescription="@string/chart"
-            android:scaleType="fitXY" />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/line_chart"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="3dp"
+        android:contentDescription="@string/chart"
+        android:scaleType="fitXY" />
 </LinearLayout>
