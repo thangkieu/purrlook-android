@@ -1,6 +1,7 @@
 package com.thangkieu.purrlook.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /** Everything Purr Widgets keeps: your choices plus the last prices and arrivals it fetched. */
 @Serializable
@@ -55,14 +56,13 @@ data class AppState(
     /** The game and score on each tic-tac-toe widget, by widget id. */
     val games: Map<Int, TicTacToe> = emptyMap(),
 
-    /** Your pets, one of each kind at most. They live here, not in a widget, so removing a widget keeps them. */
-    val pets: Map<Species, Pet> = emptyMap(),
-    /** The album: how many of each gift you've picked up from your pets. */
-    val gifts: Map<Gift, Int> = emptyMap(),
-    /** The last year you picked up each holiday treat. It comes once a year. */
-    val treatYear: Map<Gift, Int> = emptyMap(),
-    /** Which pet each pet widget shows. */
-    val widgetPet: Map<Int, Species> = emptyMap(),
+    /**
+     * The pets, gifts and holiday treats of the pet widget, which now lives in its own app, Purr Pet. Purr Widgets
+     * only keeps them as they were saved, so a backup file can still carry them there.
+     */
+    val pets: JsonObject = JsonObject(emptyMap()),
+    val gifts: JsonObject = JsonObject(emptyMap()),
+    val treatYear: JsonObject = JsonObject(emptyMap()),
 
     /** Lịch âm shows events from the phone's calendars. Off until you turn it on in the widget's setup. */
     val phoneEvents: Boolean = false,
@@ -129,10 +129,6 @@ data class AppState(
     fun autoFor(widgetId: Int): Boolean = styleFor(widgetId).auto ?: slideAuto
     fun shuffleFor(widgetId: Int): Boolean = styleFor(widgetId).shuffle ?: shuffle
 
-    fun petFor(widgetId: Int): Pet? = widgetPet[widgetId]?.let { pets[it] }
-    fun withPet(species: Species, change: (Pet) -> Pet): AppState =
-        pets[species]?.let { copy(pets = pets + (species to change(it))) } ?: this
-
     fun gameFor(widgetId: Int): TicTacToe = games[widgetId] ?: TicTacToe()
     fun withGame(widgetId: Int, change: (TicTacToe) -> TicTacToe): AppState =
         copy(games = games + (widgetId to change(gameFor(widgetId))))
@@ -145,7 +141,6 @@ data class AppState(
         busMark = busMark - ids.toSet(),
         games = games - ids.toSet(),
         widgetArea = widgetArea - ids.toSet(),
-        widgetPet = widgetPet - ids.toSet(),
     )
 
     /**
@@ -266,8 +261,6 @@ data class WidgetStyle(
     val auto: Boolean? = null,
     /** Photo widgets: shuffled, or in the order you added them. */
     val shuffle: Boolean? = null,
-    /** Pet widgets: the room is decorated around holidays. */
-    val festive: Boolean = true,
 )
 
 /** A widget card's background: solid, frosted (almost solid) or see-through. */

@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Play: the butterfly beats its wings. Where it flies is in pet_chase. -->
-<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false" android:fillAfter="true">
-    <scale android:duration="2560" android:interpolator="@anim/pet_flap" android:fromXScale="0.68" android:toXScale="1" android:fromYScale="1" android:toYScale="1" android:pivotX="50%" android:pivotY="16%" />
-</set>

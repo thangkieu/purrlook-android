@@ -10,8 +10,6 @@
     <string name="widget_transit_description">Next buses at your stops, live, and alerts for the MRT lines you pick.</string>
     <string name="widget_weather_label">Weather</string>
     <string name="widget_weather_description">Rain for the next 2 hours, heat stress now and today\'s forecast, from NEA. Near me or an area you pick.</string>
-    <string name="widget_pet_label">Pet</string>
-    <string name="widget_pet_description">Your own little pet. Feed it, play with it and keep it clean, right on the home screen.</string>
     <string name="widget_photo_label">Photos</string>
     <string name="widget_photo_description">Photos you pick in Purr Widgets. Tap the photo for the next one.</string>
     <string name="photo_empty">Add photos in Purr Widgets</string>

@@ -40,7 +40,6 @@ object Widgets {
         runCatching { LunarWidget().updateAll(context) }
         runCatching { TicTacWidget().updateAll(context) }
         runCatching { WeatherWidget().updateAll(context) }
-        runCatching { PetWidget().updateAll(context) }
     }
 
     fun photoIds(context: Context): IntArray =

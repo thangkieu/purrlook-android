@@ -33,10 +33,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.thangkieu.purrlook.core.AppState
-import com.thangkieu.purrlook.core.Gift
 import com.thangkieu.purrlook.core.ThemeMode
 import com.thangkieu.purrlook.data.Store
-import com.thangkieu.purrlook.widgets.PetAlbumActivity
 import com.thangkieu.purrlook.widgets.Widgets
 import kotlinx.coroutines.launch
 
@@ -60,8 +58,10 @@ internal fun SettingsContent(state: AppState?, mode: ThemeMode) {
         ThemeSection(mode)
         if (state != null) KeySection(state)
         Section("Google Drive Backup") { BackupSettings() }
-        Section("Backup file") { BackupFileSettings() }
-        if (state?.pets.orEmpty().isNotEmpty()) PetAlbumSection(state?.gifts.orEmpty().count { it.value > 0 })
+        Section("Backup file") {
+            BackupFileSettings()
+            if (!state?.pets.isNullOrEmpty()) Hint("The pet widget is now its own app, Purr Pet. To move your pets there, export a backup file here and import it in Purr Pet.")
+        }
         Section("About") {
             val version = remember {
                 runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
@@ -111,18 +111,6 @@ private fun KeySection(s: AppState) {
             else "Bus times and MRT alerts need a free key from LTA DataMall (datamall.lta.gov.sg).",
         )
         if (open) KeyEditor(s, onSaved = { open = false })
-    }
-}
-
-/** How many gifts your pets have given you, with a button to see them. */
-@Composable
-private fun PetAlbumSection(found: Int) {
-    val context = LocalContext.current
-    Section(
-        "Pet album",
-        action = { OutlinedButton(onClick = { context.startActivity(PetAlbumActivity.open(context)) }) { Text("Open") } },
-    ) {
-        Hint("$found of ${Gift.entries.size} gifts found. Your pet leaves one the morning after a good day.")
     }
 }
 
