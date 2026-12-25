@@ -1,19 +1,30 @@
 package com.thangkieu.purrlook
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.thangkieu.purrlook.data.Account
 import com.thangkieu.purrlook.data.Ask
 import com.thangkieu.purrlook.data.DriveStatus
 import com.thangkieu.purrlook.data.Lock
+import com.thangkieu.purrlook.data.Sealed
+import com.thangkieu.purrlook.ui.BackupActions
 import com.thangkieu.purrlook.ui.BackupCard
 import com.thangkieu.purrlook.ui.PasswordDialog
+import com.thangkieu.purrlook.ui.RestoreDialog
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,22 +37,36 @@ class BackupCardTest {
     @Test fun buttonsFollowTheBackup() {
         var status by mutableStateOf(DriveStatus())
         val taps = mutableListOf<String>()
-        compose.setContent { BackupCard(status, { taps += "save" }, { taps += "restore" }, { taps += "off" }, { taps += "password" }) }
+        val act = BackupActions(
+            save = { taps += "save" }, restore = { taps += "restore" }, password = { taps += "password" },
+            auto = { taps += "auto $it" }, wifiOnly = { taps += "wifi $it" }, signOut = { taps += "out" }, delete = { taps += "delete" },
+        )
+        compose.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { BackupCard(status, act) } }
+        fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
-        compose.onNodeWithText("Restore").assertDoesNotExist()
-        compose.onNodeWithText("Turn on").performClick()
+        compose.onNodeWithText("Restore from Google Drive").assertDoesNotExist()
+        tap("Sign in with Google")
 
-        status = DriveStatus(on = true, lastAt = 1_790_000_000_000, note = "No connection")
-        compose.onNodeWithText("No connection").assertExists()
-        compose.onNodeWithText("Restore").performClick()
-        compose.onNodeWithText("Turn off").performClick()
-        compose.onNodeWithText("Change password").performClick()
+        status = DriveStatus(signedIn = true, account = Account("Mimi", "mimi@example.com"), lastAt = 1_790_000_000_000, wifiOnly = false, waiting = true, note = "No connection")
+        for (text in listOf("Mimi", "mimi@example.com", "No connection", "Waiting for Wi-Fi. The backup starts by itself.")) compose.onNodeWithText(text).assertExists()
+        listOf("Restore from Google Drive", "Sign out", "Auto Backup", "Back up over Wi-Fi only", "Delete all backups").forEach(::tap)
+        compose.onNodeWithContentDescription("Change backup password").performScrollTo().performClick()
 
         status = status.copy(busy = "Backing up…")
-        compose.onNodeWithText("Back up now").assertIsNotEnabled()
+        compose.onNodeWithText("Back up to Google Drive").assertIsNotEnabled()
+        compose.onNodeWithText("Delete all backups").assertIsNotEnabled()
         status = status.copy(busy = null)
-        compose.onNodeWithText("Back up now").assertIsEnabled()
-        assertEquals(listOf("save", "restore", "off", "password"), taps)
+        compose.onNodeWithText("Back up to Google Drive").assertIsEnabled()
+        assertEquals(listOf("save", "restore", "out", "auto false", "wifi true", "delete", "password"), taps)
+    }
+
+    @Test fun anOlderBackupCanBePicked() {
+        val backups = listOf(1_790_000_000_000, 1_789_000_000_000).map { Sealed(install = "a", madeAt = it, salt = "", rounds = 1, data = "") }
+        var got: Sealed? = null
+        compose.setContent { RestoreDialog(backups, { got = it }, {}) }
+        compose.onAllNodes(isSelectable())[1].performClick()
+        compose.onNodeWithText("Restore").performClick()
+        assertEquals(backups[1], got)
     }
 
     @Test fun aNewPasswordIsTypedTwice() {

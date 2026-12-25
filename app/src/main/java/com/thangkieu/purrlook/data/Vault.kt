@@ -10,6 +10,9 @@ import java.io.IOException
 /** A file in the backup folder. Two files may share a name, so each has its own id. */
 data class VaultFile(val id: String, val name: String, val createdAt: String = "")
 
+/** Whose Google account it is. Either may be empty when Google doesn't say. */
+data class Account(val name: String, val email: String)
+
 /** Where backups are kept: Purr Widgets' own folder in Google Drive, or a pretend one in tests. */
 interface Vault {
     suspend fun list(): List<VaultFile>
@@ -43,12 +46,31 @@ object BackupJson {
 class BackupSteps(private val vault: Vault, private val photos: File) {
 
     /** The newest backup in the folder, still locked, or null when there is none. */
-    suspend fun latest(files: List<VaultFile>? = null): Sealed? {
-        val file = (files ?: vault.list()).filter { it.name == SEALED }.maxByOrNull { it.createdAt } ?: return null
+    suspend fun latest(files: List<VaultFile>? = null): Sealed? =
+        backups(files ?: vault.list()).firstOrNull()?.let { read(it) ?: throw BackupProblem(UNREADABLE) }
+
+    /** The backups to choose from, newest first. A damaged one is left out as long as another can be read. */
+    suspend fun choices(): List<Sealed> {
+        val files = backups(vault.list()).take(KEEP)
+        val good = files.mapNotNull { read(it) }
+        if (files.isNotEmpty() && good.isEmpty()) throw BackupProblem(UNREADABLE)
+        return good
+    }
+
+    /** Empties the folder. The backups go first, so one that's cut off halfway never leaves a backup without its photos. */
+    suspend fun clear() {
+        val files = vault.list()
+        for (f in files.sortedBy { it.name != SEALED }) vault.delete(f.id)
+    }
+
+    private fun backups(files: List<VaultFile>) = files.filter { it.name == SEALED }.sortedByDescending { it.createdAt }
+
+    /** Null when the file isn't a backup Purr Widgets can make sense of. */
+    private suspend fun read(file: VaultFile): Sealed? {
         val sealed = try {
             BackupJson.json.decodeFromString(Sealed.serializer(), vault.get(file.id).decodeToString())
         } catch (e: IllegalArgumentException) {
-            throw BackupProblem("This version of Purr Widgets can't read the backup. Update Purr Widgets and try again.")
+            return null
         }
         if (sealed.format > Sealed.FORMAT) throw BackupProblem("The backup was made by a newer version of Purr Widgets. Update Purr Widgets and try again.")
         return sealed
@@ -56,8 +78,9 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
 
     /**
      * Saves [state] and the photos Drive doesn't have yet, all locked with [lock]. Returns null when saved,
-     * or the backup already there when another install made it and [replace] is off. The old backup goes
-     * only once the new one is in, so a new password that fails halfway leaves the old backup whole.
+     * or the backup already there when another install made it and [replace] is off. The newest [KEEP] stay,
+     * as long as [lock] opens them: a new password drops the backups locked with the old one, so one password
+     * always opens everything. Old ones go only once the new one is in, so a save that fails halfway leaves them whole.
      */
     suspend fun save(state: AppState, install: String, now: Long, lock: Lock, replace: Boolean): Sealed? {
         val before = vault.list()
@@ -72,10 +95,28 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
         val sealed = BackupJson.json.encodeToString(Sealed.serializer(), Sealed.of(backup, lock))
         vault.put(SEALED, "application/json", sealed.encodeToByteArray())
         // Tidying up can wait for the next backup if it fails.
-        for (f in before.filter { it.name !in wanted }) {
-            runCatching { vault.delete(f.id) }.onFailure { if (it is CancellationException) throw it }
-        }
+        runCatching { tidy(before, wanted.keys, lock) }.onFailure { if (it is CancellationException) throw it }
         return null
+    }
+
+    /** Deletes all of [before] but the [KEEP] - 1 newest backups and the photos that they or the new one use. */
+    private suspend fun tidy(before: List<VaultFile>, wanted: Set<String>, lock: Lock) {
+        val ids = mutableSetOf<String>()
+        val names = wanted.toMutableSet()
+        for (file in backups(before)) {
+            if (ids.size == KEEP - 1) break
+            // One that this password can't open, or that's damaged, isn't worth keeping. No connection isn't a reason to drop one.
+            val old = try {
+                read(file)?.takeIf { it.fits(lock) }?.open(lock)
+            } catch (e: WrongPassword) {
+                null
+            } catch (e: BackupProblem) {
+                null
+            } ?: continue
+            ids += file.id
+            old.photos.forEach { names += photoName(lock, it) }
+        }
+        for (f in before) if (f.id !in ids && f.name !in names) vault.delete(f.id)
     }
 
     /**
@@ -114,6 +155,9 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
         const val MANIFEST = "purrlook-backup.json"
         /** The locked backup in Google Drive. */
         const val SEALED = "purrlook-backup.locked"
+        /** How many backups stay in Google Drive. */
+        const val KEEP = 3
+        private const val UNREADABLE = "This version of Purr Widgets can't read the backup. Update Purr Widgets and try again."
         private const val BINARY = "application/octet-stream"
     }
 }
