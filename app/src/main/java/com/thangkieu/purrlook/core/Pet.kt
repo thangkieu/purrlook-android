@@ -95,6 +95,9 @@ object PetConfig {
     /** How long the eating, playing or happy picture shows after a tap. */
     const val JUST_TAPPED_MS = 3_000L
 
+    /** How long the pet's question stays up after a stroke. The work after a tap has to end within 10 seconds. */
+    const val TALK_MS = 7_000L
+
     /** Hide and seek: how many boxes, and how long until the pet comes out by itself. */
     const val PLACES = 3
     const val HIDE_MS = 10 * 60_000L
@@ -131,6 +134,8 @@ data class Pet(
     val lastGift: Gift? = null,
     /** The last day you stroked it, as yyyy-mm-dd. */
     val strokedOn: String = "",
+    /** What it asked at the last stroke. [asks] says if it's still up. */
+    val asked: String? = null,
     /** Care days that still owe you a gift, oldest first. Each is ready the morning after. */
     val goodDays: List<String> = emptyList(),
     /** The last game of hide and seek, until the next tap on anything else. [hidingAt] says if it's still on. */
@@ -231,20 +236,23 @@ data class Pet(
         if (it.found) justMoved(now) == PetMove.Box else now - it.since in 0 until PetConfig.HIDE_MS && !asleep(now, zone)
     }
 
-    /** A tap on the pet itself. It rolls over or smiles with a heart, stretches first thing in the morning, and grumbles if you wake it at night. */
+    /** A tap on the pet itself. It rolls over or smiles with a heart, stretches first thing in the morning, and grumbles if you wake it at night. Then it asks how you are. */
     fun stroke(now: Long, zone: ZoneId, random: Random = Random.Default): Pet {
         val p = at(now)
-        if (asleep(now, zone)) return p.copy(lastMove = PetMove.Grumble, lastMoveAt = now, lastGift = null, hiding = null)
+        val hour = Instant.ofEpochMilli(now).atZone(zone).hour
+        if (asleep(now, zone)) {
+            return p.copy(lastMove = PetMove.Grumble, lastMoveAt = now, lastGift = null, hiding = null, asked = PetTalk.pick(hour, asked, random))
+        }
         val today = dateOf(now, zone)
-        val morning = Instant.ofEpochMilli(now).atZone(zone).hour < PetConfig.MORNING_UNTIL
         return p.copy(
             fun_ = clamp(p.fun_ + PetConfig.STROKE),
             strokedOn = today,
             lastMove = when {
-                morning && strokedOn != today -> PetMove.Stretch
+                hour < PetConfig.MORNING_UNTIL && strokedOn != today -> PetMove.Stretch
                 random.nextBoolean() -> PetMove.Heart
                 else -> PetMove.Stroke
             },
+            asked = PetTalk.pick(hour, asked, random),
             lastMoveAt = now,
             lastGift = null,
             hiding = null,
@@ -256,6 +264,9 @@ data class Pet(
 
     /** The gift picked up in the last few seconds before [now]. */
     fun justFound(now: Long): Gift? = lastGift.takeIf { justMoved(now) != null }
+
+    /** What the pet is asking at [now], for a moment after a stroke. A tap on anything else ends it. */
+    fun asks(now: Long): String? = asked.takeIf { lastMove != null && lastMove.care == null && lastGift == null && now - lastMoveAt in 0 until PetConfig.TALK_MS }
 
     /** Asleep after lunch. A pet that needs something stays up. */
     fun napping(now: Long, zone: ZoneId): Boolean {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -149,7 +150,7 @@ class PetTickWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     }
 }
 
-/** Changes the pet on a widget after a tap. It moves for about 3 seconds, then shows its usual picture. */
+/** Changes the pet on a widget after a tap. It moves for about 3 seconds, then shows its usual picture. A question stays up a little longer. */
 private suspend fun tapped(context: Context, glanceId: GlanceId, change: (AppState, Species, Long, ZoneId) -> AppState) {
     val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
     PetClock.touch()
@@ -160,6 +161,10 @@ private suspend fun tapped(context: Context, glanceId: GlanceId, change: (AppSta
     PetWidget().updateAll(context)
     if (state.widgetPet[id] == null) return
     delay(PetConfig.JUST_TAPPED_MS + 200)
+    PetClock.touch()
+    PetWidget().updateAll(context)
+    if (state.petFor(id)?.asks(PetClock.now.value) == null) return
+    delay(PetConfig.TALK_MS - PetConfig.JUST_TAPPED_MS)
     PetClock.touch()
     PetWidget().updateAll(context)
 }
@@ -277,6 +282,15 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
     // Out of the way while the pet moves or hides.
     val gift = if (pet.justMoved(now) == null && game == null) Gifts.waiting(state, pet.species, now, zone) else null
     val shelf = Gifts.latest(state, 3)
+    val context = LocalContext.current
+    val measure = remember(context) { BubbleArt.measure(context) }
+    val face = p.face
+    // One bubble at a time. The pet steps back from it, and comes forward again once it's gone.
+    val question = if (game == null) pet.asks(now)?.let { plan.askBubble(it, size.width.value, textScale(), face, measure) } else null
+    val found = game == null && pet.justFound(now) != null
+    val hint = if (question == null && (gift != null || found)) plan.giftBubble(GIFT_WORDS, size.width.value, textScale(), face, measure) else null
+    val bubble = question ?: if (found) plan.giftBubble(listOf("Saved!"), size.width.value, textScale(), face, measure)?.copy(tail = null) else hint
+    val here = plan.copy(pet = (question ?: hint)?.pet ?: plan.pet)
     // Glance draws at most 10 children in a box, back to front.
     Box(modifier = card, contentAlignment = Alignment.TopStart) {
         val scene = p.species.home.scene
@@ -286,23 +300,23 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
             if (game.found) Sprite(p, mood, now, plan.popOut(places[game.place], size.width.value), size.width.value)
             else HidingPlaces(p, game, places)
         } else {
-            if (scene != null) At(plan.home(scene), low = true) { OwnHome(scene, room.decor) }
-            Sprite(p, mood, now, if (scene != null) plan.petIn(scene) else plan.pet, size.width.value)
+            if (scene != null) At(here.home(scene), low = true) { OwnHome(scene, room.decor) }
+            Sprite(p, mood, now, if (scene != null) here.petIn(scene) else here.pet, size.width.value)
         }
         // Smaller than the picture, which is empty at the sides and above the head. The pet moving shows the
         // tap worked; the usual ripple would flash a box around it.
-        val side = plan.pet.w
-        if (game == null) At(Spot(plan.pet.x + side * 0.1f, plan.pet.y + side * 0.2f, side * 0.8f, side * 0.8f), low = true) {
+        val side = here.pet.w
+        if (game == null) At(Spot(here.pet.x + side * 0.1f, here.pet.y + side * 0.2f, side * 0.8f, side * 0.8f), low = true) {
             Box(
                 modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<StrokeCallback>(), rippleOverride = R.drawable.no_ripple)
                     .semantics { contentDescription = "Stroke ${pet.name}" },
             ) {}
         }
-        At(plan.name) { NameAndLine(p, plan, room, now, zone, game) }
+        if (question?.hides != Hides.Name) At(plan.name) { NameAndLine(p, plan, room, now, zone, game, line = plan.line && question?.hides != Hides.Line) }
         val grown = p.grown
         if (plan.growth != null && grown != null) At(plan.growth) { GrowthBar(grown, plan.growth.w, room) }
-        if (gift != null) {
-            At(plan.gift, low = true) {
+        if (gift != null || bubble != null) Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+            if (gift != null) At(plan.gift, low = true) {
                 Box(
                     modifier = GlanceModifier.fillMaxSize().clickable(actionRunCallback<GiftCallback>(), rippleOverride = R.drawable.no_ripple)
                         .semantics { contentDescription = "Pick up the ${gift.label}" },
@@ -310,6 +324,15 @@ private fun PetContent(state: AppState, widgetId: Int, now: Long) {
                 ) {
                     Image(provider = ImageProvider(PetArt.of(gift)), contentDescription = null, modifier = GlanceModifier.size(40.dp))
                 }
+            }
+            if (bubble != null) At(bubble.whole, low = true) {
+                Image(
+                    provider = ImageProvider(BubbleArt.draw(context, bubble)),
+                    contentDescription = bubble.lines.joinToString(" "),
+                    contentScale = ContentScale.FillBounds,
+                    // The bubble over the gift is a larger target for the same tap.
+                    modifier = if (bubble === hint) GlanceModifier.fillMaxSize().clickable(actionRunCallback<GiftCallback>(), rippleOverride = R.drawable.no_ripple) else GlanceModifier.fillMaxSize(),
+                )
             }
         }
         At(plan.buttons, low = plan.cares != Cares.One && plan.cares != Cares.Column) { CareButtons(p, plan, room, canHide = places != null) }
@@ -441,10 +464,10 @@ private fun GiftShelf(gifts: List<Gift>, room: Room, board: Boolean) {
 
 /** The name and how the pet is doing. A tap opens the album. */
 @Composable
-private fun NameAndLine(pet: Pet, plan: PetPlan, room: Room, now: Long, zone: ZoneId, game: Hiding?) {
+private fun NameAndLine(pet: Pet, plan: PetPlan, room: Room, now: Long, zone: ZoneId, game: Hiding?, line: Boolean) {
     Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(PetAlbumActivity.open(LocalContext.current))).padding(top = 10.dp)) {
         Text(pet.name, style = TextStyle(color = room.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-        if (plan.line) {
+        if (line) {
             // About 5.8 dp a letter. Without room for all of it, it leaves out the days.
             val whole = if (game != null) hidingLine(pet, game) else petLine(pet, now, zone)
             val fits = plan.name.w >= whole.length * 5.8f * textScale()

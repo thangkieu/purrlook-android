@@ -1,8 +1,16 @@
 package com.thangkieu.purrlook
 
 import com.thangkieu.purrlook.core.Home
+import com.thangkieu.purrlook.core.Pet
+import com.thangkieu.purrlook.core.PetTalk
+import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.widgets.Cares
+import com.thangkieu.purrlook.widgets.GIFT_WORDS
+import com.thangkieu.purrlook.widgets.Hides
 import com.thangkieu.purrlook.widgets.Spot
+import com.thangkieu.purrlook.widgets.askBubble
+import com.thangkieu.purrlook.widgets.face
+import com.thangkieu.purrlook.widgets.giftBubble
 import com.thangkieu.purrlook.widgets.home
 import com.thangkieu.purrlook.widgets.petIn
 import com.thangkieu.purrlook.widgets.petPlan
@@ -102,6 +110,46 @@ class PetPlanTest {
             }
         }
         assertTrue("2x2 to 4x4 on a usual phone", listOf(160f, 244f, 328f).all { w -> listOf(168f, 260f, 352f).all { h -> petPlan(w, h, 1f).places(w) != null } })
+    }
+
+    /** About as wide as Nunito's letters at weight 800. */
+    private val measure = { words: String, size: Float -> words.length * size * 0.58f }
+    private val faces = listOf(Pet(Species.Cat, "a"), Pet(Species.Cat, "a", careDays = 5), Pet(Species.Dog, "a", careDays = 20), Pet(Species.Fish, "a")).map { it.face }
+
+    @Test fun theBubbleOverTheGiftIsClearOfTheFaceTheWordsAndTheButtons() {
+        for ((w, h) in sizes) for (text in listOf(1f, 1.3f, 2f)) for (face in faces) {
+            val plan = petPlan(w, h, text)
+            val at = "$w x $h, text $text, $face: $plan"
+            val bubble = plan.giftBubble(GIFT_WORDS, w, text, face, measure)
+            if (bubble == null) {
+                assertTrue("only goes without where it's tight in $at", text == 2f)
+                continue
+            }
+            val s = bubble.whole
+            assertTrue("inside $s in $at", s.x >= 0 && s.right <= w && s.y >= 0 && s.bottom <= h)
+            for (o in listOfNotNull(plan.name, plan.buttons, plan.window, plan.shelf)) assertTrue("$o is free of $bubble in $at", overlap(o, bubble.body) <= 0f)
+            val pet = bubble.pet
+            val seen = Spot(pet.x + pet.w * 0.15f, pet.y + pet.h * face.top, pet.w * (face.right - 0.15f), pet.h * (face.bottom - face.top))
+            assertTrue("the face is free of $bubble in $at", overlap(seen, bubble.body) <= 0f)
+            assertEquals("still on the floor in $at", plan.pet.bottom, pet.bottom, 0.01f)
+        }
+    }
+
+    @Test fun everyQuestionFitsAboveThePet() {
+        for ((w, h) in sizes) for (text in listOf(1f, 1.3f, 2f)) for (face in faces) for (words in PetTalk.all) {
+            val plan = petPlan(w, h, text)
+            val at = "$words, $w x $h, text $text, $face: $plan"
+            val bubble = plan.askBubble(words, w, text, face, measure)
+            if (bubble == null) {
+                assertTrue("only goes without where it's tight in $at", text == 2f)
+                continue
+            }
+            val s = bubble.whole
+            assertTrue("inside $s in $at", s.x >= 0 && s.right <= w && s.y >= 0 && s.bottom <= h)
+            for (o in listOfNotNull(plan.buttons, plan.window, plan.shelf)) assertTrue("$o is free of $bubble in $at", overlap(o, bubble.body) <= 0f)
+            if (bubble.hides == Hides.Nothing) assertTrue("the name is free of $bubble in $at", overlap(plan.name, bubble.body) <= 0f)
+            assertTrue("above the head in $at", bubble.whole.bottom <= bubble.pet.y + bubble.pet.h * face.head + 4f)
+        }
     }
 
     /** The narrower side of the part two places share. */

@@ -17,6 +17,7 @@ import com.thangkieu.purrlook.core.Chase
 import com.thangkieu.purrlook.core.Hiding
 import com.thangkieu.purrlook.core.Pet
 import com.thangkieu.purrlook.core.PetMove
+import com.thangkieu.purrlook.core.PetTalk
 import com.thangkieu.purrlook.core.Species
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.widgets.PetClock
@@ -280,8 +281,10 @@ class PetWidgetTest {
         val asleep = Pet.asleep(System.currentTimeMillis(), java.time.ZoneId.systemDefault())
         if (!asleep) {
             assertTrue("a gift waits", waitFor("gift") { names().any { it.startsWith("Pick up the ") } })
+            assertTrue("a bubble says to tap it", "For you! Tap me" in names())
             assertTrue("the gift takes a tap", tapOn(names().first { it.startsWith("Pick up the ") }))
             assertTrue("it says what you found", waitFor("found") { texts().any { it.startsWith("You found: ") } })
+            assertTrue("a bubble says it's saved", "Saved!" in names() && "For you! Tap me" !in names())
             assertTrue("it's in the album", runBlocking { Store.get(ctx).gifts.values.sum() } == 1)
             assertTrue("still after the gift", waitFor("still") { onMain { all().none { it.id == R.id.pet_move } } })
         } else {
@@ -290,7 +293,9 @@ class PetWidgetTest {
         assertTrue("the pet takes a tap", tapOn("Stroke Miu"))
         val word = if (asleep) "asleep" else "happy"
         assertTrue("it moves", waitFor("stroke") { onMain { all().any { it.id == R.id.pet_move } } && "Miu, $word" in names() })
+        assertTrue("it asks something", waitFor("question") { names().any { it in PetTalk.all } })
         assertTrue("still again", waitFor("still again") { onMain { all().none { it.id == R.id.pet_move } } })
+        assertTrue("the question goes away", waitFor("question over") { names().none { it in PetTalk.all } })
     }
 
     companion object {
