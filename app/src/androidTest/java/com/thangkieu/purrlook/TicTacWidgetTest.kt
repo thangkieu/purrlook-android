@@ -81,9 +81,13 @@ class TicTacWidgetTest {
 
     private fun px(dp: Int) = Math.round(dp * ctx.resources.displayMetrics.density)
 
-    private fun start(mode: GameMode, grid: Grid = Grid.Three) = runBlocking {
-        Store.update(ctx) { it.withGame(id) { TicTacToe(mode, grid.empty()) } }
-        TicTacWidget().updateAll(ctx)
+    private fun start(mode: GameMode, grid: Grid = Grid.Three) {
+        // A new widget starts on an empty 3×3 board. Glance can miss a change made while it draws that first board.
+        waitFor("the new widget's first board") { squares("empty") == 9 }
+        runBlocking {
+            Store.update(ctx) { it.withGame(id) { TicTacToe(mode, grid.empty()) } }
+            TicTacWidget().updateAll(ctx)
+        }
     }
 
     private fun saved(): TicTacToe = runBlocking { Store.get(ctx).gameFor(id) }
