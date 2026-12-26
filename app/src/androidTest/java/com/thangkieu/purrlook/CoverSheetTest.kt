@@ -82,7 +82,8 @@ class CoverSheetTest {
 
         // Screen readers move a cover with actions. The first one can't go earlier.
         assertEquals(listOf("Move later"), actions("Photo 1").map { it.label })
-        compose.runOnIdle { actions("Photo 1").single().action() }
+        val later = actions("Photo 1").single()
+        compose.runOnIdle { later.action() }
         assertEquals("bac", order())
 
         // Held and dragged one tile to the left, onto the first of yours.
