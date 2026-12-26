@@ -26,7 +26,7 @@ android {
         // The run number of the Build workflow, so it goes up with every build, tagged or not.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = releaseTag?.removePrefix("v") ?: "build $versionCode"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.thangkieu.purrlook.OfflineTestRunner"
     }
 
     // Both builds get this computer's debug key. GitHub Actions signs the ones it publishes with the

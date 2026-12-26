@@ -39,6 +39,7 @@ enum class Kind(val key: String) {
 /** Fetches prices and/or arrivals, then redraws only the widgets that show them. */
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        if (!Refresh.live) return Result.success()
         val kind = Kind.of(inputData.getString(KEY_KIND))
         try {
             if (kind.stocks) runCatching { Stocks.refresh(applicationContext) }
@@ -59,6 +60,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
 object Refresh {
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+    /** Off only in the on-device tests, so a live fetch never replaces the sample data they check. */
+    @Volatile internal var live = true
 
     /** A spinner shows on ↻ for at most this long, in case the refresh never ran. */
     const val BUSY_MS = 60_000L

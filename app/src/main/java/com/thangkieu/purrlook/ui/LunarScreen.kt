@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Chay
@@ -69,6 +70,7 @@ import com.thangkieu.purrlook.core.Lunar
 import com.thangkieu.purrlook.core.LunarEvent
 import com.thangkieu.purrlook.core.Repeat
 import com.thangkieu.purrlook.data.Store
+import com.thangkieu.purrlook.widgets.LunarWidget
 import com.thangkieu.purrlook.widgets.PhoneLunar
 import com.thangkieu.purrlook.work.Reminders
 import kotlinx.coroutines.launch
@@ -106,6 +108,8 @@ fun LunarScreen(s: AppState) {
         scope.launch {
             Store.update(context, change)
             Reminders.schedule(context)
+            // The widget lists these events too.
+            runCatching { LunarWidget().updateAll(context) }
         }
     }
 

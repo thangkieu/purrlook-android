@@ -34,7 +34,6 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
-import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
@@ -66,6 +65,7 @@ import com.thangkieu.purrlook.R
 import com.thangkieu.purrlook.core.Lunar
 import com.thangkieu.purrlook.core.Chay
 import com.thangkieu.purrlook.core.LunarDate
+import com.thangkieu.purrlook.core.LunarEvent
 import com.thangkieu.purrlook.core.LunarMark
 import com.thangkieu.purrlook.core.LunarSource
 import com.thangkieu.purrlook.core.LunarTable
@@ -130,12 +130,19 @@ private class Ink(mode: ThemeMode) {
 }
 
 /** Today, its lunar date and the days to keep, worked out once per drawing. */
-private class Today(val src: LunarSource, val phone: Map<Long, List<Int>> = emptyMap(), val chay: Boolean = false) {
+private class Today(
+    val src: LunarSource,
+    val phone: Map<Long, List<Int>> = emptyMap(),
+    val chay: Boolean = false,
+    val own: List<LunarEvent> = emptyList(),
+) {
     val date: LocalDate = LocalDate.now(ZoneId.systemDefault())
     val n: Long = date.toEpochDay()
     val lunar: LunarDate? = src.lunarOf(n)
-    val marks: List<LunarMark> = Lunar.upcoming(src, n)
-    val mark: LunarMark? = Lunar.markOn(src, n)
+    val marks: List<LunarMark> = Lunar.upcoming(src, n, events = own)
+
+    /** Everything on [day], the events you added included. */
+    fun on(day: Long): List<LunarMark> = Lunar.marksOn(src, day, own)
 }
 
 private val OFFSET = intPreferencesKey("offset")
@@ -149,7 +156,7 @@ private const val EMPTY = "Không có ngày lễ trong 30 ngày tới"
 
 /**
  * Vietnamese lunar calendar: today's lunar date, a week or a month of solar dates with Mùng 1, Rằm
- * and the Buddhist days marked, and the days to keep in the next 30 days. Offline, no permissions.
+ * the Buddhist days and the lunar events you added marked, and the days to keep in the next 30 days. Offline, no permissions.
  */
 class LunarWidget : GlanceAppWidget() {
     // Drawn at the widget's real size, so nothing is dropped for room the widget actually has,
@@ -169,7 +176,7 @@ class LunarWidget : GlanceAppWidget() {
             val week = prefs[WEEK] ?: 0
             val phone = if (state.phoneEvents) phoneDots(context, offset, week, state.hiddenCalendars) else emptyMap()
             val chay = runCatching { Chay.isChay(PhoneLunar, LocalDate.now().toEpochDay(), state.chaySet, state.chayDays) }.getOrDefault(false)
-            LunarContent(Ink(state.themeMode), offset, week, prefs[SEL], phone, chay)
+            LunarContent(Ink(state.themeMode), offset, week, prefs[SEL], phone, chay, state.lunarEvents)
         }
     }
 }
@@ -290,12 +297,12 @@ class LunarPick : ActionCallback {
 // ---- Drawing ----
 
 @Composable
-private fun LunarContent(k: Ink, offset: Int, week: Int, sel: Long?, phone: Map<Long, List<Int>>, chay: Boolean = false) {
+private fun LunarContent(k: Ink, offset: Int, week: Int, sel: Long?, phone: Map<Long, List<Int>>, chay: Boolean, own: List<LunarEvent>) {
     val size = LocalSize.current
     val w = size.width.value
     val h = size.height.value
     val pad = if (w < 150 || h < 130) 16f else 20f
-    val t = Today(PhoneLunar, phone, chay)
+    val t = Today(PhoneLunar, phone, chay, own)
     Box(
         GlanceModifier.fillMaxSize().background(k.ground).cornerRadius(24.dp).padding(pad.dp),
     ) {
@@ -379,13 +386,15 @@ private fun Small(t: Today, k: Ink, iw: Float, ih: Float) {
             }
             used += 26f
         }
-        val feast = t.mark?.takeIf { it.major }
+        // Today's commemoration and your own events; Mùng 1 and Rằm stay in the list.
+        val top = t.on(t.n).filter { it.major || it.own }
+        val feast = Lunar.joined(top)
         if (feast != null) {
             Spacer(GlanceModifier.height(4.dp))
             T(feast.name, 15, k.accent, FontWeight.Medium, lines = 2)
             used += 24f
         }
-        val rest = t.marks.filter { it != feast }
+        val rest = t.marks.filter { it !in top }
         val pitch = pitchFor(rest, iw, wide = false)
         val room = ih - used - 8f
         if (rest.isNotEmpty() && room >= pitch * minOf(rest.size, 2)) {
@@ -506,9 +515,9 @@ private fun Large(t: Today, k: Ink, iw: Float, ih: Float, h: Float, offset: Int,
             }
             HeroLine(fl, k, iw, 28)
             Spacer(GlanceModifier.height(6.dp))
-            val mark = Lunar.markOn(t.src, fn)
+            val mark = Lunar.joined(t.on(fn))
             val line = if (fn == t.n) {
-                t.mark?.let { "Hôm nay: ${it.name}" } ?: Lunar.soon(Lunar.headline(t.marks), t.n).orEmpty()
+                mark?.let { "Hôm nay: ${it.name}" } ?: Lunar.soon(Lunar.headline(t.marks), t.n).orEmpty()
             } else {
                 Lunar.focusLine(mark, fn, t.n)
             }
@@ -602,7 +611,7 @@ private fun Heads(k: Ink) {
 
 /**
  * One date. Today is filled red. Dots sit along the bottom of the date's box, up to 3: a lunar day first
- * (red for a Buddhist day, light red for Mùng 1 and Rằm), then phone events in their calendar's colour.
+ * (red for a Buddhist day, light red for Mùng 1, Rằm and each event you added), then phone events in their calendar's colour.
  * The number stays in the middle of the box whether there are dots or not. When the cell is too short
  * for dots, a lunar day turns the date red instead.
  */
@@ -614,14 +623,14 @@ private fun DayCell(date: LocalDate?, t: Today, k: Ink, cellW: Float, cellH: Flo
     }
     val n = date.toEpochDay()
     val today = n == t.n
-    val mark = Lunar.markOn(t.src, n)
+    val marks = t.on(n)
     val l = t.src.lunarOf(n)
     val withDot = cellH >= 30f
     val events = t.phone[n].orEmpty()
     val desc = buildString {
         append(Lunar.weekdayLong(date.dayOfWeek)).append(", ").append(Lunar.dayMonthYear(date))
         l?.let { append(", ").append(Lunar.dayName(it.day)).append(' ').append(Lunar.monthName(it)).append(" âm lịch") }
-        mark?.let { append(", ").append(it.name) }
+        marks.forEach { append(", ").append(it.name) }
         if (events.isNotEmpty()) append(", có sự kiện")
         if (today) append(", hôm nay") else if (picked) append(", đang xem")
     }
@@ -632,13 +641,13 @@ private fun DayCell(date: LocalDate?, t: Today, k: Ink, cellW: Float, cellH: Flo
     val boxH = minOf(cellH - 4f, 42f).coerceAtLeast(18f)
     val color = when {
         today -> k.onAccent
-        mark != null && !withDot -> k.accent
+        marks.isNotEmpty() && !withDot -> k.accent
         else -> k.ink
     }
-    val bold = today || mark?.major == true
-    // Lunar dot first, then phone events, 3 at most.
+    val bold = today || marks.any { it.major }
+    // Lunar dots first, then phone events, 3 at most.
     val dots: List<ColorProvider> = if (!withDot) emptyList() else buildList {
-        if (mark != null) add(if (today) k.onAccent else if (mark.major) k.accent else k.dot)
+        marks.forEach { add(if (today) k.onAccent else if (it.major) k.accent else k.dot) }
         events.forEach { c -> add(if (today) k.onAccent else ColorProvider(Color(c))) }
     }.take(PhoneCalendar.MAX_DOTS)
     val dotSize = if (boxH >= 34f) 5f else 4f
@@ -683,7 +692,10 @@ private const val TAG_W = 44f
 @Composable
 private fun Rows(marks: List<LunarMark>, t: Today, k: Ink, width: Float, wide: Boolean, pitch: Int, modifier: GlanceModifier) {
     LazyColumn(modifier) {
-        items(marks, itemId = { it.epochDay }) { m -> EventRow(m, t, k, width, wide, pitch) }
+        // By place in the list, because one day can have several.
+        items(marks.size, itemId = { it.toLong() }) { i ->
+            EventRow(marks[i], t, k, width, wide, pitch)
+        }
     }
 }
 

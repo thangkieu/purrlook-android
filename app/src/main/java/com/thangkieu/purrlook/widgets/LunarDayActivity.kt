@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Lunar
+import com.thangkieu.purrlook.core.LunarEvent
 import com.thangkieu.purrlook.core.LunarMark
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.ui.PurrlookTheme
@@ -63,7 +64,7 @@ import java.time.ZoneId
 
 /**
  * Opens from a tap on a date in the Lịch âm widget: a bottom sheet with that day's lunar date and
- * its festival, if any, and the next few days to keep. ‹ and › step a day at a time.
+ * its festival and the lunar events you added, if any, and the next few days to keep. ‹ and › step a day at a time.
  */
 class LunarDayActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,7 +80,7 @@ class LunarDayActivity : ComponentActivity() {
         setContent {
             val dark = mode.isDark(isSystemInDarkTheme())
             PurrlookTheme(dark) {
-                DaySheet(first, today, dark, phone, state.hiddenCalendars, onClose = { finish() })
+                DaySheet(first, today, dark, phone, state.hiddenCalendars, state.lunarEvents, onClose = { finish() })
             }
         }
     }
@@ -97,7 +98,7 @@ class LunarDayActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DaySheet(first: Long, today: Long, dark: Boolean, phone: Boolean, hidden: List<Long>, onClose: () -> Unit) {
+private fun DaySheet(first: Long, today: Long, dark: Boolean, phone: Boolean, hidden: List<Long>, own: List<LunarEvent>, onClose: () -> Unit) {
     var day by remember { mutableLongStateOf(first) }
     val context = LocalContext.current
     // That day's events from the phone's calendars, read off the main thread.
@@ -109,8 +110,8 @@ private fun DaySheet(first: Long, today: Long, dark: Boolean, phone: Boolean, hi
     ScrollSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
         val date = LocalDate.ofEpochDay(day)
         val lunar = PhoneLunar.lunarOf(day)
-        val mark = Lunar.markOn(PhoneLunar, day)
-        val next = remember(day) { Lunar.upcoming(PhoneLunar, day + 1, 60).take(3) }
+        val marks = remember(day) { Lunar.marksOn(PhoneLunar, day, own) }
+        val next = remember(day) { Lunar.upcoming(PhoneLunar, day + 1, 60, own).take(3) }
         Column(
             Modifier.fillMaxWidth().sheetScroll(rememberScrollState()).padding(start = 24.dp, end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -146,15 +147,16 @@ private fun DaySheet(first: Long, today: Long, dark: Boolean, phone: Boolean, hi
                 modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Ngày lễ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (mark != null) {
+                    Text(if (own.isEmpty()) "Ngày lễ" else "Ngày lễ và sự kiện", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    marks.forEach { mark ->
                         Text(
                             mark.name,
                             style = MaterialTheme.typography.titleLarge,
                             color = if (mark.major) red else MaterialTheme.colorScheme.onSurface,
                         )
-                    } else {
-                        Text("Ngày này không có ngày lễ", style = MaterialTheme.typography.bodyLarge)
+                    }
+                    if (marks.isEmpty()) {
+                        Text(if (own.isEmpty()) "Ngày này không có ngày lễ" else "Ngày này không có ngày lễ hay sự kiện", style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
