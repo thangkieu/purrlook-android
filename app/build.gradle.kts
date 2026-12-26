@@ -12,6 +12,9 @@ plugins {
 val releaseTag = System.getenv("GITHUB_REF_NAME")
     ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" && it.startsWith("v") }
 
+// -PshrunkTests builds the on-device tests against the shrunk release build instead of the debug one.
+val shrunkTests = providers.gradleProperty("shrunkTests").isPresent
+
 android {
     namespace = "com.thangkieu.purrlook"
     compileSdk = 35
@@ -30,10 +33,19 @@ android {
     // Purrlook key afterwards (scripts/sign-apk.sh), because Gradle can't sign with a changed key.
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Leaves out the library code and resources the app never uses. That is most of the APK.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (shrunkTests) {
+                proguardFile("proguard-shrunk-app.pro")
+                testProguardFile("proguard-shrunk-tests.pro")
+            }
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    if (shrunkTests) testBuildType = "release"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
