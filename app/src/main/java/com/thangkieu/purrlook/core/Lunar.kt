@@ -66,8 +66,11 @@ object LunarTable : LunarSource {
     }
 }
 
-/** A day to keep: Mùng 1 and Rằm of each month (minor), and the Buddhist commemorations (major). */
-data class LunarMark(val epochDay: Long, val name: String, val major: Boolean, val lunar: LunarDate)
+/**
+ * A day to keep: Mùng 1 and Rằm of each month (minor), the Buddhist commemorations (major), and the
+ * lunar events you added in the app ([own]), which look like the minor ones.
+ */
+data class LunarMark(val epochDay: Long, val name: String, val major: Boolean, val lunar: LunarDate, val own: Boolean = false)
 
 /** Vietnamese names and the days to keep. */
 object Lunar {
@@ -161,12 +164,24 @@ object Lunar {
         return null
     }
 
-    /** Every mark from [today] through [today] + [span] days, in date order. */
-    fun upcoming(source: LunarSource, today: Long, span: Int = SPAN): List<LunarMark> =
-        (today..today + span).mapNotNull { markOn(source, it) }
+    /** Everything on one day: a commemoration, then your own [events] in their order, then Mùng 1 or Rằm. */
+    fun marksOn(source: LunarSource, epochDay: Long, events: List<LunarEvent>): List<LunarMark> {
+        val l = source.lunarOf(epochDay) ?: return emptyList()
+        val mark = markOn(source, epochDay)
+        val own = events.filter { Chay.falls(source, epochDay, it) }.map { LunarMark(epochDay, it.name, false, l, own = true) }
+        return listOfNotNull(mark?.takeIf { it.major }) + own + listOfNotNull(mark?.takeIf { !it.major })
+    }
 
-    /** The first commemoration in [list], or else its first mark. */
-    fun headline(list: List<LunarMark>): LunarMark? = list.firstOrNull { it.major } ?: list.firstOrNull()
+    /** The marks of one day as one, with their names joined: "Lễ Vu Lan · Giỗ ông nội". */
+    fun joined(marks: List<LunarMark>): LunarMark? =
+        marks.firstOrNull()?.copy(name = marks.joinToString(" · ") { it.name })
+
+    /** Every mark from [today] through [today] + [span] days, your own [events] included, in date order. */
+    fun upcoming(source: LunarSource, today: Long, span: Int = SPAN, events: List<LunarEvent> = emptyList()): List<LunarMark> =
+        (today..today + span).flatMap { marksOn(source, it, events) }
+
+    /** The first commemoration or event of your own in [list], or else its first mark. */
+    fun headline(list: List<LunarMark>): LunarMark? = list.firstOrNull { it.major || it.own } ?: list.firstOrNull()
 
     /** "Sắp tới: Vía Phật A Di Đà · 25/12", or "Hôm nay: …" when it is today. */
     fun soon(mark: LunarMark?, today: Long): String? = mark?.let {
