@@ -55,10 +55,10 @@ object ZipBackup {
     }
 
     /**
-     * Reads a zip into [work], an empty folder, and moves its files into place on the [phone] only once the whole
-     * zip has been read and is complete. Any other file in the zip is ignored.
+     * Reads a zip into [work], an empty folder, and checks that it is complete. Nothing on the phone changes until
+     * [place]. Any other file in the zip is ignored.
      */
-    fun read(from: InputStream, work: File, phone: BackupFiles): Backup {
+    fun read(from: InputStream, work: File): Backup {
         var backup: Backup? = null
         ZipInputStream(from.buffered()).use { zip ->
             while (true) {
@@ -77,13 +77,17 @@ object ZipBackup {
         }
         val b = backup ?: throw BackupProblem("This isn't a Purr Widgets backup file.")
         if (b.files.any { !File(work, it).exists() }) throw BackupProblem("This backup file is incomplete: some photos or videos are missing.")
+        return b
+    }
+
+    /** Moves the files of [b], which [read] left in [work], into place on the [phone]. */
+    fun place(b: Backup, work: File, phone: BackupFiles) {
         for (name in b.files) {
             if (phone.has(name)) continue
             val from = File(work, name)
             // Moved rather than copied where the phone can, so big videos don't need their space twice.
             phone.add(name) { part -> if (!from.renameTo(part)) from.copyTo(part, overwrite = true) }
         }
-        return b
     }
 
     private fun copy(from: InputStream, to: OutputStream, max: Long) {

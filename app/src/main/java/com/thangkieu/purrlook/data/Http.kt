@@ -6,7 +6,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class HttpException(val code: Int, message: String) : IOException(message)
+/** [reason] is the server's own word for what went wrong, such as Google Drive's "storageQuotaExceeded". */
+class HttpException(val code: Int, message: String, val reason: String = "") : IOException(message)
 
 object Http {
     private const val AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"

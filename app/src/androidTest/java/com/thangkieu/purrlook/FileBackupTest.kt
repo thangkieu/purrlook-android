@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -45,7 +46,12 @@ class FileBackupTest {
             Store.update(context) { it.copy(covers = CoverSettings(listOf(CoverRef("zip2")))) }
             newer.writeText("added later")
             Store.update(context) { it.copy(watchlists = listOf(Watchlist("y", "Other")), albums = listOf(Album("fav", "Favourites", listOf(newer.name))), ltaKey = "k2") }
-            FileBackup.import(context, Uri.fromFile(zip))
+            FileBackup.open(context, Uri.fromFile(zip))
+            val picked = withTimeout(30_000) { FileBackup.status.first { it.picked != null }.picked!! }
+            assertEquals("1 watchlist (1 stock), 1 photo, 1 cover", picked.contents().substringBefore(", 1 lunar"))
+            // Nothing has changed yet.
+            assertEquals("Other", Store.get(context).watchlists.single().name)
+            FileBackup.import(context)
             assertEquals(Restore.DONE, note())
 
             val after = Store.get(context)
@@ -53,11 +59,24 @@ class FileBackupTest {
             assertEquals(listOf(photo.name), after.albums.single().photos)
             assertEquals("k2", after.ltaKey)
             assertEquals("a photo", photo.readText())
-            assertFalse(newer.exists())
             assertEquals(CoverSettings(listOf(CoverRef("zip1", zoom = 2f)), dim = 0.4f), after.covers)
             assertEquals("a still", CoverFiles.still(context, "zip1").readText())
             assertEquals("a video", CoverFiles.video(context, "zip1").readText())
-            assertFalse(CoverFiles.still(context, "zip2").exists())
+
+            // What was here before is kept, files included, until Go back brings it back.
+            assertTrue(newer.exists())
+            assertTrue(CoverFiles.still(context, "zip2").exists())
+            assertEquals("Other", Restore.goesBackTo.value!!.watchlists.single().name)
+            Photos.delete(context, listOf(newer.name))
+            assertTrue(newer.exists())
+            FileBackup.goBack(context)
+            assertEquals("Back to what you had before the restore.", note())
+            val back = Store.get(context)
+            assertEquals("Other", back.watchlists.single().name)
+            assertEquals(listOf(newer.name), back.albums.single().photos)
+            assertEquals("zip2", back.covers.list.single().id)
+            assertFalse(photo.exists())
+            assertFalse(CoverFiles.still(context, "zip1").exists())
         } finally {
             Store.update(context) { before }
             listOf(zip, photo, newer).forEach { it.delete() }

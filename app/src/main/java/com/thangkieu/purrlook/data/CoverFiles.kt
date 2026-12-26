@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.thangkieu.purrlook.core.Backup
 import com.thangkieu.purrlook.core.RemovedCover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,11 +84,20 @@ object CoverFiles {
     /** Covers you removed that can still be brought back. Their files go once that has passed, or on the next start. */
     val removed = mutableStateListOf<RemovedCover>()
 
-    /** Deletes the files of the covers you removed for good. One that a restore has just brought back keeps its files. */
+    /** The covers that going back to before a restore still needs. */
+    private fun held(context: Context): List<String> =
+        Restore.held(context).filter { it.startsWith(Backup.COVERS) }.map { it.removePrefix(Backup.COVERS).substringBefore('.') }
+
+    /**
+     * Deletes the files of the covers you removed for good. One that a restore has just brought back, or that going back
+     * to before a restore needs, keeps its files.
+     */
     suspend fun forget(context: Context) = Restore.one {
         val gone = removed.toList()
-        val kept = Store.get(context).covers.list.map { it.id }
-        withContext(Dispatchers.IO) { gone.forEach { if (it.ref.id !in kept) delete(context, it.ref.id) } }
+        withContext(Dispatchers.IO) {
+            val kept = Store.get(context).covers.list.map { it.id } + held(context)
+            gone.forEach { if (it.ref.id !in kept) delete(context, it.ref.id) }
+        }
         removed.removeAll(gone)
     }
 
@@ -101,7 +111,7 @@ object CoverFiles {
             if (covers.any { !still(context, it.id).exists() }) Store.update(context) { s ->
                 s.copy(covers = s.covers.only(s.covers.list.map { it.id }.filter { still(context, it).exists() }.toSet()))
             }
-            val kept = Store.get(context).covers.list.map { it.id } + removed.map { it.ref.id }
+            val kept = Store.get(context).covers.list.map { it.id } + removed.map { it.ref.id } + held(context)
             val old = System.currentTimeMillis() - 60 * 60 * 1000L
             for (dir in listOf(stills(context), videos(context))) dir.listFiles()?.forEach {
                 if (it.name.substringBefore('.') !in kept && it.lastModified() < old) it.delete()

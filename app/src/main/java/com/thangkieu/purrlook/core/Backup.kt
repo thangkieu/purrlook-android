@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonObject
 @Serializable
 data class Backup(
     val version: Int = VERSION,
-    /** Which install made it, so two phones on one Google account don't quietly overwrite each other. */
+    /** Which install made it, so each phone on one Google account keeps its own. */
     val install: String,
     /** When it was made, in milliseconds since 1970. */
     val madeAt: Long,
@@ -53,8 +53,34 @@ data class Backup(
     val files: Set<String> get() = photos + coverFiles
 
     /**
+     * What's in it, to read before a restore, such as "2 watchlists (5 stocks), 1 place, 14 photos". Settings such as
+     * the theme are always in it, so they aren't counted.
+     */
+    fun contents(): String {
+        fun of(n: Int, one: String, many: String = one + "s") = if (n == 0) null else "$n ${if (n == 1) one else many}"
+        val stocks = of(watchlists.flatMap { it.symbols }.distinct().size, "stock")
+        val parts = listOfNotNull(
+            of(watchlists.size, "watchlist")?.let { if (stocks == null) null else "$it ($stocks)" },
+            of(places.size, "place"),
+            of(favBuses.size, "favourite bus", "favourite buses"),
+            of(photos.size, "photo"),
+            of(covers?.list.orEmpty().size, "cover"),
+            of(lunarEvents.size, "lunar event"),
+            if (chaySet == ChaySet.Off) null else "vegetarian days",
+            of(pets.size, "pet"),
+        )
+        return parts.joinToString(", ").ifEmpty { "only settings, no lists, places or photos" }
+    }
+
+    /** Nothing you added is in it, as on a phone where Purr Widgets has just been installed. */
+    val isEmpty: Boolean get() =
+        (watchlists == AppState().migrated().watchlists || watchlists.all { it.symbols.isEmpty() }) &&
+            places.isEmpty() && favBuses.isEmpty() && photos.isEmpty() && covers?.list.isNullOrEmpty() &&
+            lunarEvents.isEmpty() && chaySet == ChaySet.Off && pets.isEmpty() && gifts.isEmpty()
+
+    /**
      * The same backup without what changes by itself, to tell whether there is anything new to back up. Covers that
-     * take turns would otherwise make a new backup each day and push the older ones out.
+     * take turns would otherwise make a new backup each week and push the older ones out.
      */
     fun settled(): Backup = copy(
         covers = covers?.let { it.copy(shownId = it.shownId.takeIf { id -> id == Covers.PAINTED }, changedAt = 0) },
