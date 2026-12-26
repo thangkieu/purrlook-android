@@ -75,7 +75,11 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -119,8 +123,9 @@ fun CoroutineScope.offerUndo(snackbar: SnackbarHostState, message: String, undo:
 
 /**
  * A tab in the Purr suite's look: the painted cover with the cat, then a big Nunito title with
- * [subtitle] under it, [actions] and the settings mark on its right. A page with [navigation] (a back
- * button) has no cover. [night] paints Lịch âm's night sky; [coverOverlay] draws on the cover.
+ * [subtitle] under it, [actions] and the settings mark on its right. With a photo or video of your own the
+ * picture fills the whole top instead, with all of that on it. A page with [navigation] (a back
+ * button) has no cover. [night] paints Lịch âm's night sky; [coverOverlay] goes on the cover.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,7 +135,7 @@ fun PurrScreen(
     navigation: (@Composable () -> Unit)? = null,
     settings: Boolean = true,
     night: Boolean = false,
-    coverOverlay: @Composable BoxScope.() -> Unit = {},
+    coverOverlay: (@Composable () -> Unit)? = null,
     titleMenu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     refreshing: Boolean = false,
     onPullRefresh: (() -> Unit)? = null,
@@ -139,9 +144,19 @@ fun PurrScreen(
 ) {
     val openSettings = LocalOpenSettings.current
     val c = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
+    val cover = LocalCover.current
+    val onPhoto = cover.own && navigation == null
+    if (LocalTabActive.current) FollowCover(cover.header, scroll, hidden = navigation != null, extra = coverOverlay != null)
     val page = @Composable {
-        Column(
-            Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+        if (onPhoto) CoverPage(cover, scroll, content) {
+            CoverWords(cover.header, title, subtitle, titleMenu, coverOverlay) {
+                PhotoButton(painterResource(R.drawable.ic_tab_photos), "Cover", cover.open)
+                actions()
+                if (settings) PhotoButton(painterResource(R.drawable.ic_settings_sliders), "Settings", openSettings)
+            }
+        } else Column(
+            Modifier.fillMaxSize().background(c.background).statusBarsPadding().verticalScroll(scroll).padding(bottom = 16.dp),
         ) {
             // A tab opens with the painted cover; a page inside a tab (an album) has a back button instead.
             if (navigation == null) {
@@ -186,7 +201,14 @@ fun PurrScreen(
         }
     }
     if (onPullRefresh != null) {
-        androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, onRefresh = onPullRefresh, modifier = Modifier.fillMaxSize()) { page() }
+        val pull = rememberPullToRefreshState()
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = onPullRefresh,
+            state = pull,
+            modifier = Modifier.fillMaxSize(),
+            indicator = { PullToRefreshDefaults.Indicator(pull, refreshing, Modifier.align(Alignment.TopCenter).statusBarsPadding()) },
+        ) { page() }
     } else {
         page()
     }
@@ -200,7 +222,7 @@ fun RoundAction(description: String, icon: androidx.compose.ui.graphics.painter.
         onClick = onClick,
         enabled = enabled && !busy,
         modifier = Modifier.size(44.dp),
-        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+        colors = if (LocalOnPhoto.current) photoButtonColors() else androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
             containerColor = c.surfaceContainerLowest,
             contentColor = c.onSurface,
             disabledContainerColor = c.surfaceContainerLowest,

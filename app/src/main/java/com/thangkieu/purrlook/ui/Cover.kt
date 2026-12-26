@@ -10,12 +10,13 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,9 +41,10 @@ fun coverHeight() = (LocalConfiguration.current.screenHeightDp * .18f).dp.coerce
 /**
  * The Purr suite's painted cover: a pastel sky, a sun, two hills and the cat peeking over them,
  * drawn the same way as Purrdo's. [night] paints the night sky with a moon and stars (Lịch âm).
+ * It shows until you pick a photo or video of your own ([CoverHeader]); tap it to pick one.
  */
 @Composable
-fun PurrCover(modifier: Modifier = Modifier, night: Boolean = false, peek: Boolean = false, overlay: @Composable BoxScope.() -> Unit = {}) {
+fun PurrCover(modifier: Modifier = Modifier, night: Boolean = false, peek: Boolean = false, overlay: (@Composable () -> Unit)? = null) {
     val dark = LocalDark.current || night
     // As drafted: the cat blinks (a quick squeeze) every few seconds, peeks up while a refresh runs,
     // and on the night cover the stars twinkle. Android's Remove animations setting stops all three.
@@ -59,7 +61,7 @@ fun PurrCover(modifier: Modifier = Modifier, night: Boolean = false, peek: Boole
     )
     val twinkle by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "twinkle")
     val rise by animateDpAsState(if (peek) (-10).dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = 300f), label = "peek")
-    Box(modifier.fillMaxWidth().height(coverHeight()).clip(MaterialTheme.shapes.large)) {
+    Box(modifier.fillMaxWidth().height(coverHeight()).clip(MaterialTheme.shapes.large).clickable(onClickLabel = "Change the cover", onClick = LocalCover.current.open)) {
         Canvas(Modifier.fillMaxSize()) {
             val sky = if (dark) listOf(Color(0xFF30354E), Color(0xFF66556C)) else listOf(Pastel.Sky, Pastel.Lavender, Pastel.Peach)
             drawRect(Brush.verticalGradient(sky))
@@ -92,6 +94,6 @@ fun PurrCover(modifier: Modifier = Modifier, night: Boolean = false, peek: Boole
                 },
             alignment = Alignment.BottomCenter,
         )
-        overlay()
+        if (overlay != null) Box(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 14.dp)) { overlay() }
     }
 }

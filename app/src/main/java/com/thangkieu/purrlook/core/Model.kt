@@ -81,6 +81,9 @@ data class AppState(
     /** Copies [lunarEvents] into the phone's calendar. Off until you turn it on in Settings; each phone has its own choice. */
     val lunarToCalendar: Boolean = false,
 
+    /** Your own photos and videos at the top of the app. The pictures themselves are files on this phone. */
+    val covers: CoverSettings = CoverSettings(),
+
     /** The last weather fetched from NEA, for the weather widget. */
     val weather: Weather = Weather(),
     val weatherError: String? = null,
@@ -98,6 +101,9 @@ data class AppState(
 
     /** What the photo widgets show. When none of it changed, they're left alone, so the photo on show stays put. */
     fun photoLook(): List<Any?> = listOf(albums, slideAuto, shuffle, fill, widgetAlbum, widgetStyle, themeMode)
+
+    /** Whether the widgets look the same with [other]: everything but your covers, which only the app shows. */
+    fun sameOnWidgets(other: AppState): Boolean = copy(covers = other.covers) == other
 
     /** Every ticker in any list, each once. */
     val symbols: List<String> get() = watchlists.flatMap { it.symbols }.distinct()

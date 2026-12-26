@@ -130,7 +130,7 @@ fun AddButton(description: String, onClick: () -> Unit) {
     androidx.compose.material3.FilledIconButton(
         onClick = onClick,
         modifier = Modifier.size(44.dp),
-        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+        colors = if (LocalOnPhoto.current) photoButtonColors() else androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
             containerColor = MaterialTheme.colorScheme.onSurface,
             contentColor = MaterialTheme.colorScheme.surface,
         ),

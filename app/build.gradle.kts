@@ -83,6 +83,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     // Google sign-in for the Drive backup. The Drive calls themselves are plain HTTPS.
     implementation(libs.play.services.auth)
+    // Turns a picked cover video into a small silent copy. Playing it uses Android's own player.
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effect)
 
     testImplementation(libs.junit)
     testImplementation(libs.icu4j)

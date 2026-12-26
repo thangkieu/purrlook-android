@@ -41,14 +41,14 @@ import kotlinx.coroutines.launch
 /** Settings, on the page's ground so each section's card stands out as on the other screens. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSheet(state: AppState?, mode: ThemeMode, onClose: () -> Unit) {
+fun SettingsSheet(state: AppState?, mode: ThemeMode, onCovers: () -> Unit, onClose: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onClose, containerColor = MaterialTheme.colorScheme.background) {
-        SettingsContent(state, mode)
+        SettingsContent(state, mode, onCovers)
     }
 }
 
 @Composable
-internal fun SettingsContent(state: AppState?, mode: ThemeMode) {
+internal fun SettingsContent(state: AppState?, mode: ThemeMode, onCovers: () -> Unit) {
     val context = LocalContext.current
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
@@ -56,6 +56,9 @@ internal fun SettingsContent(state: AppState?, mode: ThemeMode) {
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
         ThemeSection(mode)
+        Section("Cover", action = { OutlinedButton(onClick = onCovers) { Text("Change") } }) {
+            Hint("Your own photos or short videos at the top of the app, and what a tap on them does.")
+        }
         if (state != null) {
             KeySection(state)
             CalendarSettings(state)
