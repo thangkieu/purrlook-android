@@ -5,25 +5,29 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.thangkieu.purrlook.core.RemovedCover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.max
 
 /**
- * The files of your own covers: copies kept inside Purr Widgets, never uploaded. They have their own folder, apart
- * from the albums' photos, so restoring a backup or emptying an album never touches them.
+ * The files of your own covers: copies kept inside Purr Widgets, apart from the albums' photos. They leave the phone
+ * only in the backups you make, in Google Drive (locked) or as a file. Android's own backup holds 25 MB per app and
+ * stops when there is more, so they stay out of that: the videos by their folder, the stills by the rules in res/xml.
  */
 object CoverFiles {
     private const val LONGEST = 2048
 
     /** The photo, or the still picture of a video. */
-    fun still(context: Context, id: String) = File(File(context.filesDir, "covers"), "$id.jpg")
+    fun still(context: Context, id: String) = File(stills(context), "$id.jpg")
+    fun video(context: Context, id: String) = File(videos(context), "$id.mp4")
 
-    // Outside Android's own backup: it holds 25 MB per app, and a few videos would push your settings out of it.
-    fun video(context: Context, id: String) = File(File(context.noBackupFilesDir, "covers"), "$id.mp4")
+    fun stills(context: Context) = File(context.filesDir, "covers")
+    fun videos(context: Context) = File(context.noBackupFilesDir, "covers")
 
     /** One you have just picked, waiting while you place it. */
     fun pendingStill(context: Context) = File(context.noBackupFilesDir, "cover_new.jpg")
@@ -74,6 +78,35 @@ object CoverFiles {
     fun delete(context: Context, id: String) {
         still(context, id).delete()
         video(context, id).delete()
+    }
+
+    /** Covers you removed that can still be brought back. Their files go once that has passed, or on the next start. */
+    val removed = mutableStateListOf<RemovedCover>()
+
+    /** Deletes the files of the covers you removed for good. One that a restore has just brought back keeps its files. */
+    suspend fun forget(context: Context) = Restore.one {
+        val gone = removed.toList()
+        val kept = Store.get(context).covers.list.map { it.id }
+        withContext(Dispatchers.IO) { gone.forEach { if (it.ref.id !in kept) delete(context, it.ref.id) } }
+        removed.removeAll(gone)
+    }
+
+    /**
+     * Once each start: drops covers whose picture is gone, which is how they come back from Android's own backup, and
+     * deletes files no cover uses. New files are left alone, since a cover may be on its way in.
+     */
+    suspend fun tidy(context: Context) = Restore.one {
+        withContext(Dispatchers.IO) {
+            val covers = Store.get(context).covers.list
+            if (covers.any { !still(context, it.id).exists() }) Store.update(context) { s ->
+                s.copy(covers = s.covers.only(s.covers.list.map { it.id }.filter { still(context, it).exists() }.toSet()))
+            }
+            val kept = Store.get(context).covers.list.map { it.id } + removed.map { it.ref.id }
+            val old = System.currentTimeMillis() - 60 * 60 * 1000L
+            for (dir in listOf(stills(context), videos(context))) dir.listFiles()?.forEach {
+                if (it.name.substringBefore('.') !in kept && it.lastModified() < old) it.delete()
+            }
+        }
     }
 
     fun dropPending(context: Context) {

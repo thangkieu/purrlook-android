@@ -168,7 +168,7 @@ jobs:
             adb install app-shrunk-androidTest.apk
             adb shell appwidget grantbind --package com.thangkieu.purrlook --user 0 || true
             adb logcat -c
-            adb shell am instrument -w -e notClass com.thangkieu.purrlook.BackupCardTest,com.thangkieu.purrlook.SheetScrollTest,com.thangkieu.purrlook.TabGlideTest com.thangkieu.purrlook.test/com.thangkieu.purrlook.OfflineTestRunner > shrunk-test.txt 2>&1 || true
+            adb shell am instrument -w -e notClass com.thangkieu.purrlook.BackupCardTest,com.thangkieu.purrlook.CoverSheetTest,com.thangkieu.purrlook.SheetScrollTest,com.thangkieu.purrlook.TabGlideTest com.thangkieu.purrlook.test/com.thangkieu.purrlook.OfflineTestRunner > shrunk-test.txt 2>&1 || true
             adb logcat -d > shrunk-logcat.txt
             cat shrunk-test.txt
             tail -5 monkey.txt

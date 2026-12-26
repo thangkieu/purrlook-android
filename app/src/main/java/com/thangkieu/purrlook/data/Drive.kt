@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -56,11 +57,13 @@ class Drive(private val token: String, private val base: String = "https://www.g
     override suspend fun get(id: String): ByteArray =
         call("GET", "/drive/v3/files/$id?alt=media") { it.inputStream.use { s -> s.readBytes() } }
 
+    /** Google takes up to 5 MB in one go with its name. Anything bigger, such as a cover video, asks for a place first. */
     override suspend fun put(name: String, type: String, bytes: ByteArray) {
         val about = buildJsonObject {
             put("name", name)
             put("parents", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("appDataFolder")) })
         }
+        if (bytes.size > SMALL) return putBig(about.toString().encodeToByteArray(), type, bytes)
         val edge = "purrlook-" + UUID.randomUUID()
         val head = ("--$edge\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$about\r\n" +
             "--$edge\r\nContent-Type: $type\r\n\r\n").encodeToByteArray()
@@ -70,6 +73,23 @@ class Drive(private val token: String, private val base: String = "https://www.g
             c.setRequestProperty("Content-Type", "multipart/related; boundary=$edge")
             c.setFixedLengthStreamingMode(head.size + bytes.size + tail.size)
             c.outputStream.use { it.write(head); it.write(bytes); it.write(tail) }
+        }) { }
+    }
+
+    private suspend fun putBig(about: ByteArray, type: String, bytes: ByteArray) {
+        val place = call("POST", "/upload/drive/v3/files?uploadType=resumable&fields=id", { c ->
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            c.setRequestProperty("X-Upload-Content-Type", type)
+            c.setRequestProperty("X-Upload-Content-Length", bytes.size.toString())
+            c.setFixedLengthStreamingMode(about.size)
+            c.outputStream.use { it.write(about) }
+        }) { it.getHeaderField("Location") } ?: throw IOException("Google Drive gave no place to upload to")
+        call("PUT", place, { c ->
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", type)
+            c.setFixedLengthStreamingMode(bytes.size)
+            c.outputStream.use { it.write(bytes) }
         }) { }
     }
 
@@ -88,7 +108,7 @@ class Drive(private val token: String, private val base: String = "https://www.g
         send: (HttpURLConnection) -> Unit = {},
         read: (HttpURLConnection) -> T,
     ): T = withContext(Dispatchers.IO) {
-        val conn = URL(base + path).openConnection() as HttpURLConnection
+        val conn = URL(if (path.startsWith("/")) base + path else path).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = method
             conn.connectTimeout = 15_000
@@ -101,5 +121,9 @@ class Drive(private val token: String, private val base: String = "https://www.g
         } finally {
             conn.disconnect()
         }
+    }
+
+    private companion object {
+        const val SMALL = 5 * 1024 * 1024
     }
 }

@@ -287,7 +287,7 @@ object DriveBackup {
                 if (picked == null && account(context) == null) {
                     picked = runCatching { drive.account() }.onFailure { if (it is CancellationException) throw it }.getOrNull()
                 }
-                val steps = BackupSteps(drive, Photos.dir(context))
+                val steps = BackupSteps(drive, BackupFiles.of(context))
                 when (job) {
                     Job.Save -> save(context, steps, replace = false)
                     Job.Replace -> save(context, steps, replace = true)
@@ -374,7 +374,7 @@ object DriveBackup {
 
     /** What a backup made now would hold, boiled down to a short code that changes when it does. */
     private fun digest(context: Context, state: AppState): String =
-        Lock.b64(MessageDigest.getInstance("SHA-256").digest(BackupJson.write(Backup.of(state, install(context), 0))))
+        Lock.b64(MessageDigest.getInstance("SHA-256").digest(BackupJson.write(Backup.of(state, install(context), 0).settled())))
 
     /** True on mobile data, and on Wi-Fi that Android is told to treat like it, such as another phone's hotspot. */
     private fun onMobileData(context: Context): Boolean {

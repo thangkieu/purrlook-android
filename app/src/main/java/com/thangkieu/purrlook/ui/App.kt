@@ -80,18 +80,24 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onOverPhoto: (Boolean) -> Unit = {}, 
     // A new picture slides in when you tapped for it, while the hourly or daily change fades.
     val tappedAt = remember { longArrayOf(Long.MIN_VALUE / 2) }
     val header = rememberCoverHeader()
+    val nextCover = {
+        tappedAt[0] = SystemClock.uptimeMillis()
+        scope.launch { Store.update(context) { it.copy(covers = it.covers.next(System.currentTimeMillis())) } }
+        Unit
+    }
+    val turns = look != null && choices.list.size > 1
     val cover = CoverShow(
         header,
         own = look != null,
         open = { covers = true },
         onTap = when {
             choices.tap == CoverTap.Nothing -> null
-            choices.tap == CoverTap.Next && choices.list.size > 1 -> ({
-                tappedAt[0] = SystemClock.uptimeMillis()
-                scope.launch { Store.update(context) { it.copy(covers = it.covers.next(System.currentTimeMillis())) } }
-            })
+            choices.tap == CoverTap.Next && turns -> nextCover
             else -> ({ covers = true })
         },
+        next = nextCover.takeIf { turns },
+        tapName = if (choices.tap == CoverTap.Next && turns) "Next cover" else "Open your covers",
+        name = "Cover, ${if (look?.video != null) "video" else "photo"} ${choices.list.indexOfFirst { it.id == look?.ref?.id } + 1} of ${choices.list.size}",
     )
     WatchCovers()
     val overPhoto = coverBusy == CoverBusy.Placing || (look != null && !header.hidden)

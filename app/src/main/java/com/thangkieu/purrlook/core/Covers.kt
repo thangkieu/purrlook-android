@@ -33,7 +33,7 @@ enum class CoverTap(val label: String) {
 /** Your own covers and how they behave, with the same choices as Purrdo's header photos. */
 @Serializable
 data class CoverSettings(
-    /** In the order you added them. */
+    /** In your own order, which is the order they take turns in. */
     val list: List<CoverRef> = emptyList(),
     /** The one on show, or [Covers.PAINTED] for the painted cat while keeping your own. */
     val shownId: String? = null,
@@ -65,6 +65,39 @@ data class CoverSettings(
         return copy(list = left, shownId = if (left.isEmpty()) null else next)
     }
 
+    /** Moves a cover to place [to] in your order. The one on show stays on show. */
+    fun moved(id: String, to: Int): CoverSettings {
+        val ref = list.firstOrNull { it.id == id } ?: return this
+        val left = list - ref
+        val order = left.toMutableList().apply { add(to.coerceIn(0, left.size), ref) }
+        return if (order == list) this else copy(list = order, shownId = showing)
+    }
+
+    /** What to remember about cover [id] before removing it, so [back] can undo that. */
+    fun removal(id: String): RemovedCover? =
+        list.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { RemovedCover(list[it], it, showing) }
+
+    /** Undoes a removal: the cover goes back to its place, and on show if it was. */
+    fun back(r: RemovedCover, now: Long): CoverSettings {
+        if (list.size >= Covers.MAX || list.any { it.id == r.ref.id }) return this
+        val order = list.toMutableList().apply { add(r.at.coerceIn(0, size), r.ref) }
+        return when {
+            r.showing == r.ref.id -> copy(list = order, shownId = r.ref.id, changedAt = now)
+            // The painted cat was picked, which removing the last cover forgets.
+            list.isEmpty() -> copy(list = order, shownId = r.showing)
+            else -> copy(list = order, shownId = showing)
+        }
+    }
+
+    /** Only the covers in [have], whose pictures are on this phone. */
+    fun only(have: Set<String>): CoverSettings {
+        val left = list.filter { it.id in have }
+        return if (left.size == list.size) this else copy(list = left)
+    }
+
+    /** The choice of what shows, spelled out: a cover's id, [Covers.PAINTED], or null without any covers. */
+    private val showing: String? get() = if (shownId == Covers.PAINTED) shownId else shown?.id
+
     /** Moves on to your next cover. The painted cat stays until you pick something else. */
     fun next(now: Long): CoverSettings {
         val current = shown
@@ -74,12 +107,30 @@ data class CoverSettings(
     fun nextIfDue(now: Long, opened: Boolean): CoverSettings = if (Covers.isDue(change, changedAt, now, opened)) next(now) else this
 }
 
+/** A cover you removed, with its place in your order and what was [showing] then. */
+data class RemovedCover(val ref: CoverRef, val at: Int, val showing: String?)
+
 /** The rules for your own covers, the same as Purrdo's. Apart from Android so they can be tested. */
 object Covers {
     const val MAX = 12
 
     /** [CoverSettings.shownId] for the painted cover with the cat. */
     const val PAINTED = "painted"
+
+    private val idShape = Regex("[A-Za-z0-9-]{1,64}")
+
+    /** Whether [id] looks like one Purr Widgets makes. Ids from a backup become file names, so anything else is refused. */
+    fun isId(id: String) = idShape.matches(id)
+
+    /**
+     * Which place in the grid of tiles the point ([x], [y]) is nearest to. The grid has [columns] tiles of [size]
+     * with [gap] between them on each row.
+     */
+    fun place(x: Float, y: Float, size: Float, gap: Float, columns: Int): Int {
+        val step = size + gap
+        val column = ((x + gap / 2) / step).toInt().coerceIn(0, columns - 1)
+        return ((y + gap / 2) / step).toInt().coerceAtLeast(0) * columns + column
+    }
 
     /** The cover after [currentId], going back to the first after the last. */
     fun next(list: List<CoverRef>, currentId: String?): CoverRef? =

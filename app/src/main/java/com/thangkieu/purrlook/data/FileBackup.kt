@@ -25,7 +25,7 @@ object FileBackup {
         val app = context.applicationContext
         try {
             val out = app.contentResolver.openOutputStream(to, "wt") ?: throw IOException("No file")
-            out.use { ZipBackup.write(Store.get(app), DriveBackup.install(app), System.currentTimeMillis(), Photos.dir(app), it) }
+            out.use { ZipBackup.write(Store.get(app), DriveBackup.install(app), System.currentTimeMillis(), BackupFiles.of(app), it) }
         } catch (e: Exception) {
             // Don't leave half a backup that looks like a whole one.
             runCatching { DocumentsContract.deleteDocument(app.contentResolver, to) }
@@ -39,7 +39,7 @@ object FileBackup {
         val work = File(app.cacheDir, "import").apply { deleteRecursively(); mkdirs() }
         try {
             val input = app.contentResolver.openInputStream(from) ?: throw IOException("No file")
-            val backup = input.use { ZipBackup.read(it, work, Photos.dir(app)) }
+            val backup = input.use { ZipBackup.read(it, work, BackupFiles.of(app)) }
             Restore.apply(app, backup)
         } finally {
             work.deleteRecursively()

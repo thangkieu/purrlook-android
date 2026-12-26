@@ -1,7 +1,6 @@
 package com.thangkieu.purrlook
 
 import com.thangkieu.purrlook.core.AppState
-import com.thangkieu.purrlook.core.Backup
 import com.thangkieu.purrlook.core.CoverChange
 import com.thangkieu.purrlook.core.CoverRef
 import com.thangkieu.purrlook.core.CoverSettings
@@ -99,9 +98,48 @@ class CoversTest {
         assertTrue(Covers.shadeNeeded(IntArray(640) { 0xFFFFFFFF.toInt() }) > 0.6f)
     }
 
-    /** The videos stay on the phone, so restoring a backup must not lose the covers already here. */
-    @Test fun restoringABackupKeepsThisPhonesCovers() {
-        assertEquals(three, Backup.of(AppState(), "i", 1).over(AppState(covers = three), emptySet()).covers)
+    private fun CoverSettings.ids() = list.joinToString("") { it.id }
+
+    @Test fun movingACoverKeepsTheOneOnShow() {
+        assertEquals("bca", three.moved("a", 2).ids())
+        assertEquals("cab", three.moved("c", 0).ids())
+        assertEquals("acb", three.moved("b", 99).ids())
+        assertSame(three, three.moved("b", 1))
+        assertSame(three, three.moved("x", 1))
+        // Never picked one, so the first shows; it still does after moving.
+        assertEquals("a", three.copy(shownId = null).moved("a", 2).shown?.id)
+        assertNull(three.showing(Covers.PAINTED, 0).moved("a", 2).shown)
+    }
+
+    @Test fun undoPutsACoverBackWhereItWas() {
+        for (id in listOf("a", "b", "c")) for (show in listOf("a", "b", "c", Covers.PAINTED)) {
+            val s = three.showing(show, 0)
+            assertEquals(s, s.without(id).back(s.removal(id)!!, 0))
+        }
+        // All removed one by one, then brought back newest first.
+        for (show in listOf("b", Covers.PAINTED)) {
+            var s = three.showing(show, 0)
+            val gone = listOf("b", "a", "c").map { id -> s.removal(id)!!.also { s = s.without(id) } }
+            assertEquals(three.showing(show, 0), gone.reversed().fold(s) { now, r -> now.back(r, 0) })
+        }
+        assertNull(three.removal("x"))
+        assertSame(three, three.back(three.removal("a")!!, 0))
+        val full = CoverSettings(List(Covers.MAX) { CoverRef("$it") })
+        assertSame(full, full.back(three.removal("a")!!, 0))
+    }
+
+    @Test fun coversWithoutTheirPictureAreDropped() {
+        assertSame(three, three.only(setOf("a", "b", "c")))
+        assertEquals("b", three.only(setOf("b", "c")).shown?.id)
+        assertNull(three.only(emptySet()).shown)
+    }
+
+    @Test fun aDragLandsOnTheNearestTile() {
+        fun place(x: Float, y: Float) = Covers.place(x, y, 100f, 10f, 3)
+        assertEquals(0, place(-20f, -5f))
+        assertEquals(1, place(150f, 50f))
+        assertEquals(5, place(900f, 160f))
+        assertEquals(6, place(50f, 270f))
     }
 
     @Test fun onlyTheAppNoticesANewCover() {

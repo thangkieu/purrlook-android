@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12 and newer. The same as backup_rules.xml. -->
+<!-- Android 12 and newer. The same as backup_rules.xml, but moving straight to a new phone has no 25 MB limit, so
+     the covers' pictures go along there. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="drive_backup.xml" />
+        <exclude domain="file" path="covers/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="drive_backup.xml" />

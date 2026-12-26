@@ -81,7 +81,7 @@ data class AppState(
     /** Copies [lunarEvents] into the phone's calendar. Off until you turn it on in Settings; each phone has its own choice. */
     val lunarToCalendar: Boolean = false,
 
-    /** Your own photos and videos at the top of the app. The pictures themselves are files on this phone. */
+    /** Your own photos and videos at the top of the app. The pictures themselves are files, see CoverFiles. */
     val covers: CoverSettings = CoverSettings(),
 
     /** The last weather fetched from NEA, for the weather widget. */
