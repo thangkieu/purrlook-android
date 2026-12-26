@@ -14,10 +14,13 @@ import androidx.work.workDataOf
 import com.thangkieu.purrlook.data.DriveBackup
 import java.util.concurrent.TimeUnit
 
-/** Backs up to Google Drive: once a day while Auto Backup is on, and once when a backup waited for Wi-Fi. */
+/**
+ * Backs up to Google Drive while Auto Backup is on, and once when a backup waited for Wi-Fi. It looks every day whether
+ * the weekly backup is due, so a day without Wi-Fi or with a problem puts it off by a day, not a week.
+ */
 class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = when {
-        if (inputData.getBoolean(WAITED, false)) DriveBackup.afterWaiting(applicationContext) else DriveBackup.daily(applicationContext) -> Result.success()
+        if (inputData.getBoolean(WAITED, false)) DriveBackup.afterWaiting(applicationContext) else DriveBackup.weekly(applicationContext) -> Result.success()
         runAttemptCount < 3 -> Result.retry()
         // Tomorrow's run tries again.
         else -> Result.success()

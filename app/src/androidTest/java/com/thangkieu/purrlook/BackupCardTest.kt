@@ -18,12 +18,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.thangkieu.purrlook.data.Account
 import com.thangkieu.purrlook.data.Ask
+import com.thangkieu.purrlook.data.Choice
 import com.thangkieu.purrlook.data.DriveStatus
 import com.thangkieu.purrlook.data.Lock
-import com.thangkieu.purrlook.data.Sealed
 import com.thangkieu.purrlook.ui.BackupActions
 import com.thangkieu.purrlook.ui.BackupCard
 import com.thangkieu.purrlook.ui.PasswordDialog
+import com.thangkieu.purrlook.ui.ReplaceDialog
 import com.thangkieu.purrlook.ui.RestoreDialog
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -47,8 +48,8 @@ class BackupCardTest {
         compose.onNodeWithText("Restore from Google Drive").assertDoesNotExist()
         tap("Sign in with Google")
 
-        status = DriveStatus(signedIn = true, account = Account("Mimi", "mimi@example.com"), lastAt = 1_790_000_000_000, wifiOnly = false, waiting = true, note = "No connection")
-        for (text in listOf("Mimi", "mimi@example.com", "No connection", "Waiting for Wi-Fi. The backup starts by itself.")) compose.onNodeWithText(text).assertExists()
+        status = DriveStatus(signedIn = true, account = Account("Mimi", "mimi@example.com"), lastAt = 1_790_000_000_000, count = 5, wifiOnly = false, waiting = true, note = "No connection")
+        for (text in listOf("Mimi", "mimi@example.com", "No connection", "Waiting for Wi-Fi. The backup starts by itself.", "Keeps the latest 5 backups from each phone")) compose.onNodeWithText(text).assertExists()
         listOf("Restore from Google Drive", "Sign out", "Auto Backup", "Back up over Wi-Fi only", "Delete all backups").forEach(::tap)
         compose.onNodeWithContentDescription("Change backup password").performScrollTo().performClick()
 
@@ -61,12 +62,31 @@ class BackupCardTest {
     }
 
     @Test fun anOlderBackupCanBePicked() {
-        val backups = listOf(1_790_000_000_000, 1_789_000_000_000).map { Sealed(install = "a", madeAt = it, salt = "", rounds = 1, data = "") }
-        var got: Sealed? = null
-        compose.setContent { RestoreDialog(backups, { got = it }, {}) }
+        val backups = listOf(Choice("1", 1_790_000_000_000, "Pixel", here = true), Choice("2", 1_789_000_000_000, "Tablet", here = false))
+        var got: Choice? = null
+        compose.setContent { RestoreDialog(backups, false, { got = it }, {}, {}) }
+        compose.onNodeWithText("This phone").assertExists()
+        compose.onNodeWithText("Tablet").assertExists()
         compose.onAllNodes(isSelectable())[1].performClick()
-        compose.onNodeWithText("Restore").performClick()
+        compose.onNodeWithText("Next").performClick()
         assertEquals(backups[1], got)
+    }
+
+    @Test fun anAccountWithoutBackupsCanLookForOldOnes() {
+        var old = false
+        compose.setContent { RestoreDialog(emptyList(), false, {}, { old = true }, {}) }
+        compose.onNodeWithText("Next").assertDoesNotExist()
+        compose.onNodeWithText("Look for backups from older versions").performClick()
+        assertEquals(true, old)
+    }
+
+    @Test fun aRestoreShowsWhatIsInItFirst() {
+        var yes = false
+        compose.setContent { ReplaceDialog("Restore this backup?", 1_790_000_000_000, "2 places, 14 photos", "Tablet", "Restore", { yes = true }, {}) }
+        compose.onNodeWithText("In it: 2 places, 14 photos.").assertExists()
+        compose.onNodeWithText("(Tablet)", substring = true).assertExists()
+        compose.onNodeWithText("Restore").performClick()
+        assertEquals(true, yes)
     }
 
     @Test fun aNewPasswordIsTypedTwice() {

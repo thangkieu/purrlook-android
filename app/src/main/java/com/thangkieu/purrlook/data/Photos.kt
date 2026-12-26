@@ -42,8 +42,9 @@ object Photos {
         }
     }
 
+    /** Deletes the copies of photos no album uses any more. Those that going back to before a restore needs stay until then. */
     fun delete(context: Context, names: Collection<String>) {
-        names.forEach { file(context, it).delete() }
+        (names - Restore.held(context)).forEach { file(context, it).delete() }
     }
 
     /** Loads a photo no bigger than [maxSide] pixels on its long side. */

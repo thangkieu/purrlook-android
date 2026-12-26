@@ -47,7 +47,7 @@ class Lock(private val key: ByteArray, val salt: ByteArray, val rounds: Int) {
         updateAAD(label.encodeToByteArray())
     }
 
-    /** For keeping on this phone, so the daily backup doesn't ask for the password. */
+    /** For keeping on this phone, so the weekly backup doesn't ask for the password. */
     fun saved(): String = listOf(b64(key), b64(salt), rounds.toString()).joinToString(".")
 
     companion object {

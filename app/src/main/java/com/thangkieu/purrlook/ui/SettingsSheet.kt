@@ -68,6 +68,7 @@ internal fun SettingsContent(state: AppState?, mode: ThemeMode, onCovers: () -> 
             BackupFileSettings()
             if (!state?.pets.isNullOrEmpty()) Hint("The pet widget is now its own app, Purr Pet. To move your pets there, export a backup file here and import it in Purr Pet.")
         }
+        GoBackSettings()
         Section("About") {
             val version = remember {
                 runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
