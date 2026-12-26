@@ -78,6 +78,8 @@ data class AppState(
     val chayDay: Boolean = true,
     /** Days of the lunar calendar you added, such as a giỗ, with their own reminders. */
     val lunarEvents: List<LunarEvent> = emptyList(),
+    /** Copies [lunarEvents] into the phone's calendar. Off until you turn it on in Settings; each phone has its own choice. */
+    val lunarToCalendar: Boolean = false,
 
     /** The last weather fetched from NEA, for the weather widget. */
     val weather: Weather = Weather(),

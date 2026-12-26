@@ -238,7 +238,7 @@ private fun EncryptedRow(idle: Boolean, onChange: () -> Unit) {
 
 /** A choice with a line that explains it. The whole row is the switch. */
 @Composable
-private fun SwitchRow(title: String, about: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, about: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clip(RowShape).background(c.surfaceContainerLow)

@@ -10,8 +10,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Reads events already on the phone, from any calendar app that syncs to it. Read only: Purr Widgets never
- * adds, changes or sends events anywhere.
+ * Reads events already on the phone, from any calendar app that syncs to it. Read only: nothing here
+ * adds, changes or sends events. Leaves out our own copies of your lunar events ([LunarCalendar]), which Lịch âm
+ * already shows.
  */
 object PhoneCalendar {
     data class Cal(val id: Long, val name: String, val account: String, val color: Int)
@@ -46,6 +47,7 @@ object PhoneCalendar {
     /** [calendars] without the safety net, so a test can tell a broken query from an empty calendar. */
     internal fun calendarsOrThrow(context: Context): List<Cal> {
         val out = mutableListOf<Cal>()
+        val own = LunarCalendar.ids(context)
         run {
             context.contentResolver.query(
                 CalendarContract.Calendars.CONTENT_URI,
@@ -60,7 +62,7 @@ object PhoneCalendar {
                 "${CalendarContract.Calendars.ACCOUNT_NAME} ASC, ${CalendarContract.Calendars.CALENDAR_DISPLAY_NAME} ASC",
             )?.use { c ->
                 while (c.moveToNext()) {
-                    out += Cal(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getInt(3))
+                    if (c.getLong(0) !in own) out += Cal(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getInt(3))
                 }
             }
         }
@@ -81,11 +83,12 @@ object PhoneCalendar {
             ContentUris.appendId(it, begin)
             ContentUris.appendId(it, end)
         }.build()
+        val skip = hidden + LunarCalendar.ids(context)
         val where = buildString {
             append("${CalendarContract.Instances.VISIBLE} = 1")
             append(" AND (${CalendarContract.Instances.SELF_ATTENDEE_STATUS} IS NULL")
             append(" OR ${CalendarContract.Instances.SELF_ATTENDEE_STATUS} != ${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED})")
-            if (hidden.isNotEmpty()) append(" AND ${CalendarContract.Instances.CALENDAR_ID} NOT IN (${hidden.joinToString(",")})")
+            if (skip.isNotEmpty()) append(" AND ${CalendarContract.Instances.CALENDAR_ID} NOT IN (${skip.joinToString(",")})")
         }
         val out = mutableListOf<Event>()
         run {
