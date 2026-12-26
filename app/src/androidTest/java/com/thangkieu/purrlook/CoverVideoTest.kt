@@ -3,6 +3,7 @@ package com.thangkieu.purrlook
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -21,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import java.io.File
@@ -49,6 +51,12 @@ class CoverVideoTest {
         }
     }
 
+    private fun size(still: File): String {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(still.path, o)
+        return "${o.outWidth}x${o.outHeight}"
+    }
+
     private fun waitFor(what: String, seconds: Int = 20, ready: () -> Boolean) {
         val end = System.currentTimeMillis() + seconds * 1000
         while (!ready()) {
@@ -75,8 +83,7 @@ class CoverVideoTest {
         val millis = fact(f, MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
         assertTrue("lasts $millis ms", millis in 29_000..30_500)
         assertNull("has sound", fact(f, MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
-        val still = CoverFiles.load(CoverFiles.pendingStill(ctx))!!
-        assertEquals("960x720", "${still.width}x${still.height}")
+        assertEquals("960x720", size(CoverFiles.pendingStill(ctx)))
     }
 
     @Test
@@ -85,8 +92,7 @@ class CoverVideoTest {
         assertTrue(CoverFiles.commitPending(ctx, id))
         assertFalse(CoverFiles.pendingVideo(ctx).exists())
         assertTrue(CoverFiles.video(ctx, id).exists())
-        val still = CoverFiles.load(CoverFiles.still(ctx, id))!!
-        assertEquals("360x640", "${still.width}x${still.height}")
+        assertEquals("360x640", size(CoverFiles.still(ctx, id)))
     }
 
     @Test
@@ -107,13 +113,22 @@ class CoverVideoTest {
         ParcelFileDescriptor.AutoCloseInputStream(tools.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
     }
 
-    private fun button(name: String, from: AccessibilityNodeInfo? = tools.uiAutomation.rootInActiveWindow): AccessibilityNodeInfo? {
-        if (from == null) return null
-        if (from.contentDescription == name && from.isClickable) return from
-        return (0 until from.childCount).firstNotNullOfOrNull { button(name, from.getChild(it)) }
-    }
+    private fun nodes(from: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> =
+        if (from == null) emptyList() else listOf(from) + (0 until from.childCount).flatMap { nodes(from.getChild(it)) }
 
-    private fun tap(name: String) = waitFor("a tap on $name") { button(name)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true }
+    /** Compose puts an icon button's name on a node inside the one you tap, so this looks outwards from the name. */
+    private fun tap(name: String) {
+        var seen = emptyList<String>()
+        val end = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < end) {
+            val all = nodes(tools.uiAutomation.rootInActiveWindow)
+            seen = all.mapNotNull { (it.contentDescription ?: it.text)?.toString() }
+            val button = all.firstOrNull { it.contentDescription?.toString() == name }?.let { n -> generateSequence(n) { it.parent }.firstOrNull { it.isClickable } }
+            if (button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            Thread.sleep(100)
+        }
+        fail("Couldn't tap $name. On screen: $seen")
+    }
 
     @Test
     fun itPlaysOnlyWhileYouCanSeeIt() {
