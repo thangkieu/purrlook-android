@@ -7,9 +7,8 @@ import kotlinx.serialization.json.JsonObject
  * What a Google Drive backup holds: the choices you made, listed one by one, so a new field in
  * [AppState] stays out until it's added here. Left out on purpose: the LTA key, where the phone was,
  * prices and bus times (fetched again), and what belongs to this phone only, such as which widget
- * shows which album, the score on each tic-tac-toe widget (a new phone numbers its widgets afresh),
- * whether lunar events are copied to the phone's calendar (a new phone has to allow that first) and your
- * own covers, whose videos would make every backup many times bigger.
+ * shows which album, the score on each tic-tac-toe widget (a new phone numbers its widgets afresh) and
+ * whether lunar events are copied to the phone's calendar (a new phone has to allow that first).
  */
 @Serializable
 data class Backup(
@@ -36,13 +35,34 @@ data class Backup(
     val chayEve: Boolean = true,
     val chayDay: Boolean = true,
     val lunarEvents: List<LunarEvent> = emptyList(),
+    /** Your own covers, or null in a backup from before they were part of it, which leaves the phone's covers alone. */
+    val covers: CoverSettings? = null,
+    /** The ids of the covers that are videos. Each of those has a still picture too. */
+    val coverVideos: List<String> = emptyList(),
 ) {
     /** The photo files the albums use. A name that isn't one Purr Widgets makes is ignored: it becomes a file path. */
     val photos: Set<String> get() = albums.flatMap { it.photos }.filter(::isPhotoName).toSet()
 
+    /** The covers' files, as `covers/<id>.jpg` and, for a video, `covers/<id>.mp4` as well. */
+    val coverFiles: Set<String> get() {
+        val ids = covers?.list.orEmpty().map { it.id }.filter(Covers::isId).toSet()
+        return ids.map(::coverStill).toSet() + coverVideos.filter { it in ids }.map(::coverVideo)
+    }
+
+    /** Every file that goes with this backup. */
+    val files: Set<String> get() = photos + coverFiles
+
+    /**
+     * The same backup without what changes by itself, to tell whether there is anything new to back up. Covers that
+     * take turns would otherwise make a new backup each day and push the older ones out.
+     */
+    fun settled(): Backup = copy(
+        covers = covers?.let { it.copy(shownId = it.shownId.takeIf { id -> id == Covers.PAINTED }, changedAt = 0) },
+    )
+
     /**
      * Puts the backup's choices over [now]. The LTA key, the widgets on this phone and the fetched data
-     * stay. Photos that aren't in [have] are dropped from their albums.
+     * stay. Photos and covers whose files aren't in [have] are left out.
      */
     fun over(now: AppState, have: Set<String>): AppState = now.copy(
         watchlists = watchlists,
@@ -62,6 +82,13 @@ data class Backup(
         chayEve = chayEve,
         chayDay = chayDay,
         lunarEvents = lunarEvents,
+        covers = covers?.let { c ->
+            c.copy(
+                list = c.list.filter { coverStill(it.id) in have }.distinctBy { it.id }.take(Covers.MAX),
+                dim = c.dim.coerceIn(0f, 0.7f),
+                blur = c.blur.coerceIn(0f, 1f),
+            )
+        } ?: now.covers,
     ).migrated()
 
     companion object {
@@ -71,7 +98,11 @@ data class Backup(
         private val photoName = Regex("[A-Za-z0-9-]{1,64}\\.jpg")
         fun isPhotoName(name: String) = photoName.matches(name)
 
-        fun of(s: AppState, install: String, now: Long) = Backup(
+        const val COVERS = "covers/"
+        fun coverStill(id: String) = "$COVERS$id.jpg"
+        fun coverVideo(id: String) = "$COVERS$id.mp4"
+
+        fun of(s: AppState, install: String, now: Long, coverVideos: List<String> = emptyList()) = Backup(
             install = install,
             madeAt = now,
             watchlists = s.watchlists,
@@ -91,6 +122,8 @@ data class Backup(
             chayEve = s.chayEve,
             chayDay = s.chayDay,
             lunarEvents = s.lunarEvents,
+            covers = s.covers,
+            coverVideos = coverVideos,
         )
     }
 }

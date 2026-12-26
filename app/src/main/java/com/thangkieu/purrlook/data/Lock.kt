@@ -26,7 +26,11 @@ class Lock(private val key: ByteArray, val salt: ByteArray, val rounds: Int) {
     /** [label] is locked in too: the data opens only under the same label, so files can't be swapped around. */
     fun close(plain: ByteArray, label: String): ByteArray {
         val nonce = random(NONCE)
-        return nonce + cipher(Cipher.ENCRYPT_MODE, nonce, label).doFinal(plain)
+        // Straight into place behind the nonce, so a video isn't held in memory once more.
+        val c = cipher(Cipher.ENCRYPT_MODE, nonce, label)
+        val out = nonce.copyOf(NONCE + c.getOutputSize(plain.size))
+        val size = c.doFinal(plain, 0, plain.size, out, NONCE)
+        return if (NONCE + size == out.size) out else out.copyOf(NONCE + size)
     }
 
     fun open(locked: ByteArray, label: String): ByteArray {

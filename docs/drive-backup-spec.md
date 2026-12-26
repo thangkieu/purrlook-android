@@ -83,6 +83,15 @@ Deletes the backups first and their files after, so one that is cut off never le
 
 Each install has a random id, written in its backups. A phone that finds the newest backup came from another install asks before replacing it, and Auto Backup stops with a message instead of overwriting it.
 
+### Big files
+
+Cover videos are about 15 MB each, up to 12 of them.
+
+- Google's one-request upload takes 5 MB. Above that, use the resumable upload: ask for a place, then send the file there.
+- Upload the files before the backup that lists them. A save that is cut off then carries on next time with the files that are still missing.
+- Leave out of the "has anything changed" check whatever changes by itself, such as which cover is on show. Otherwise covers that take turns make a new backup each day and push the older ones out.
+- Android's own backup stops at 25 MB per app, so keep these files out of it. After it restores, drop entries whose files are missing.
+
 ## Setting up a new app
 
 1. In Google Cloud, turn on the Google Drive API, fill in the consent screen with the `drive.appdata` scope, and publish it.

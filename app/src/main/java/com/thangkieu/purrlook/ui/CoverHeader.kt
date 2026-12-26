@@ -66,13 +66,22 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,8 +131,19 @@ class CoverHeader {
     suspend fun release() = animate(held, 0f, animationSpec = tween(360)) { v, _ -> held = v }
 }
 
-/** What every tab needs to know about the cover. [own] is false while the painted one shows. */
-class CoverShow(val header: CoverHeader, val own: Boolean, val open: () -> Unit, val onTap: (() -> Unit)?)
+/**
+ * What every tab needs to know about the cover. [own] is false while the painted one shows. [name] is what screen
+ * readers call your picture. [onTap] is null when a tap does nothing, and [next] when there is no other cover.
+ */
+class CoverShow(
+    val header: CoverHeader,
+    val own: Boolean,
+    val open: () -> Unit,
+    val onTap: (() -> Unit)?,
+    val next: (() -> Unit)? = null,
+    val tapName: String = "",
+    val name: String = "",
+)
 
 val LocalCover = compositionLocalOf { CoverShow(CoverHeader(), own = false, open = {}, onTap = null) }
 
@@ -269,22 +289,45 @@ fun PictureWithShade(tall: Float, cut: () -> Float, folded: () -> Float, need: F
 fun CoverPage(cover: CoverShow, scroll: ScrollState, content: @Composable ColumnScope.() -> Unit, words: @Composable () -> Unit) {
     val header = cover.header
     val tap by rememberUpdatedState(cover.onTap)
+    val open by rememberUpdatedState(cover.open)
+    val haptics = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
                 // Caught here, not on the header, so dragging the picture still scrolls.
-                .pointerInput(header) { detectTapGestures { if (header.folded <= 0.4f && it.y < header.bottom) tap?.invoke() } }
+                .pointerInput(header) {
+                    fun onPicture(at: Offset) = header.folded <= 0.4f && at.y < header.bottom
+                    detectTapGestures(
+                        onLongPress = {
+                            if (onPicture(it)) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                open()
+                            }
+                        },
+                    ) { if (onPicture(it)) tap?.invoke() }
+                }
                 // Cards disappear under the edge of the picture, so it never shows through them.
                 .drawWithContent { clipRect(top = header.bottom) { this@drawWithContent.drawContent() } }
                 .verticalScroll(scroll)
                 .padding(bottom = 16.dp),
         ) {
-            Spacer(Modifier.height(with(LocalDensity.current) { header.tall.toDp() } + 14.dp))
+            // The picture lies on another layer, so this space over it is what TalkBack finds.
+            Spacer(Modifier.fillMaxWidth().height(with(LocalDensity.current) { header.tall.toDp() } + 14.dp).coverSemantics(cover))
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
         }
         words()
     }
+}
+
+/** The picture for screen readers: what it is, the same tap and long press, and the next cover as an action of its own. */
+internal fun Modifier.coverSemantics(cover: CoverShow) = semantics {
+    contentDescription = cover.name
+    // Says which one it is now after moving on.
+    liveRegion = LiveRegionMode.Polite
+    cover.onTap?.let { tap -> onClick(cover.tapName) { tap(); true } }
+    onLongClick("Open your covers") { cover.open(); true }
+    cover.next?.let { next -> customActions = listOf(CustomAccessibilityAction("Next cover") { next(); true }) }
 }
 
 /** Everything on the picture: the title with its menu, the line under it, the buttons, and what the tab adds ([overlay]). */

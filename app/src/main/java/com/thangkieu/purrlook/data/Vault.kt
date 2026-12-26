@@ -4,7 +4,6 @@ import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backup
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
-import java.io.File
 import java.io.IOException
 
 /** A file in the backup folder. Two files may share a name, so each has its own id. */
@@ -43,7 +42,7 @@ object BackupJson {
 }
 
 /** The steps of a Google Drive backup and restore, apart from Android so they can be tested. */
-class BackupSteps(private val vault: Vault, private val photos: File) {
+class BackupSteps(private val vault: Vault, private val phone: BackupFiles) {
 
     /** The newest backup in the folder, still locked, or null when there is none. */
     suspend fun latest(files: List<VaultFile>? = null): Sealed? =
@@ -77,7 +76,7 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
     }
 
     /**
-     * Saves [state] and the photos Drive doesn't have yet, all locked with [lock]. Returns null when saved,
+     * Saves [state], and the photos and covers Drive doesn't have yet, all locked with [lock]. Returns null when saved,
      * or the backup already there when another install made it and [replace] is off. The newest [KEEP] stay,
      * as long as [lock] opens them: a new password drops the backups locked with the old one, so one password
      * always opens everything. Old ones go only once the new one is in, so a save that fails halfway leaves them whole.
@@ -85,12 +84,12 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
     suspend fun save(state: AppState, install: String, now: Long, lock: Lock, replace: Boolean): Sealed? {
         val before = vault.list()
         if (!replace) latest(before)?.takeIf { it.install != install }?.let { return it }
-        val backup = Backup.of(state, install, now)
+        val backup = phone.backup(state, install, now)
         val there = before.map { it.name }.toSet()
-        val wanted = backup.photos.associateBy { photoName(lock, it) }
+        val wanted = backup.files.associateBy { remoteName(lock, it) }
         for ((remote, name) in wanted) {
-            val f = File(photos, name)
-            if (remote !in there && f.exists()) vault.put(remote, BINARY, lock.close(f.readBytes(), remote))
+            // One at a time, so at most one video is in memory. One that got there before a save was cut off isn't sent again.
+            if (remote !in there && phone.has(name)) vault.put(remote, BINARY, lock.close(phone.at(name).readBytes(), remote))
         }
         val sealed = BackupJson.json.encodeToString(Sealed.serializer(), Sealed.of(backup, lock))
         vault.put(SEALED, "application/json", sealed.encodeToByteArray())
@@ -99,7 +98,7 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
         return null
     }
 
-    /** Deletes all of [before] but the [KEEP] - 1 newest backups and the photos that they or the new one use. */
+    /** Deletes all of [before] but the [KEEP] - 1 newest backups and the files that they or the new one use. */
     private suspend fun tidy(before: List<VaultFile>, wanted: Set<String>, lock: Lock) {
         val ids = mutableSetOf<String>()
         val names = wanted.toMutableSet()
@@ -114,41 +113,33 @@ class BackupSteps(private val vault: Vault, private val photos: File) {
                 null
             } ?: continue
             ids += file.id
-            old.photos.forEach { names += photoName(lock, it) }
+            old.files.forEach { names += remoteName(lock, it) }
         }
         for (f in before) if (f.id !in ids && f.name !in names) vault.delete(f.id)
     }
 
     /**
-     * Unlocks [sealed] and fetches its photos, then returns it. Nothing Purr Widgets shows changes until every
-     * photo is here; a photo that never reached Drive is skipped. Throws [WrongPassword] before fetching any.
+     * Unlocks [sealed] and fetches its photos and covers, then returns it. Nothing Purr Widgets shows changes until
+     * every file is here; one that never reached Drive is skipped. Throws [WrongPassword] before fetching any.
      */
     suspend fun fetch(sealed: Sealed, lock: Lock): Backup {
         val backup = sealed.open(lock)
         val byName = vault.list().associateBy { it.name }
-        photos.mkdirs()
-        for (name in backup.photos) {
-            val to = File(photos, name)
-            val remote = photoName(lock, name)
+        for (name in backup.files) {
+            val remote = remoteName(lock, name)
             val from = byName[remote] ?: continue
-            if (to.exists()) continue
+            if (phone.has(name)) continue
             val plain = try {
                 lock.open(vault.get(from.id), remote)
             } catch (e: WrongPassword) {
-                throw BackupProblem("A photo in the backup is damaged, so nothing was restored.")
+                throw BackupProblem("A photo or video in the backup is damaged, so nothing was restored.")
             }
-            val part = File(photos, "$name.part")
-            try {
-                part.writeBytes(plain)
-                if (!part.renameTo(to)) throw IOException("Couldn't save a photo")
-            } finally {
-                part.delete()
-            }
+            phone.add(name) { it.writeBytes(plain) }
         }
         return backup
     }
 
-    private fun photoName(lock: Lock, name: String) = "${lock.tag}.$name"
+    private fun remoteName(lock: Lock, name: String) = "${lock.tag}.$name"
 
     companion object {
         /** The backup inside an exported zip. */

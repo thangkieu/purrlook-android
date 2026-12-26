@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +27,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,37 +56,51 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -99,19 +115,26 @@ import com.thangkieu.purrlook.data.CoverFiles
 import com.thangkieu.purrlook.data.Store
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** When Purr Widgets was last on screen, or null if it has just started. */
 private var leftAt: Long? = null
+
+/** Whether files left behind by an earlier run have been looked for since Purr Widgets started. */
+private var tidied = false
 
 /** Runs while the app is on screen: moves on to your next cover when it's time. */
 @Composable
 fun WatchCovers() {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) {
+        if (!tidied) {
+            tidied = true
+            CoverFiles.tidy(context)
+        }
+    }
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // A short trip away, such as to the photo picker or turning the phone, doesn't count as opening the app again.
@@ -159,6 +182,26 @@ fun CoverEditor(s: CoverSettings, look: CoverLook?, sheet: Boolean, onSheet: (Bo
     LaunchedEffect(placing) {
         // Lets go of the new picture once its screen has slid away.
         if (!placing) { delay(400); newId = 0 }
+    }
+
+    fun undo() {
+        val last = CoverFiles.removed.removeLastOrNull() ?: return
+        change { it.back(last, System.currentTimeMillis()) }
+    }
+    // The sheet has its own Undo. Once it closes, the app's usual "Removed … Undo" gives one more chance.
+    val snackbar = LocalSnackbar.current
+    LaunchedEffect(sheet) {
+        val n = CoverFiles.removed.size
+        if (sheet || n == 0) return@LaunchedEffect
+        val answer = snackbar.showSnackbar(if (n == 1) "Removed a cover" else "Removed $n covers", actionLabel = "Undo", duration = SnackbarDuration.Short)
+        if (answer == SnackbarResult.ActionPerformed) {
+            // Newest first, so each goes back to the place it had.
+            val all = CoverFiles.removed.reversed()
+            CoverFiles.removed.clear()
+            change { s -> all.fold(s) { now, r -> now.back(r, System.currentTimeMillis()) } }
+        } else {
+            CoverFiles.forget(context)
+        }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(Covers.MAX)) { uris ->
@@ -234,11 +277,14 @@ fun CoverEditor(s: CoverSettings, look: CoverLook?, sheet: Boolean, onSheet: (Bo
             onShow = { id -> change { it.showing(id, System.currentTimeMillis()) } },
             onPlace = { newId = 0; placing = true },
             onRemove = { id ->
-                scope.launch {
-                    Store.update(context) { it.copy(covers = it.covers.without(id)) }
-                    withContext(Dispatchers.IO) { CoverFiles.delete(context, id) }
+                s.removal(id)?.let { r ->
+                    if (CoverFiles.removed.none { it.ref.id == id }) CoverFiles.removed += r
+                    change { it.without(id) }
                 }
             },
+            removed = CoverFiles.removed.size,
+            onUndo = { undo() },
+            onMove = { id, to -> change { it.moved(id, to) } },
             onChange = { change(it) },
             onClose = { onSheet(false) },
         )
@@ -303,24 +349,25 @@ internal fun CoverSheet(
     onRemove: (String) -> Unit,
     onChange: ((CoverSettings) -> CoverSettings) -> Unit,
     onClose: () -> Unit,
+    removed: Int = 0,
+    onUndo: () -> Unit = {},
+    onMove: (id: String, to: Int) -> Unit = { _, _ -> },
 ) {
     val shown = s.shown
     PurrSheet("Cover", onClose, subtitle = "The picture at the top of the app.") { close ->
-        // The painted cat first, then yours, then the tile that adds one.
-        val tiles = listOf(Covers.PAINTED) + s.list.map { it.id } + if (s.list.size < Covers.MAX) listOf(ADD) else emptyList()
-        tiles.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { id ->
-                    val m = Modifier.weight(1f)
-                    when (id) {
-                        ADD -> AddTile(m, onAdd)
-                        Covers.PAINTED -> Tile(shown == null, "Painted cat", m, { onShow(id) }) {
-                            Image(painterResource(R.drawable.ic_cat_calm_peek), contentDescription = null, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.7f))
-                        }
-                        else -> OwnTile(id, s.list.indexOfFirst { it.id == id } + 1, id == shown?.id, m) { onShow(id) }
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        CoverGrid(s, onAdd, onShow, onMove)
+        if (s.list.size > 1) Hint("Hold a picture and drag it to change the order.")
+        if (removed > 0 && s.list.size < Covers.MAX) {
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (removed == 1) "Removed a cover" else "Removed $removed covers",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                TextButton(onClick = onUndo) { Text("Undo") }
             }
         }
         if (shown != null) {
@@ -338,7 +385,7 @@ internal fun CoverSheet(
         Hint(
             "Videos play without sound, up to ${CoverVideo.MAX_SECONDS} seconds, and only while Purr Widgets is open. " +
                 (if (s.list.size > 1) "" else "Pick several and they can take turns. ") +
-                "Copies stay on this phone and aren't part of your backups.",
+                "Purr Widgets keeps its own copies, and your Google Drive backup and exported backup files include them.",
         )
     }
 }
@@ -360,6 +407,90 @@ private fun <T> Choices(title: String, all: List<T>, now: T, label: (T) -> Strin
 }
 
 private const val ADD = "add"
+private const val COLUMNS = 3
+
+/**
+ * The painted cat first, then your covers in their order, then the tile that adds one. Hold one of yours and drag it
+ * to move it; screen readers get Move earlier and Move later instead.
+ */
+@Composable
+private fun CoverGrid(s: CoverSettings, onAdd: () -> Unit, onShow: (String) -> Unit, onMove: (String, Int) -> Unit) {
+    val saved = s.list.map { it.id }
+    // Keeps the new order while it is being saved, so nothing jumps back for a moment.
+    var order by remember(saved) { mutableStateOf(saved) }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var at by remember { mutableStateOf(Offset.Zero) }
+    val haptics = LocalHapticFeedback.current
+    val move by rememberUpdatedState(onMove)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 10.dp
+        val size = (maxWidth - gap * (COLUMNS - 1)) / COLUMNS
+        val (sizePx, gapPx) = with(LocalDensity.current) { size.toPx() to gap.toPx() }
+        fun corner(place: Int) = Offset(place % COLUMNS * (sizePx + gapPx), place / COLUMNS * (sizePx + gapPx))
+        val tiles = listOf(Covers.PAINTED) + saved + if (saved.size < Covers.MAX) listOf(ADD) else emptyList()
+        val rows = (tiles.size + COLUMNS - 1) / COLUMNS
+        Box(Modifier.fillMaxWidth().height(size * rows + gap * (rows - 1))) {
+            tiles.forEachIndexed { i, id ->
+                key(id) {
+                    // The painted cat holds the first place, so yours start at the second.
+                    val place = if (id in saved) order.indexOf(id) + 1 else i
+                    val rest by animateOffsetAsState(corner(place), label = "tile")
+                    val held = dragging == id
+                    val m = Modifier
+                        .zIndex(if (held) 1f else 0f)
+                        .offset { (if (held) at else rest).round() }
+                        .size(size)
+                        .graphicsLayer {
+                            scaleX = if (held) 1.06f else 1f
+                            scaleY = scaleX
+                        }
+                    when (id) {
+                        ADD -> AddTile(m, onAdd)
+                        Covers.PAINTED -> Tile(s.shown == null, "Painted cat", m, { onShow(id) }) {
+                            Image(painterResource(R.drawable.ic_cat_calm_peek), contentDescription = null, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.7f))
+                        }
+                        else -> OwnTile(
+                            id, place, id == s.shown?.id,
+                            m.semantics {
+                                customActions = listOfNotNull(
+                                    CustomAccessibilityAction("Move earlier") { move(id, place - 2); true }.takeIf { place > 1 },
+                                    CustomAccessibilityAction("Move later") { move(id, place); true }.takeIf { place < saved.size },
+                                )
+                            }.then(
+                                if (saved.size < 2) Modifier else Modifier.pointerInput(id, saved, sizePx) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            at = corner(order.indexOf(id) + 1)
+                                            dragging = id
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onDrag = { change, by ->
+                                            change.consume()
+                                            at += by
+                                            val to = (Covers.place(at.x + sizePx / 2, at.y + sizePx / 2, sizePx, gapPx, COLUMNS) - 1).coerceIn(0, order.lastIndex)
+                                            if (to != order.indexOf(id)) {
+                                                order = (order - id).toMutableList().apply { add(to, id) }
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            dragging = null
+                                            if (order != saved) move(id, order.indexOf(id))
+                                        },
+                                        onDragCancel = {
+                                            dragging = null
+                                            order = saved
+                                        },
+                                    )
+                                },
+                            ),
+                        ) { onShow(id) }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun Tile(on: Boolean, name: String, modifier: Modifier, onClick: () -> Unit, content: @Composable BoxScope.() -> Unit) {

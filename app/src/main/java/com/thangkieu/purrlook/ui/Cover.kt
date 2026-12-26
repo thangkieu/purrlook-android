@@ -11,7 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,7 +61,7 @@ fun PurrCover(modifier: Modifier = Modifier, night: Boolean = false, peek: Boole
     )
     val twinkle by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "twinkle")
     val rise by animateDpAsState(if (peek) (-10).dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = 300f), label = "peek")
-    Box(modifier.fillMaxWidth().height(coverHeight()).clip(MaterialTheme.shapes.large).clickable(onClickLabel = "Change the cover", onClick = LocalCover.current.open)) {
+    Box(modifier.fillMaxWidth().height(coverHeight()).clip(MaterialTheme.shapes.large).combinedClickable(onClickLabel = "Change the cover", onLongClick = LocalCover.current.open, onClick = LocalCover.current.open)) {
         Canvas(Modifier.fillMaxSize()) {
             val sky = if (dark) listOf(Color(0xFF30354E), Color(0xFF66556C)) else listOf(Pastel.Sky, Pastel.Lavender, Pastel.Peach)
             drawRect(Brush.verticalGradient(sky))

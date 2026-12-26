@@ -106,7 +106,7 @@ fun BackupSettings() {
             text = {
                 Text(
                     "This Google account has a Purr Widgets backup from ${day(context, found.madeAt)}, made by another phone or before you last signed in here. " +
-                        "Restoring it replaces the lists, places, photos and lunar days on this phone.",
+                        "Restoring it replaces the lists, places, photos, covers and lunar days on this phone.",
                 )
             },
             confirmButton = { TextButton(onClick = { DriveBackup.start(context, DriveBackup.Job.Restore(found)) }) { Text("Restore it") } },
@@ -169,7 +169,7 @@ internal fun BackupCard(status: DriveStatus, act: BackupActions) {
             AccountRow(status, idle, act.signOut)
             EncryptedRow(idle, act.password)
         } else {
-            Hint("Keeps your lists, places, photos and lunar days in a private folder in your Google Drive, locked with a password you choose. Your LTA key and widget layouts aren't included.")
+            Hint("Keeps your lists, places, photos, covers and lunar days in a private folder in your Google Drive, locked with a password you choose. Your LTA key and widget layouts aren't included.")
         }
         status.note?.let { Note(it) }
         if (status.waiting) Note("Waiting for Wi-Fi. The backup starts by itself.")
@@ -277,7 +277,7 @@ internal fun RestoreDialog(backups: List<Sealed>, onRestore: (Sealed) -> Unit, o
         title = { Text("Restore from Google Drive?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("The backup replaces the lists, places, photos and lunar days on this phone. Anything you changed since then is lost.")
+                Text("The backup replaces the lists, places, photos, covers and lunar days on this phone. Anything you changed since then is lost.")
                 Column(Modifier.selectableGroup()) {
                     backups.forEach { b ->
                         Row(
@@ -353,7 +353,7 @@ fun BackupFileSettings() {
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked = it }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Hint("One zip file with the same things as the Google Drive backup, photos included. Anyone who has the file can open it.")
+        Hint("One zip file with the same things as the Google Drive backup, photos and cover videos included. Anyone who has the file can open it.")
         status.note?.let { Note(it) }
         status.busy?.let {
             Hint(it)
@@ -374,7 +374,7 @@ fun BackupFileSettings() {
         AlertDialog(
             onDismissRequest = { picked = null },
             title = { Text("Import this backup?") },
-            text = { Text("It replaces the lists, places, photos and lunar days on this phone.") },
+            text = { Text("It replaces the lists, places, photos, covers and lunar days on this phone.") },
             confirmButton = { TextButton(onClick = { picked = null; FileBackup.import(context, uri) }) { Text("Import") } },
             dismissButton = { TextButton(onClick = { picked = null }) { Text("Cancel") } },
         )
