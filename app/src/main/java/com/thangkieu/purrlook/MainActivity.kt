@@ -12,7 +12,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.thangkieu.purrlook.core.ThemeMode
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.ui.PurrlookApp
@@ -33,12 +35,13 @@ class MainActivity : ComponentActivity() {
             val modes = remember { Store.data(this).map { it.themeMode }.distinctUntilChanged() }
             val mode by modes.collectAsState(initial = firstMode)
             val dark = mode.isDark(isSystemInDarkTheme())
-            LaunchedEffect(dark) {
-                val bars = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            var overPhoto by remember { mutableStateOf(false) }
+            LaunchedEffect(dark, overPhoto) {
+                fun bar(whiteIcons: Boolean) = if (whiteIcons) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bar(dark || overPhoto), navigationBarStyle = bar(dark))
             }
             PurrlookTheme(dark) {
-                PurrlookApp(tab.intValue, mode) { tab.intValue = it }
+                PurrlookApp(tab.intValue, mode, onOverPhoto = { overPhoto = it }) { tab.intValue = it }
             }
         }
     }

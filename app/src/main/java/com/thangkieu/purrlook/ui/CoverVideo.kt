@@ -177,7 +177,7 @@ object CoverVideo {
     }
 
     /**
-     * The still for a video. The shade behind the words on the Lịch âm cover is worked out from it, so it has to be one of
+     * The still for a video. The shade behind the words on the picture is worked out from it, so it has to be one of
      * the brighter moments: a dark one would leave the words hard to read later in the video.
      */
     private fun brightestFrame(video: File): Bitmap? = reading({ setDataSource(video.path) }) { r ->
@@ -210,15 +210,11 @@ object CoverVideo {
     }
 }
 
-/** How far a cover video has played, in milliseconds. */
-class CoverClock { var position = 0 }
-
 /**
  * Plays one cover video, silent and over and over. It holds the phone's video decoder only while Purr Widgets is
- * on screen: [update] with active false lets go of it, and the next start carries on from the same moment. Each tab
- * has its own player, and [clock] is what they share, so the video also carries on from tab to tab.
+ * on screen: [update] with active false lets go of it, and the next start carries on from the same moment.
  */
-class CoverPlayer(private val file: File, private val clock: CoverClock) {
+class CoverPlayer(private val file: File) {
     /** True once the video's own picture is on screen; until then the still has to be. */
     var showing by mutableStateOf(false)
         private set
@@ -230,6 +226,7 @@ class CoverPlayer(private val file: File, private val clock: CoverClock) {
     private var surface: Surface? = null
     private var prepared = false
     private var failed = false
+    private var position = 0
     private var active = false
     private var play = false
 
@@ -273,7 +270,7 @@ class CoverPlayer(private val file: File, private val clock: CoverClock) {
             p.isLooping = true
             p.setOnPreparedListener {
                 prepared = true
-                if (clock.position > 0) it.seekTo(clock.position.toLong(), MediaPlayer.SEEK_CLOSEST)
+                if (position > 0) it.seekTo(position.toLong(), MediaPlayer.SEEK_CLOSEST)
                 sync()
             }
             p.setOnInfoListener { _, what, _ ->
@@ -290,14 +287,14 @@ class CoverPlayer(private val file: File, private val clock: CoverClock) {
     private fun fail(why: String) {
         Log.w(TAG, "Couldn't play ${file.name}: $why")
         failed = true
-        clock.position = 0
+        position = 0
         close()
     }
 
     private fun close() {
         showing = false
         val p = player ?: return
-        if (prepared && !failed) clock.position = p.currentPosition
+        if (prepared && !failed) position = p.currentPosition
         player = null
         prepared = false
         p.release()

@@ -4,9 +4,11 @@ import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.Backup
 import com.thangkieu.purrlook.core.CoverChange
 import com.thangkieu.purrlook.core.CoverRef
+import com.thangkieu.purrlook.core.CoverSettings
 import com.thangkieu.purrlook.core.Covers
 import com.thangkieu.purrlook.core.dragged
 import com.thangkieu.purrlook.core.frame
+import com.thangkieu.purrlook.ui.seedFromPixels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,44 +21,44 @@ import java.time.ZoneId
 class CoversTest {
     private val zone = ZoneId.of("Asia/Singapore")
     private fun at(h: Int, m: Int, day: Int = 24) = LocalDateTime.of(2026, 12, day, h, m).atZone(zone).toInstant().toEpochMilli()
-    private val three = AppState(covers = listOf(CoverRef("a"), CoverRef("b"), CoverRef("c")), coverId = "a")
+    private val three = CoverSettings(listOf(CoverRef("a"), CoverRef("b"), CoverRef("c")), shownId = "a")
 
     @Test fun thePaintedCatShowsUntilYouAddACover() {
-        assertNull(AppState().cover)
-        val s = AppState().withCovers(listOf(CoverRef("a"), CoverRef("b")), 5)
-        assertEquals("a", s.cover?.id)
-        assertEquals(5, s.coverChangedAt)
-        assertSame(s, s.withCovers(emptyList(), 9))
+        assertNull(CoverSettings().shown)
+        val s = CoverSettings().plus(listOf(CoverRef("a"), CoverRef("b")), 5)
+        assertEquals("a", s.shown?.id)
+        assertEquals(5, s.changedAt)
+        assertSame(s, s.plus(emptyList(), 9))
     }
 
     @Test fun pickingThePaintedCatKeepsYourCovers() {
-        val s = three.showingCover(Covers.PAINTED, 0)
-        assertNull(s.cover)
-        assertEquals(3, s.covers.size)
+        val s = three.showing(Covers.PAINTED, 0)
+        assertNull(s.shown)
+        assertEquals(3, s.list.size)
         // It doesn't take turns with them either.
-        val turns = s.copy(coverChange = CoverChange.Open)
-        assertSame(turns, turns.nextCoverIfDue(1, opened = true))
-        assertEquals("a", s.withoutCover("c").showingCover("a", 0).cover?.id)
-        assertNull(s.withoutCover("a").cover)
+        val turns = s.copy(change = CoverChange.Open)
+        assertSame(turns, turns.nextIfDue(1, opened = true))
+        assertEquals("a", s.without("c").showing("a", 0).shown?.id)
+        assertNull(s.without("a").shown)
     }
 
     @Test fun removingTheOneOnShowMovesToTheNext() {
-        assertEquals("b", three.withoutCover("a").cover?.id)
-        assertEquals("a", three.withoutCover("b").cover?.id)
-        assertEquals("a", three.showingCover("c", 0).withoutCover("c").cover?.id)
-        val none = three.withoutCover("a").withoutCover("b").withoutCover("c")
-        assertNull(none.cover)
+        assertEquals("b", three.without("a").shown?.id)
+        assertEquals("a", three.without("b").shown?.id)
+        assertEquals("a", three.showing("c", 0).without("c").shown?.id)
+        val none = three.without("a").without("b").without("c")
+        assertNull(none.shown)
         // The next one you add shows, also after the painted cat was picked.
-        assertEquals("d", none.withCovers(listOf(CoverRef("d")), 0).cover?.id)
+        assertEquals("d", none.plus(listOf(CoverRef("d")), 0).shown?.id)
     }
 
     @Test fun coversTakeTurns() {
-        val s = three.copy(coverChange = CoverChange.Open)
-        assertEquals("b", s.nextCoverIfDue(1, opened = true).cover?.id)
-        assertEquals("a", s.showingCover("c", 0).nextCoverIfDue(1, opened = true).cover?.id)
-        assertSame(s, s.nextCoverIfDue(1, opened = false))
-        val one = AppState(covers = listOf(CoverRef("a")), coverChange = CoverChange.Open)
-        assertSame(one, one.nextCoverIfDue(1, opened = true))
+        val s = three.copy(change = CoverChange.Open)
+        assertEquals("b", s.nextIfDue(1, opened = true).shown?.id)
+        assertEquals("a", s.showing("c", 0).nextIfDue(1, opened = true).shown?.id)
+        assertSame(s, s.nextIfDue(1, opened = false))
+        val one = CoverSettings(listOf(CoverRef("a")), change = CoverChange.Open)
+        assertSame(one, one.nextIfDue(1, opened = true))
     }
 
     @Test fun changesWhenDue() {
@@ -99,8 +101,19 @@ class CoversTest {
 
     /** The videos stay on the phone, so restoring a backup must not lose the covers already here. */
     @Test fun restoringABackupKeepsThisPhonesCovers() {
-        val backup = Backup.of(AppState(), "i", 1)
-        assertEquals(three.covers, backup.over(three, emptySet()).covers)
-        assertEquals("a", backup.over(three, emptySet()).cover?.id)
+        assertEquals(three, Backup.of(AppState(), "i", 1).over(AppState(covers = three), emptySet()).covers)
+    }
+
+    @Test fun onlyTheAppNoticesANewCover() {
+        val s = AppState(covers = three)
+        assertTrue(s.sameOnWidgets(AppState()))
+        assertFalse(s.copy(fill = false).sameOnWidgets(AppState()))
+    }
+
+    @Test fun theAppColourFollowsThePicture() {
+        val blue = seedFromPixels(IntArray(640) { 0xFF1E90FF.toInt() })
+        assertTrue((blue and 0xFF) > ((blue shr 16) and 0xFF))
+        val orange = seedFromPixels(IntArray(640) { 0xFFE08030.toInt() })
+        assertTrue(((orange shr 16) and 0xFF) > (orange and 0xFF))
     }
 }

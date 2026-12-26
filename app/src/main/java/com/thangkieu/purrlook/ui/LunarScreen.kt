@@ -132,7 +132,7 @@ fun LunarScreen(s: AppState) {
     // The night cover shows today's lunar day big, like the draft: "14", "tháng 11 · Bính Ngọ".
     PurrScreen("Lịch âm", subtitle, night = true, coverOverlay = {
         if (l != null) {
-            Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 14.dp)) {
+            Column {
                 Text("${l.day}", style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 46.sp), color = CoverInk)
                 Text(
                     "tháng ${l.month}${if (l.leap) " nhuận" else ""} · ${Lunar.yearName(l.year)}",

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
@@ -155,6 +156,38 @@ private val PurrShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** The same scheme with its accent and grounds taken from a photo, mixed the way Purrdo mixes them. */
+private fun ColorScheme.matching(seedArgb: Int, dark: Boolean): ColorScheme {
+    val seed = Color(seedArgb)
+    val white = Color.White
+    return if (!dark) {
+        val black = Color(0xFF0B1418)
+        copy(
+            primary = seed,
+            primaryContainer = lerp(seed, white, 0.80f),
+            onPrimaryContainer = lerp(seed, black, 0.55f),
+            secondaryContainer = lerp(seed, white, 0.86f),
+            onSecondaryContainer = lerp(seed, black, 0.6f),
+            background = lerp(seed, white, 0.95f),
+            surface = lerp(seed, white, 0.95f),
+            inversePrimary = lerp(seed, white, 0.55f),
+        )
+    } else {
+        val black = shadeOf(seed)
+        copy(
+            primary = glowOf(seed),
+            onPrimary = lerp(seed, black, 0.70f),
+            primaryContainer = lerp(seed, black, 0.40f),
+            onPrimaryContainer = lerp(seed, white, 0.85f),
+            secondaryContainer = lerp(seed, black, 0.55f),
+            onSecondaryContainer = lerp(seed, white, 0.85f),
+            background = lerp(seed, black, 0.88f),
+            surface = lerp(seed, black, 0.88f),
+            inversePrimary = seed,
+        )
+    }
+}
+
 /** Switching theme eases the colours over about 400 ms instead of snapping. */
 @Composable
 private fun ColorScheme.animated(): ColorScheme = copy(
@@ -191,9 +224,9 @@ private fun a(c: Color): Color = animateColorAsState(c, tween(420), label = "sch
 val LocalDark = compositionLocalOf { false }
 
 @Composable
-fun PurrlookTheme(dark: Boolean, content: @Composable () -> Unit) {
+fun PurrlookTheme(dark: Boolean, photoSeed: Int? = null, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDark provides dark) {
-        MaterialTheme(colorScheme = purrColorScheme(SEED, dark).animated(), typography = PurrTypography, shapes = PurrShapes, content = content)
+        MaterialTheme(colorScheme = purrColorScheme(SEED, dark).let { if (photoSeed == null) it else it.matching(photoSeed, dark) }.animated(), typography = PurrTypography, shapes = PurrShapes, content = content)
     }
 }
 

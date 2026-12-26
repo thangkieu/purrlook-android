@@ -22,11 +22,63 @@ enum class CoverChange(val label: String) {
     Day("Daily"),
 }
 
+/** What a tap on the cover does. */
+@Serializable
+enum class CoverTap(val label: String) {
+    Next("Next photo"),
+    Covers("Your photos"),
+    Nothing("Nothing"),
+}
+
+/** Your own covers and how they behave, with the same choices as Purrdo's header photos. */
+@Serializable
+data class CoverSettings(
+    /** In the order you added them. */
+    val list: List<CoverRef> = emptyList(),
+    /** The one on show, or [Covers.PAINTED] for the painted cat while keeping your own. */
+    val shownId: String? = null,
+    val change: CoverChange = CoverChange.Day,
+    val changedAt: Long = 0,
+    val tap: CoverTap = CoverTap.Next,
+    /** How much the picture is darkened, 0 to 0.7. */
+    val dim: Float = 0f,
+    /** How soft it is: 0 off, 1/3 light, 2/3 medium, 1 strong. */
+    val blur: Float = 0f,
+    /** Take the app's colours from the picture. */
+    val match: Boolean = true,
+) {
+    /** Your cover on show, or null for the painted cat. */
+    val shown: CoverRef? get() = if (shownId == Covers.PAINTED) null else list.firstOrNull { it.id == shownId } ?: list.firstOrNull()
+
+    /** Adds covers and shows the first of them. */
+    fun plus(added: List<CoverRef>, now: Long): CoverSettings =
+        if (added.isEmpty()) this else copy(list = list + added, shownId = added.first().id, changedAt = now)
+
+    fun showing(id: String, now: Long): CoverSettings = copy(shownId = id, changedAt = now)
+
+    fun placing(ref: CoverRef): CoverSettings = copy(list = list.map { if (it.id == ref.id) ref else it })
+
+    /** Removing the cover on show moves on to the one after it. */
+    fun without(id: String): CoverSettings {
+        val left = list.filter { it.id != id }
+        val next = if (shown?.id == id) Covers.next(list, id)?.id?.takeIf { it != id } else shownId
+        return copy(list = left, shownId = if (left.isEmpty()) null else next)
+    }
+
+    /** Moves on to your next cover. The painted cat stays until you pick something else. */
+    fun next(now: Long): CoverSettings {
+        val current = shown
+        return if (current == null || list.size < 2) this else copy(shownId = Covers.next(list, current.id)?.id, changedAt = now)
+    }
+
+    fun nextIfDue(now: Long, opened: Boolean): CoverSettings = if (Covers.isDue(change, changedAt, now, opened)) next(now) else this
+}
+
 /** The rules for your own covers, the same as Purrdo's. Apart from Android so they can be tested. */
 object Covers {
     const val MAX = 12
 
-    /** [AppState.coverId] for the painted cover with the cat. */
+    /** [CoverSettings.shownId] for the painted cover with the cat. */
     const val PAINTED = "painted"
 
     /** The cover after [currentId], going back to the first after the last. */

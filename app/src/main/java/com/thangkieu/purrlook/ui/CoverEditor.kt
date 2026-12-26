@@ -22,6 +22,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,11 +30,15 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -48,12 +53,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -62,29 +69,35 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.thangkieu.purrlook.R
-import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.CoverChange
 import com.thangkieu.purrlook.core.CoverRef
+import com.thangkieu.purrlook.core.CoverSettings
+import com.thangkieu.purrlook.core.CoverTap
 import com.thangkieu.purrlook.core.Covers
 import com.thangkieu.purrlook.core.dragged
 import com.thangkieu.purrlook.data.CoverFiles
 import com.thangkieu.purrlook.data.Store
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -106,10 +119,9 @@ fun WatchCovers() {
             try {
                 while (true) {
                     val now = System.currentTimeMillis()
-                    // Saving redraws the widgets, so it only saves when there is a change.
-                    if (Store.get(context).let { it.nextCoverIfDue(now, opened) !== it }) {
+                    if (Store.get(context).covers.let { it.nextIfDue(now, opened) !== it }) {
                         val open = opened
-                        Store.update(context) { it.nextCoverIfDue(now, open) }
+                        Store.update(context) { it.copy(covers = it.covers.nextIfDue(now, open)) }
                     }
                     opened = false
                     delay(60_000)
@@ -123,12 +135,15 @@ fun WatchCovers() {
 
 private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
+/** What the cover's own screens are doing over the tabs. */
+enum class CoverBusy { No, Preparing, Placing }
+
 /**
  * Everything for changing the cover, over the tabs: the sheet with your covers ([sheet]), Android's picker, the
  * wait while a video is made ready, and the screen where you place a new one. [onBusy] says when the last two show.
  */
 @Composable
-fun CoverEditor(s: AppState, look: CoverLook?, sheet: Boolean, onSheet: (Boolean) -> Unit, onBusy: (Boolean) -> Unit) {
+fun CoverEditor(s: CoverSettings, look: CoverLook?, sheet: Boolean, onSheet: (Boolean) -> Unit, onBusy: (CoverBusy) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // What you just picked, as addresses. Kept while a video is made ready, so turning the phone starts that again instead of losing it.
@@ -138,7 +153,9 @@ fun CoverEditor(s: AppState, look: CoverLook?, sheet: Boolean, onSheet: (Boolean
     var placing by rememberSaveable { mutableStateOf(false) }
     // The new cover being placed, by the time it was picked, or 0 when you move the one on show.
     var newId by rememberSaveable { mutableStateOf(0L) }
-    LaunchedEffect(preparing != null || placing) { onBusy(preparing != null || placing) }
+    val busy = if (placing) CoverBusy.Placing else if (preparing != null) CoverBusy.Preparing else CoverBusy.No
+    LaunchedEffect(busy) { onBusy(busy) }
+    fun change(f: (CoverSettings) -> CoverSettings) = scope.launch { Store.update(context) { it.copy(covers = f(it.covers)) } }
     LaunchedEffect(placing) {
         // Lets go of the new picture once its screen has slid away.
         if (!placing) { delay(400); newId = 0 }
@@ -169,7 +186,7 @@ fun CoverEditor(s: AppState, look: CoverLook?, sheet: Boolean, onSheet: (Boolean
                     if (taken == CoverVideo.Taken.Trimmed) toast(context, "Purr Widgets kept the first ${CoverVideo.MAX_SECONDS} seconds")
                 }
             } else {
-                val room = Covers.MAX - Store.get(context).covers.size
+                val room = Covers.MAX - Store.get(context).covers.list.size
                 val stamp = System.currentTimeMillis()
                 val tried = mutableListOf<String>()
                 val added = mutableListOf<CoverRef>()
@@ -189,7 +206,7 @@ fun CoverEditor(s: AppState, look: CoverLook?, sheet: Boolean, onSheet: (Boolean
                         }
                         if (ok) added += CoverRef(id)
                     }
-                    Store.update(context) { it.withCovers(added, System.currentTimeMillis()) }
+                    Store.update(context) { it.copy(covers = it.covers.plus(added, System.currentTimeMillis())) }
                 } catch (e: CancellationException) {
                     tried.forEach { CoverFiles.delete(context, it) }
                     throw e
@@ -206,7 +223,7 @@ fun CoverEditor(s: AppState, look: CoverLook?, sheet: Boolean, onSheet: (Boolean
         picked = arrayListOf()
     }
     val choose = {
-        if (s.covers.size >= Covers.MAX) toast(context, "Purr Widgets keeps up to ${Covers.MAX} covers. Remove one first.")
+        if (s.list.size >= Covers.MAX) toast(context, "Purr Widgets keeps up to ${Covers.MAX} covers. Remove one first.")
         else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
     }
 
@@ -214,15 +231,15 @@ fun CoverEditor(s: AppState, look: CoverLook?, sheet: Boolean, onSheet: (Boolean
         CoverSheet(
             s,
             onAdd = choose,
-            onShow = { id -> scope.launch { Store.update(context) { it.showingCover(id, System.currentTimeMillis()) } } },
+            onShow = { id -> change { it.showing(id, System.currentTimeMillis()) } },
             onPlace = { newId = 0; placing = true },
             onRemove = { id ->
                 scope.launch {
-                    Store.update(context) { it.withoutCover(id) }
+                    Store.update(context) { it.copy(covers = it.covers.without(id)) }
                     withContext(Dispatchers.IO) { CoverFiles.delete(context, id) }
                 }
             },
-            onChange = { mode -> scope.launch { Store.update(context) { it.copy(coverChange = mode, coverChangedAt = System.currentTimeMillis()) } } },
+            onChange = { change(it) },
             onClose = { onSheet(false) },
         )
     }
@@ -262,11 +279,13 @@ fun CoverEditor(s: AppState, look: CoverLook?, sheet: Boolean, onSheet: (Boolean
                 placing = false
                 if (isNew) CoverFiles.dropPending(context)
             },
-            onUse = { ref ->
+            dim = s.dim,
+            blur = s.blur,
+            onUse = { ref, dim, blur ->
                 placing = false
                 scope.launch {
-                    if (!isNew) Store.update(context) { it.placingCover(ref) }
-                    else if (CoverFiles.commitPending(context, ref.id)) Store.update(context) { it.withCovers(listOf(ref), System.currentTimeMillis()) }
+                    if (!isNew) change { it.placing(ref).copy(dim = dim, blur = blur) }
+                    else if (CoverFiles.commitPending(context, ref.id)) change { it.plus(listOf(ref), System.currentTimeMillis()).copy(dim = dim, blur = blur) }
                     else toast(context, "Purr Widgets couldn't save that ${if (freshIsVideo) "video" else "photo"}. Try again.")
                 }
             },
@@ -274,22 +293,21 @@ fun CoverEditor(s: AppState, look: CoverLook?, sheet: Boolean, onSheet: (Boolean
     }
 }
 
-/** Your covers: pick which one shows, place or remove it, add more, and choose how often they change. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Your covers: pick which one shows, place or remove it, add more, and choose how they behave. */
 @Composable
 internal fun CoverSheet(
-    s: AppState,
+    s: CoverSettings,
     onAdd: () -> Unit,
     onShow: (String) -> Unit,
     onPlace: () -> Unit,
     onRemove: (String) -> Unit,
-    onChange: (CoverChange) -> Unit,
+    onChange: ((CoverSettings) -> CoverSettings) -> Unit,
     onClose: () -> Unit,
 ) {
-    val shown = s.cover
-    PurrSheet("Cover", onClose, subtitle = "The picture at the top of every tab.") { close ->
+    val shown = s.shown
+    PurrSheet("Cover", onClose, subtitle = "The picture at the top of the app.") { close ->
         // The painted cat first, then yours, then the tile that adds one.
-        val tiles = listOf(Covers.PAINTED) + s.covers.map { it.id } + if (s.covers.size < Covers.MAX) listOf(ADD) else emptyList()
+        val tiles = listOf(Covers.PAINTED) + s.list.map { it.id } + if (s.list.size < Covers.MAX) listOf(ADD) else emptyList()
         tiles.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { id ->
@@ -299,7 +317,7 @@ internal fun CoverSheet(
                         Covers.PAINTED -> Tile(shown == null, "Painted cat", m, { onShow(id) }) {
                             Image(painterResource(R.drawable.ic_cat_calm_peek), contentDescription = null, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.7f))
                         }
-                        else -> OwnTile(id, s.covers.indexOfFirst { it.id == id } + 1, id == shown?.id, m) { onShow(id) }
+                        else -> OwnTile(id, s.list.indexOfFirst { it.id == id } + 1, id == shown?.id, m) { onShow(id) }
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -307,28 +325,37 @@ internal fun CoverSheet(
         }
         if (shown != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { onPlace(); close() }, modifier = Modifier.weight(1f)) { Text("Move or zoom") }
+                OutlinedButton(onClick = { onPlace(); close() }, modifier = Modifier.weight(1f)) { Text("Move, dim or blur") }
                 TextButton(onClick = { onRemove(shown.id) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
             }
-        }
-        if (shown != null && s.covers.size > 1) {
-            Text("Change automatically", style = MaterialTheme.typography.titleMedium)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                CoverChange.entries.forEachIndexed { i, mode ->
-                    SegmentedButton(
-                        selected = s.coverChange == mode,
-                        onClick = { onChange(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(i, CoverChange.entries.size),
-                        icon = {},
-                    ) { Text(mode.label, maxLines = 1, softWrap = false) }
-                }
+            SwitchRow("Match the app's colours", "Takes them from the picture", s.match, true) { on -> onChange { it.copy(match = on) } }
+            Choices("Tapping the picture", CoverTap.entries, s.tap, { it.label }) { tap -> onChange { it.copy(tap = tap) } }
+            if (s.tap == CoverTap.Next && s.list.size < 2) Hint("With only one picture, a tap opens this sheet so you can add more.")
+            if (s.list.size > 1) Choices("Change automatically", CoverChange.entries, s.change, { it.label }) { mode ->
+                onChange { it.copy(change = mode, changedAt = System.currentTimeMillis()) }
             }
         }
         Hint(
             "Videos play without sound, up to ${CoverVideo.MAX_SECONDS} seconds, and only while Purr Widgets is open. " +
-                (if (s.covers.size > 1) "" else "Pick several and they can take turns. ") +
+                (if (s.list.size > 1) "" else "Pick several and they can take turns. ") +
                 "Copies stay on this phone and aren't part of your backups.",
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> Choices(title: String, all: List<T>, now: T, label: (T) -> String, onPick: (T) -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleMedium)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        all.forEachIndexed { i, choice ->
+            SegmentedButton(
+                selected = choice == now,
+                onClick = { onPick(choice) },
+                shape = SegmentedButtonDefaults.itemShape(i, all.size),
+                icon = {},
+            ) { Text(label(choice), maxLines = 1, softWrap = false) }
+        }
     }
 }
 
@@ -377,44 +404,85 @@ private fun AddTile(modifier: Modifier, onAdd: () -> Unit) {
     }
 }
 
-/** Where you move and zoom a cover, in a frame of the cover's real size. [image] is a video's still if [video]. */
+/**
+ * Where you move, zoom, dim and blur a cover, seen as it will look at the top and after you scroll. [image] is a
+ * video's still if [video].
+ */
 @Composable
 internal fun PlaceCover(
     image: ImageBitmap?,
     initial: CoverRef,
+    dim: Float,
+    blur: Float,
     video: Boolean,
     onAnother: () -> Unit,
     onCancel: () -> Unit,
-    onUse: (CoverRef) -> Unit,
+    onUse: (CoverRef, dim: Float, blur: Float) -> Unit,
 ) {
     BackHandler(onBack = onCancel)
     var ref by remember(image, initial.id) { mutableStateOf(initial) }
+    var dimmed by remember { mutableFloatStateOf(dim) }
+    var soft by remember { mutableFloatStateOf(blur) }
+    val c = MaterialTheme.colorScheme
+    val shade = shadeOf(c.primary)
+    val density = LocalDensity.current
     // A Surface, so taps don't reach the tab under it.
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.systemBarsPadding().padding(bottom = 16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(Modifier.fillMaxSize(), color = shade, contentColor = Color.White) {
+        Column {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onCancel) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 Text(if (video) "Place your video" else "Place your photo", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = onAnother) { Text("Choose another") }
+                TextButton(onClick = onAnother) { Text("Choose another", color = glowOf(c.primary)) }
             }
-            Column(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier.fillMaxWidth().height(coverHeight()).clip(MaterialTheme.shapes.large)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .semantics { contentDescription = "Cover preview" }
-                        .pointerInput(image) {
-                            if (image != null) detectTransformGestures { _, pan, zoom, _ ->
-                                ref = ref.dragged(image.width, image.height, size.width.toFloat(), size.height.toFloat(), pan.x, pan.y, zoom)
-                            }
-                        },
-                ) {
-                    if (image != null) Canvas(Modifier.fillMaxSize()) { drawCover(image, ref) }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Drag to move, pinch to zoom", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    // The real header, scaled to the width left inside the margins.
+                    val scale = maxWidth / LocalConfiguration.current.screenWidthDp.dp
+                    val w = with(density) { maxWidth.toPx() }
+                    val tall = with(density) { (coverTall() * scale).toPx() }
+                    val bar = with(density) { (slimBarHeight() + 24.dp).toPx() * scale }
+                    val picture: @Composable () -> Unit = {
+                        if (image != null) Canvas(Modifier.fillMaxSize().then(if (soft > 0.01f && canBlur) Modifier.blur((36f * soft * scale).dp) else Modifier)) { drawCover(image, ref) }
+                    }
+                    val title: @Composable (Int, Modifier) -> Unit = { size, m ->
+                        Text("Photos", style = MaterialTheme.typography.displaySmall.copy(fontSize = size.sp), modifier = m.padding(horizontal = 20.dp, vertical = 10.dp))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            Modifier.clip(RoundedCornerShape(24.dp)).semantics { contentDescription = "Cover preview" }.pointerInput(image) {
+                                if (image != null) detectTransformGestures { _, pan, zoom, _ -> ref = ref.dragged(image.width, image.height, w, tall, pan.x, pan.y, zoom) }
+                            },
+                        ) {
+                            PictureWithShade(tall, { 0f }, { 0f }, 0.5f, dimmed, shade, picture)
+                            title(38, Modifier.align(Alignment.BottomStart))
+                        }
+                        Text("After you scroll", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+                        Box(Modifier.fillMaxWidth().height(with(density) { bar.toDp() }).clip(RoundedCornerShape(16.dp))) {
+                            Box(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)) { PictureWithShade(tall, { tall - bar }, { 1f }, 0.5f, dimmed, shade, picture) }
+                            title(22, Modifier.align(Alignment.BottomStart))
+                        }
+                    }
                 }
-                Hint("Drag to move, pinch to zoom.", Modifier.padding(horizontal = 6.dp))
             }
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                SheetButton(if (video) "Use this video" else "Use this photo", onClick = { onUse(ref) }, enabled = image != null)
+            Surface(color = c.surfaceContainerLowest, contentColor = c.onSurface, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                Column(Modifier.padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Level("Dim", "${(dimmed * 100).roundToInt()}%", dimmed, 0.7f) { dimmed = it }
+                    if (canBlur) Level("Blur", listOf("Off", "Light", "Medium", "Strong")[(soft * 3).roundToInt()], soft, 1f, steps = 2) { soft = it }
+                    SheetButton(if (video) "Use this video" else "Use this photo", onClick = { onUse(ref, dimmed, soft) }, enabled = image != null)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun Level(name: String, says: String, value: Float, most: Float, steps: Int = 0, onChange: (Float) -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Hint(says)
+        }
+        Slider(value = value, onValueChange = onChange, valueRange = 0f..most, steps = steps, modifier = Modifier.semantics { contentDescription = name })
     }
 }

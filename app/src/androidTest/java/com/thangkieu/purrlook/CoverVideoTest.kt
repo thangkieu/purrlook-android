@@ -119,7 +119,7 @@ class CoverVideoTest {
     fun itPlaysOnlyWhileYouCanSeeIt() {
         runBlocking {
             assertEquals(CoverVideo.Taken.Whole, CoverVideo.import(ctx, sample("tall.mp4"), id) {})
-            Store.update(ctx) { it.withCovers(listOf(CoverRef(id)), System.currentTimeMillis()) }
+            Store.update(ctx) { it.copy(covers = it.covers.plus(listOf(CoverRef(id)), System.currentTimeMillis())) }
         }
         val app: Activity = tools.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
@@ -145,9 +145,11 @@ class CoverVideoTest {
             tools.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             waitFor("the video to go on after Settings") { plays() }
 
-            // Another tab has the same cover, with one player at a time.
+            // It lies under all the tabs, so it plays on while you change tab.
+            val view = look { it.single() }
             tap("Transport")
-            waitFor("the video on another tab") { plays() }
+            Thread.sleep(1000)
+            assertTrue("the same video on another tab", plays() && look { it.single() === view })
 
             // In the background it lets go of the player, and comes back.
             tools.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)

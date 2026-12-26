@@ -57,7 +57,7 @@ internal fun SettingsContent(state: AppState?, mode: ThemeMode, onCovers: () -> 
         Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
         ThemeSection(mode)
         Section("Cover", action = { OutlinedButton(onClick = onCovers) { Text("Change") } }) {
-            Hint("Your own photo or a short video at the top of every tab. Tapping the cover opens this too.")
+            Hint("Your own photos or short videos at the top of the app, and what a tap on them does.")
         }
         if (state != null) {
             KeySection(state)

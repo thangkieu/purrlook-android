@@ -81,12 +81,8 @@ data class AppState(
     /** Copies [lunarEvents] into the phone's calendar. Off until you turn it on in Settings; each phone has its own choice. */
     val lunarToCalendar: Boolean = false,
 
-    /** Your own covers for the top of each tab, in the order you added them. The pictures are files on this phone. */
-    val covers: List<CoverRef> = emptyList(),
-    /** The one on show, or [Covers.PAINTED] for the painted cat while keeping your own. */
-    val coverId: String? = null,
-    val coverChange: CoverChange = CoverChange.Day,
-    val coverChangedAt: Long = 0,
+    /** Your own photos and videos at the top of the app. The pictures themselves are files on this phone. */
+    val covers: CoverSettings = CoverSettings(),
 
     /** The last weather fetched from NEA, for the weather widget. */
     val weather: Weather = Weather(),
@@ -106,30 +102,8 @@ data class AppState(
     /** What the photo widgets show. When none of it changed, they're left alone, so the photo on show stays put. */
     fun photoLook(): List<Any?> = listOf(albums, slideAuto, shuffle, fill, widgetAlbum, widgetStyle, themeMode)
 
-    /** Your cover on show, or null for the painted cat. */
-    val cover: CoverRef? get() = if (coverId == Covers.PAINTED) null else covers.firstOrNull { it.id == coverId } ?: covers.firstOrNull()
-
-    /** Adds covers and shows the first of them. */
-    fun withCovers(added: List<CoverRef>, now: Long): AppState =
-        if (added.isEmpty()) this else copy(covers = covers + added, coverId = added.first().id, coverChangedAt = now)
-
-    fun showingCover(id: String, now: Long): AppState = copy(coverId = id, coverChangedAt = now)
-
-    fun placingCover(ref: CoverRef): AppState = copy(covers = covers.map { if (it.id == ref.id) ref else it })
-
-    /** Removing the cover on show moves on to the one after it. */
-    fun withoutCover(id: String): AppState {
-        val left = covers.filter { it.id != id }
-        val shown = if (cover?.id == id) Covers.next(covers, id)?.id?.takeIf { it != id } else coverId
-        return copy(covers = left, coverId = if (left.isEmpty()) null else shown)
-    }
-
-    /** Moves on to your next cover when it's time to. The painted cat stays until you pick something else. */
-    fun nextCoverIfDue(now: Long, opened: Boolean): AppState {
-        val shown = cover
-        if (shown == null || covers.size < 2 || !Covers.isDue(coverChange, coverChangedAt, now, opened)) return this
-        return copy(coverId = Covers.next(covers, shown.id)?.id, coverChangedAt = now)
-    }
+    /** Whether the widgets look the same with [other]: everything but your covers, which only the app shows. */
+    fun sameOnWidgets(other: AppState): Boolean = copy(covers = other.covers) == other
 
     /** Every ticker in any list, each once. */
     val symbols: List<String> get() = watchlists.flatMap { it.symbols }.distinct()
