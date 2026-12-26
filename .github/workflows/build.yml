@@ -85,6 +85,20 @@ jobs:
         with:
           name: purrlook-test-apk
           path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      # The published APK is shrunk, which can break widgets without breaking the build. This makes a shrunk app
+      # that keeps only what the tests call on top, so the widget tests can run on it. It is never published.
+      - name: Build the shrunk app for the widget tests
+        run: |
+          mkdir shrunk
+          cp app/build/outputs/apk/release/app-release.apk shrunk/app-release.apk
+          ./gradlew --stacktrace -PshrunkTests assembleRelease assembleReleaseAndroidTest
+          cp app/build/outputs/apk/release/app-release.apk shrunk/app-shrunk.apk
+          cp app/build/outputs/apk/androidTest/release/app-release-androidTest.apk shrunk/app-shrunk-androidTest.apk
+      - name: Upload shrunk APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: purrlook-shrunk
+          path: shrunk
 
   smoke:
     # Installs the app on an Android emulator, opens it and taps around to catch crashes.
@@ -97,6 +111,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: purrlook-test-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: purrlook-shrunk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -114,7 +131,8 @@ jobs:
           emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
           disable-animations: false
           script: |
-            adb install -r app-debug.apk
+            # The tap test uses the shrunk release build, the one people install.
+            adb install -r app-release.apk
             # No network during the tap test, so it never calls the price or bus feeds and the offline messages get exercised.
             adb shell svc wifi disable || true
             adb shell svc data disable || true
@@ -134,6 +152,7 @@ jobs:
             adb exec-out screencap -p > screen.png
             adb logcat -d > logcat.txt
             # Photo widget taps: a test puts the widget in a real widget host on the emulator and taps it.
+            adb install -r app-debug.apk
             adb install -r app-debug-androidTest.apk
             adb shell appwidget grantbind --package com.thangkieu.purrlook --user 0 || true
             adb logcat -c
@@ -142,11 +161,22 @@ jobs:
             adb logcat -d | grep -iE "glance|BusWidgetTest|WeatherWidgetTest|StockWidgetBusy|AppWidgetHostView|RemoteViews|widget" | grep -v "PhotoWidgetTapTest" | tail -120 >> widget-test-log.txt || true
             cat widget-test.txt
             cat widget-test-log.txt
+            # The same widget tests on the shrunk app. The Compose screen tests stay on the debug build, because they need its test screen.
+            adb uninstall com.thangkieu.purrlook.test
+            adb uninstall com.thangkieu.purrlook
+            adb install app-shrunk.apk
+            adb install app-shrunk-androidTest.apk
+            adb shell appwidget grantbind --package com.thangkieu.purrlook --user 0 || true
+            adb logcat -c
+            adb shell am instrument -w -e notClass com.thangkieu.purrlook.BackupCardTest,com.thangkieu.purrlook.SheetScrollTest,com.thangkieu.purrlook.TabGlideTest com.thangkieu.purrlook.test/androidx.test.runner.AndroidJUnitRunner > shrunk-test.txt 2>&1 || true
+            adb logcat -d > shrunk-logcat.txt
+            cat shrunk-test.txt
             tail -5 monkey.txt
             if ! grep -q "Events injected: 600" monkey.txt; then echo "The tap test did not finish all 600 taps"; tail -40 live.txt; exit 1; fi
             if grep -q "ANR in com.thangkieu.purrlook" live.txt || grep -q "NOT RESPONDING: com.thangkieu.purrlook" monkey.txt; then echo "Purr Widgets stopped responding"; exit 1; fi
             if grep -q "FATAL EXCEPTION" logcat.txt || grep -q "CRASH:" monkey.txt; then grep -A 30 "FATAL EXCEPTION" logcat.txt | head -60; grep -A 20 "CRASH:" monkey.txt | head -40; exit 1; fi
             if ! grep -q "^OK (" widget-test.txt; then echo "The photo widget tap test failed"; exit 1; fi
+            if ! grep -q "^OK (" shrunk-test.txt; then echo "The widget tests failed on the shrunk build"; grep -A 30 -E "FATAL EXCEPTION|NoSuchMethod|NoClassDef" shrunk-logcat.txt | head -80; exit 1; fi
             echo "No crashes"
       - name: Upload smoke results
         if: always()
@@ -160,6 +190,8 @@ jobs:
             screen.png
             widget-test.txt
             widget-test-log.txt
+            shrunk-test.txt
+            shrunk-logcat.txt
 
   key-update:
     # Updates an app signed with the old key to these builds, on the oldest Android it runs on and a recent one.
@@ -190,7 +222,7 @@ jobs:
           script: scripts/test-key-update.sh
 
   release:
-    # Puts the newest test build of main on the Releases page as purrlook.apk, under the rolling "latest" tag.
+    # Puts the newest build of main on the Releases page as purrlook.apk, under the rolling "latest" tag.
     # purrspective.uk downloads from that tag, so keep it until the site reads the version releases below.
     # Once there is a full version release, this one is marked pre-release so it never hides that one.
     needs: [smoke, key-update]
@@ -205,7 +237,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          mv purrlook-test.apk purrlook.apk
+          mv purrlook-release.apk purrlook.apk
           versions=$(gh release list --limit 100 --exclude-drafts --exclude-pre-releases --json tagName --jq '[.[] | select(.tagName | startswith("v"))] | length')
           flag=()
           if [ "$versions" -gt 0 ]; then flag=(--prerelease); fi
