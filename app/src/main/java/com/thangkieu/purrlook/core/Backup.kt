@@ -7,8 +7,9 @@ import kotlinx.serialization.json.JsonObject
  * What a Google Drive backup holds: the choices you made, listed one by one, so a new field in
  * [AppState] stays out until it's added here. Left out on purpose: the LTA key, where the phone was,
  * prices and bus times (fetched again), and what belongs to this phone only, such as which widget
- * shows which album, the score on each tic-tac-toe widget (a new phone numbers its widgets afresh) and
- * whether lunar events are copied to the phone's calendar (a new phone has to allow that first).
+ * shows which album, the score on each tic-tac-toe widget (a new phone numbers its widgets afresh),
+ * whether lunar events are copied to the phone's calendar (a new phone has to allow that first) and your
+ * own covers, whose videos would make every backup many times bigger.
  */
 @Serializable
 data class Backup(

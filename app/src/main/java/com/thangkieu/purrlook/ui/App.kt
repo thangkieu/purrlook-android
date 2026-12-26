@@ -1,6 +1,7 @@
 package com.thangkieu.purrlook.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
@@ -22,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +57,13 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
             }
         }
     }
-    CompositionLocalProvider(LocalOpenSettings provides { settings = true }, LocalSnackbar provides snackbar) {
+    var covers by rememberSaveable { mutableStateOf(false) }
+    // True while you place a cover or a video is made ready.
+    var coverBusy by remember { mutableStateOf(false) }
+    val coverLoad by rememberCoverLoad(saved.value)
+    val cover = CoverShow(coverLoad, resting = settings || covers || coverBusy) { covers = true }
+    WatchCovers()
+    CompositionLocalProvider(LocalOpenSettings provides { settings = true }, LocalSnackbar provides snackbar, LocalCover provides cover) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbar) },
@@ -72,12 +80,15 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
                     },
                     label = "tab",
                 ) { t ->
+                    val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
                     saved.value?.let { s ->
-                        when (t) {
-                            0 -> StocksScreen(s)
-                            1 -> PhotosScreen(s)
-                            2 -> TransitScreen(s)
-                            else -> LunarScreen(s)
+                        CompositionLocalProvider(LocalTabSettled provides settled) {
+                            when (t) {
+                                0 -> StocksScreen(s)
+                                1 -> PhotosScreen(s)
+                                2 -> TransitScreen(s)
+                                else -> LunarScreen(s)
+                            }
                         }
                     }
                 }
@@ -86,6 +97,9 @@ fun PurrlookApp(tab: Int, mode: ThemeMode, onTab: (Int) -> Unit) {
     }
 
     if (settings) {
-        SettingsSheet(saved.value, mode, onClose = { settings = false })
+        SettingsSheet(saved.value, mode, onCovers = { settings = false; covers = true }, onClose = { settings = false })
+    }
+    saved.value?.let { s ->
+        CoverEditor(s, coverLoad.look, sheet = covers, onSheet = { covers = it }, onBusy = { coverBusy = it })
     }
 }

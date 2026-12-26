@@ -78,6 +78,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -118,7 +119,7 @@ fun CoroutineScope.offerUndo(snackbar: SnackbarHostState, message: String, undo:
 }
 
 /**
- * A tab in the Purr suite's look: the painted cover with the cat, then a big Nunito title with
+ * A tab in the Purr suite's look: the cover (yours, or the painted one with the cat), then a big Nunito title with
  * [subtitle] under it, [actions] and the settings mark on its right. A page with [navigation] (a back
  * button) has no cover. [night] paints Lịch âm's night sky; [coverOverlay] draws on the cover.
  */
@@ -130,7 +131,7 @@ fun PurrScreen(
     navigation: (@Composable () -> Unit)? = null,
     settings: Boolean = true,
     night: Boolean = false,
-    coverOverlay: @Composable BoxScope.() -> Unit = {},
+    coverOverlay: (@Composable BoxScope.() -> Unit)? = null,
     titleMenu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     refreshing: Boolean = false,
     onPullRefresh: (() -> Unit)? = null,
@@ -139,13 +140,16 @@ fun PurrScreen(
 ) {
     val openSettings = LocalOpenSettings.current
     val c = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
+    val coverEnd = with(LocalDensity.current) { (coverHeight() + 12.dp).toPx() }
+    val coverInView by remember(scroll, coverEnd) { derivedStateOf { scroll.value < coverEnd } }
     val page = @Composable {
         Column(
-            Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+            Modifier.fillMaxSize().background(c.background).verticalScroll(scroll).padding(bottom = 16.dp),
         ) {
-            // A tab opens with the painted cover; a page inside a tab (an album) has a back button instead.
+            // A tab opens with the cover; a page inside a tab (an album) has a back button instead.
             if (navigation == null) {
-                PurrCover(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), night = night, peek = refreshing, overlay = coverOverlay)
+                PurrCover(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), night = night, peek = refreshing, inView = coverInView, overlay = coverOverlay)
             }
             Row(
                 Modifier.fillMaxWidth().padding(start = if (navigation == null) 20.dp else 4.dp, end = 12.dp, top = if (navigation == null) 10.dp else 8.dp, bottom = 10.dp),
