@@ -368,7 +368,7 @@ private fun OwnTile(id: String, number: Int, on: Boolean, modifier: Modifier, on
 private fun AddTile(modifier: Modifier, onAdd: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(
-        modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(c.surfaceContainerHigh).clickable(onClick = onAdd),
+        modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).dashedBorder(c.outline, RoundedCornerShape(18.dp)).clickable(onClick = onAdd),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
