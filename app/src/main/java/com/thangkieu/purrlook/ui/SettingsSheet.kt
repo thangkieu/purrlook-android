@@ -56,7 +56,10 @@ internal fun SettingsContent(state: AppState?, mode: ThemeMode) {
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
         ThemeSection(mode)
-        if (state != null) KeySection(state)
+        if (state != null) {
+            KeySection(state)
+            CalendarSettings(state)
+        }
         Section("Google Drive Backup") { BackupSettings() }
         Section("Backup file") {
             BackupFileSettings()

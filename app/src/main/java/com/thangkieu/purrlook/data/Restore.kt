@@ -4,6 +4,7 @@ import android.content.Context
 import com.thangkieu.purrlook.core.Backup
 import com.thangkieu.purrlook.widgets.Widgets
 import com.thangkieu.purrlook.work.Kind
+import com.thangkieu.purrlook.work.LunarCalendarWorker
 import com.thangkieu.purrlook.work.Refresh
 import com.thangkieu.purrlook.work.Reminders
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +33,7 @@ object Restore {
         Widgets.redraw(context)
         Widgets.redrawPhotos(context)
         Reminders.schedule(context)
+        LunarCalendarWorker.now(context)
         Refresh.now(context, Kind.All)
     }
 }

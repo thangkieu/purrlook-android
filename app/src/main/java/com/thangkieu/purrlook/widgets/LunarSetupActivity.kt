@@ -132,7 +132,7 @@ private fun Setup(state: AppState, onSave: (Boolean, List<Long>) -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text("Phone calendar events", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Dots under the date in each calendar's colour, and a list in the day sheet. Purr Widgets only reads your calendar; it never changes events.",
+                            "Dots under the date in each calendar's colour, and a list in the day sheet. Purr Widgets never changes these events.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

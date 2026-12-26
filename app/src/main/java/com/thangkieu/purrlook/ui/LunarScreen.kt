@@ -72,6 +72,7 @@ import com.thangkieu.purrlook.core.Repeat
 import com.thangkieu.purrlook.data.Store
 import com.thangkieu.purrlook.widgets.LunarWidget
 import com.thangkieu.purrlook.widgets.PhoneLunar
+import com.thangkieu.purrlook.work.LunarCalendarWorker
 import com.thangkieu.purrlook.work.Reminders
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -108,6 +109,7 @@ fun LunarScreen(s: AppState) {
         scope.launch {
             Store.update(context, change)
             Reminders.schedule(context)
+            LunarCalendarWorker.now(context)
             // The widget lists these events too.
             runCatching { LunarWidget().updateAll(context) }
         }
