@@ -3,6 +3,7 @@ package com.thangkieu.purrlook
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thangkieu.purrlook.core.Album
+import com.thangkieu.purrlook.core.AppState
 import com.thangkieu.purrlook.core.CoverRef
 import com.thangkieu.purrlook.core.CoverSettings
 import com.thangkieu.purrlook.core.Watchlist
@@ -32,6 +33,8 @@ class FileBackupTest {
         val photo = Photos.file(context, "zip-test.jpg")
         val newer = Photos.file(context, "zip-newer.jpg")
         try {
+            // Other tests leave places and buses behind, which the backup's contents would list.
+            Store.update(context) { AppState() }
             photo.writeText("a photo")
             CoverFiles.still(context, "zip1").apply { parentFile?.mkdirs() }.writeText("a still")
             CoverFiles.video(context, "zip1").apply { parentFile?.mkdirs() }.writeText("a video")
@@ -48,7 +51,7 @@ class FileBackupTest {
             Store.update(context) { it.copy(watchlists = listOf(Watchlist("y", "Other")), albums = listOf(Album("fav", "Favourites", listOf(newer.name))), ltaKey = "k2") }
             FileBackup.open(context, Uri.fromFile(zip))
             val picked = withTimeout(30_000) { FileBackup.status.first { it.picked != null }.picked!! }
-            assertEquals("1 watchlist (1 stock), 1 photo, 1 cover", picked.contents().substringBefore(", 1 lunar"))
+            assertEquals("1 watchlist (1 stock), 1 photo, 1 cover", picked.contents())
             // Nothing has changed yet.
             assertEquals("Other", Store.get(context).watchlists.single().name)
             FileBackup.import(context)
